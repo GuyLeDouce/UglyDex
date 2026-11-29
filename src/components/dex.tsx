@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SetBadge } from './set-badge';
 import { dexView, type DexView, type SetCard } from '@/server/dex';
 export function DexNav() {
   return (
@@ -123,8 +124,8 @@ export function SetTile({ card }: { card: SetCard }) {
         </span>
         <span>{card.difficulty}</span>
       </div>
-      <h3>
-        {card.complete ? '✳ ' : ''}
+      <h3 className="set-badge-label">
+        <SetBadge card={card} size={56} />
         {card.name}
       </h3>
       <p>{card.description}</p>
@@ -169,7 +170,10 @@ export function SetHistory({ cards }: { cards: SetCard[] }) {
           {cards.map((card) => (
             <tr key={card.key} id={'history-' + card.key}>
               <td>
-                <Link href={`/sets/${card.key}`}>{card.name}</Link>
+                <Link className="set-badge-label" href={`/sets/${card.key}`}>
+                  <SetBadge card={card} size={36} />
+                  {card.name}
+                </Link>
               </td>
               <td>
                 {card.complete
