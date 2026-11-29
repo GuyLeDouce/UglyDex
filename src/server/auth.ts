@@ -5,6 +5,7 @@ import {
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
+import { authenticationOrigin } from '@/domain/production-domains';
 import { cookies } from 'next/headers';
 import { verifyMessage, type Hex } from 'viem';
 import { createSiweMessage } from 'viem/siwe';
@@ -50,10 +51,11 @@ export async function currentSession() {
   });
   return session && session.expiresAt > new Date() ? session : null;
 }
+export function requestAuthOrigin(request: Request) {
+  return authenticationOrigin(request, readEnv().PUBLIC_BASE_URL);
+}
 export function requireOrigin(request: Request) {
-  if (
-    request.headers.get('origin') !== new URL(readEnv().PUBLIC_BASE_URL).origin
-  )
+  if (request.headers.get('origin') !== requestAuthOrigin(request))
     throw new Error('ORIGIN_REJECTED');
 }
 export async function rateLimit(scope: string, subject: string, max = 20) {
@@ -75,14 +77,14 @@ export async function authGuard(request: Request) {
   requireOrigin(request);
   await rateLimit('auth', 'global', 300);
 }
-export async function walletChallenge(address: string) {
+export async function walletChallenge(address: string, origin: string) {
   const wallet = normalizeWallet(address);
   await rateLimit('wallet', wallet, 10);
   const session = await currentSession(),
     token = randomBytes(32).toString('hex'),
     now = new Date(),
     expiresAt = new Date(now.getTime() + 5 * 60000),
-    base = new URL(readEnv().PUBLIC_BASE_URL);
+    base = new URL(origin);
   const message = createSiweMessage({
     address: walletDisplay(wallet),
     chainId: 1,
@@ -156,7 +158,7 @@ export function usableChallenge(
     challenge.collectorId === (sessionCollectorId ?? null)
   );
 }
-export async function verifyWallet(signature: Hex) {
+export async function verifyWallet(signature: Hex, origin: string) {
   const jar = await cookies(),
     token = jar.get(walletCookie)?.value;
   if (!token) throw new Error('INVALID_CHALLENGE');
@@ -168,6 +170,10 @@ export async function verifyWallet(signature: Hex) {
     !challenge ||
     challenge.kind !== 'wallet' ||
     !challenge.message ||
+    !challenge.message.startsWith(
+      new URL(origin).host +
+        ' wants you to sign in with your Ethereum account:',
+    ) ||
     !usableChallenge(challenge, session?.collectorId)
   )
     throw new Error('INVALID_CHALLENGE');

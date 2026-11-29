@@ -12,10 +12,16 @@ export function tokenSearch(input: unknown): {
   let id = value.match(/^(?:Squig\s*)?#?\s*(\d{1,4})$/i)?.[1];
   if (!id) {
     try {
-      const url = new URL(value, 'https://uglydex-production.up.railway.app');
+      const url = new URL(value, 'https://uglydex.com');
       if (url.protocol !== 'https:' || url.username || url.password)
         throw new Error();
-      if (url.hostname === 'uglydex-production.up.railway.app')
+      if (
+        [
+          'uglydex.com',
+          'www.uglydex.com',
+          'uglydex-production.up.railway.app',
+        ].includes(url.host)
+      )
         id = url.pathname.match(/^\/squig\/(\d{1,4})\/?$/)?.[1];
       else if (['opensea.io', 'www.opensea.io'].includes(url.hostname)) {
         const match = url.pathname.match(

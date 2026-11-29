@@ -1,3 +1,4 @@
+import { readEnv } from './env';
 import 'server-only';
 import { db } from './db';
 import { progressionView } from './progression';
@@ -42,6 +43,7 @@ export async function trophyAlbum(id: string, isPublic = false) {
   return {
     name: identity.collector,
     slug: c.slug,
+    shareOrigin: readEnv().PUBLIC_BASE_URL,
     cards,
     pendingAchievements: p?.status !== 'ready',
     pendingSets: d?.status !== 'ready',

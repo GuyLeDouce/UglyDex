@@ -1,8 +1,12 @@
 import { cookies } from 'next/headers';
-import { authGuard, authHash, sessionCookie } from '@/server/auth';
+import {
+  requestAuthOrigin,
+  authGuard,
+  authHash,
+  sessionCookie,
+} from '@/server/auth';
 import { db } from '@/server/db';
 import { authError } from '@/server/http';
-import { readEnv } from '@/server/env';
 export async function POST(request: Request) {
   try {
     await authGuard(request);
@@ -13,7 +17,7 @@ export async function POST(request: Request) {
         where: { tokenHash: authHash(token) },
       });
     jar.delete(sessionCookie);
-    return Response.redirect(readEnv().PUBLIC_BASE_URL, 303);
+    return Response.redirect(requestAuthOrigin(request), 303);
   } catch (error) {
     return authError(error);
   }

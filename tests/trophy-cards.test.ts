@@ -118,6 +118,7 @@ it('uses the common blue card back for Achievements and Completed Sets in the al
   )!;
   const html = renderToStaticMarkup(
     createElement(TrophyAlbum, {
+      shareOrigin: 'https://uglydex.com',
       cards: [achievement, completedSet],
       locked: [],
       slug: 'guyledouce',
@@ -126,9 +127,8 @@ it('uses the common blue card back for Achievements and Completed Sets in the al
     }),
   );
   const cards =
-    html.match(
-      /<button[^>]*class="trophy-album-card"[\s\S]*?<\/button>/g,
-    ) ?? [];
+    html.match(/<button[^>]*class="trophy-album-card"[\s\S]*?<\/button>/g) ??
+    [];
   expect(cards).toHaveLength(2);
   for (const card of cards) {
     expect(card).toContain('squig-spin inline-card-turn');
@@ -139,7 +139,7 @@ it('uses the common blue card back for Achievements and Completed Sets in the al
   expect(cards[1]).toContain('OG Curious');
   expect(existsSync('public/card-backs/standard-blue.webp')).toBe(true);
   const style = readFileSync('src/app/collection-album.css', 'utf8');
-  expect(style).toContain(".squig-spin-rotor::after {");
+  expect(style).toContain('.squig-spin-rotor::after {');
   expect(style).toContain("url('/card-backs/standard-blue.webp')");
 });
 

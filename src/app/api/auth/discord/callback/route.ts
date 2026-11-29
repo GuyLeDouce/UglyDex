@@ -5,6 +5,7 @@ import {
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 import {
+  requestAuthOrigin,
   authenticateDiscord,
   MergeConfirmationRequired,
   authHash,
@@ -14,6 +15,7 @@ import {
   usableChallenge,
   rateLimit,
 } from '@/server/auth';
+import { transitionEnabled, legacyOrigin } from '@/domain/production-domains';
 import { readEnv } from '@/server/env';
 import { db } from '@/server/db';
 import { discordId } from '@/domain/validation';
@@ -25,6 +27,12 @@ import {
 } from '@/server/oauth-diagnostics';
 export async function GET(request: Request) {
   let stage = 'challenge';
+  let origin: string;
+  try {
+    origin = requestAuthOrigin(request);
+  } catch (error) {
+    return authError(error);
+  }
   try {
     const env = readEnv(),
       params = new URL(request.url).searchParams,
@@ -52,6 +60,18 @@ export async function GET(request: Request) {
       !usableChallenge(challenge, session?.collectorId)
     )
       throw new Error('INVALID_CHALLENGE');
+    // Existing in-flight challenges used a nullable consent marker.
+    const oldFormat =
+      challenge.message === null || challenge.message === 'TRACKING_CONSENT';
+    const binding = oldFormat
+      ? {
+          origin: transitionEnabled()
+            ? legacyOrigin
+            : new URL(env.PUBLIC_BASE_URL).origin,
+          trackingConsent: challenge.message === 'TRACKING_CONSENT',
+        }
+      : JSON.parse(challenge.message!);
+    if (binding.origin !== origin) throw new Error('INVALID_CHALLENGE');
     const consumed = await db().authChallenge.updateMany({
       where: {
         id: challenge.id,
@@ -64,7 +84,7 @@ export async function GET(request: Request) {
     jar.delete(oauthCookie);
     if (params.get('error') === 'access_denied')
       return Response.redirect(
-        `${env.PUBLIC_BASE_URL}${session ? '/onboarding' : '/connect'}?error=DISCORD_DECLINED`,
+        `${origin}${session ? '/onboarding' : '/connect'}?error=DISCORD_DECLINED`,
         303,
       );
     if (!code) throw new Error('INVALID_CHALLENGE');
@@ -77,13 +97,13 @@ export async function GET(request: Request) {
         client_secret: env.DISCORD_CLIENT_SECRET!,
         grant_type: 'authorization_code',
         code,
-        redirect_uri: env.DISCORD_REDIRECT_URI!,
+        redirect_uri: origin + '/api/auth/discord/callback',
         code_verifier: challenge.subject,
       }),
       signal: AbortSignal.timeout(10000),
     });
     if (response.status === 429)
-      return discordRateLimitResponse(response, env.PUBLIC_BASE_URL);
+      return discordRateLimitResponse(response, origin);
     if (!response.ok) {
       console.error(
         JSON.stringify({
@@ -105,7 +125,7 @@ export async function GET(request: Request) {
       cache: 'no-store',
     });
     if (userResponse.status === 429)
-      return discordRateLimitResponse(userResponse, env.PUBLIC_BASE_URL);
+      return discordRateLimitResponse(userResponse, origin);
     if (!userResponse.ok) throw new Error('OAUTH_IDENTITY_FAILED');
     const user = z
       .object({ id: discordId, username: z.string().max(100) })
@@ -116,29 +136,26 @@ export async function GET(request: Request) {
     } catch (error) {
       if (error instanceof MergeConfirmationRequired)
         return Response.redirect(
-          `${env.PUBLIC_BASE_URL}/settings/identity/merge?request=${encodeURIComponent(error.mergeRequestId)}`,
+          `${origin}/settings/identity/merge?request=${encodeURIComponent(error.mergeRequestId)}`,
           303,
         );
       throw error;
     }
     const signedIn = await currentSession();
-    if (challenge.message === 'TRACKING_CONSENT' && signedIn)
+    if (binding.trackingConsent === true && signedIn)
       await setDiscordTracking(
         signedIn.collectorId,
         true,
         new Date(challenge.expiresAt.getTime() - 5 * 60_000),
       );
     const next = await nextAfterAuthentication(signedIn!.collectorId);
-    return Response.redirect(`${env.PUBLIC_BASE_URL}${next}`, 303);
+    return Response.redirect(`${origin}${next}`, 303);
   } catch (error) {
     if (error instanceof Error && error.message === 'WALLET_REQUIRED')
-      return Response.redirect(
-        `${readEnv().PUBLIC_BASE_URL}/connect?error=WALLET_REQUIRED`,
-        303,
-      );
+      return Response.redirect(`${origin}/connect?error=WALLET_REQUIRED`, 303);
     if (error instanceof Error && error.message === 'IDENTITY_REVIEW_REQUIRED')
       return Response.redirect(
-        `${readEnv().PUBLIC_BASE_URL}/connect?error=IDENTITY_REVIEW_REQUIRED`,
+        `${origin}/connect?error=IDENTITY_REVIEW_REQUIRED`,
         303,
       );
     console.error(

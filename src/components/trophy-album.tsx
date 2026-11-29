@@ -19,6 +19,7 @@ type Locked = {
 export function TrophyAlbum({
   cards,
   locked,
+  shareOrigin,
   slug,
   owner = false,
   pendingAchievements,
@@ -27,6 +28,7 @@ export function TrophyAlbum({
   cards: TrophyCardData[];
   locked: Locked[];
   slug: string;
+  shareOrigin: string;
   owner?: boolean;
   pendingAchievements: boolean;
   pendingSets: boolean;
@@ -211,18 +213,16 @@ export function TrophyAlbum({
               }}
               owner={owner}
               url={
-                typeof window === 'undefined'
-                  ? ''
-                  : new URL(
-                      '/share?' +
-                        shareQuery({
-                          kind: selected.kind,
-                          entity: slug,
-                          key: selected.key,
-                          format: 'trophy-card',
-                        }),
-                      window.location.origin,
-                    ).href
+                new URL(
+                  '/share?' +
+                    shareQuery({
+                      kind: selected.kind,
+                      entity: slug,
+                      key: selected.key,
+                      format: 'trophy-card',
+                    }),
+                  shareOrigin,
+                ).href
               }
               copy={`${selected.collector} · ${selected.name}. ${selected.description}`}
               label="Card download & sharing"
