@@ -18,6 +18,7 @@ vi.mock('../src/server/progression', () => ({
 }));
 vi.mock('../src/server/collector-avatar', () => ({
   collectorAvatar: mocks.avatar,
+  publicCollectorAvatar: mocks.avatar,
 }));
 import { shareCard } from '../src/server/sharing';
 const spec = { kind: 'collector', entity: 'fixture', format: 'collector-card' };
