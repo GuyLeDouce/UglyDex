@@ -726,6 +726,21 @@ export async function phase6WebTests(
       await page
         .getByRole('button', { name: 'Share profile', exact: true })
         .click();
+      const setImages = page.locator('.trophy-grid a[href*="kind=set"] img');
+      check(
+        (await setImages.count()) > 0,
+        'fixture displays earned set artwork',
+      );
+      for (const icon of await setImages.all()) {
+        await icon.scrollIntoViewIfNeeded();
+        check(
+          await icon.evaluate(async (img: HTMLImageElement) => {
+            await img.decode();
+            return img.naturalWidth > 0;
+          }),
+          'public trophy cabinet set artwork decodes',
+        );
+      }
       const shareLink = page.getByRole('link', { name: 'Post on X' });
       const intent = new URL((await shareLink.getAttribute('href'))!);
       check(
