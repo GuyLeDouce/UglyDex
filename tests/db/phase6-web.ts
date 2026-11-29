@@ -736,7 +736,11 @@ export async function phase6WebTests(
         check(
           await icon.evaluate(async (img: HTMLImageElement) => {
             await img.decode();
-            return img.naturalWidth > 0;
+            return (
+              new URL(img.currentSrc).pathname.startsWith(
+                '/icons/sets-preview/',
+              ) && img.naturalWidth > 0
+            );
           }),
           'public trophy cabinet set artwork decodes',
         );
