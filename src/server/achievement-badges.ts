@@ -15,6 +15,7 @@ export function getAchievementBadgeUrl(
   key: string,
   earned = false,
   collectorId?: string,
+  publicSlug?: string,
 ) {
   if (!Object.hasOwn(achievementBadgeAssets, key)) return null;
   const definition = achievements.find((a) => a.key === key);
@@ -22,7 +23,9 @@ export function getAchievementBadgeUrl(
   const url = achievementBadgeAssets[key as AchievementBadgeId];
   if (!definition.hidden) return url;
   return earned && collectorId
-    ? `${url}?collector=${encodeURIComponent(collectorId)}`
+    ? publicSlug
+      ? `${url}?profile=${encodeURIComponent(publicSlug)}`
+      : `${url}?collector=${encodeURIComponent(collectorId)}`
     : null;
 }
 
@@ -31,9 +34,10 @@ export function achievementBadgePresentation(
   unlocked: boolean,
   blocked = false,
   collectorId?: string,
+  publicSlug?: string,
 ): AchievementBadgePresentation {
   const a = achievements.find((a) => a.key === key);
-  const url = getAchievementBadgeUrl(key, unlocked, collectorId);
+  const url = getAchievementBadgeUrl(key, unlocked, collectorId, publicSlug);
   if (!a || !url) return { status: 'hidden' };
   return {
     key,

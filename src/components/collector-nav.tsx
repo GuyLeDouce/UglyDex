@@ -3,8 +3,9 @@ export function CollectorNav({ slug }: { slug: string }) {
   return (
     <nav className="anchor-nav" aria-label="Collector navigation">
       {[
-        ['', 'Showcase'],
+        ['', 'Overview'],
         ['/collection', 'Collection'],
+        ['/discoveries', 'Discoveries'],
         ['/sets', 'Sets'],
         ['/achievements', 'Achievements'],
         ['/activity', 'Activity'],

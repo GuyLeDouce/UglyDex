@@ -1,31 +1,66 @@
+import Link from 'next/link';
+import { Suspense } from 'react';
+import { notFound } from 'next/navigation';
+import { collectorProfile } from '@/server/profiles';
+import { currentSession } from '@/server/auth';
+import { appearance } from '@/server/cosmetics';
+import { appearanceClass } from '@/domain/cosmetics';
+import { GALLERIES_ENABLED } from '@/domain/features';
+import { absoluteUrl, collectorCardPresentation } from '@/server/sharing';
+import { publicGuide, publicProgress } from '@/server/public-exhibition';
+import { avatarSquigId } from '@/server/collector-avatar';
+import { firstSquigHeldAt } from '@/server/headquarters';
+import { headquartersStandings } from '@/server/community';
+import { artworkUrl } from '@/domain/artwork-delivery';
+import { formatAmount } from '@/domain/activity';
+import { ownedEditions } from '@/server/editions';
+import { EditionGrid } from '@/components/editions';
+import { CollectorCardFace } from '@/components/collector-card-face';
+import { CollectionGrid } from '@/components/collection-grid';
 import { CollectorThread } from '@/components/collector-thread';
-import { collectorHandle } from '@/domain/profile';
-import { ShareControls } from '@/components/share-controls';
-import { absoluteUrl } from '@/server/sharing';
 import {
-  GalleryShowcase,
   TrophyCase,
+  GalleryShowcase,
   CollectorHighlights,
   CollectorActivityPreview,
 } from '@/components/showcase';
-import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { collectorProfile } from '@/server/profiles';
-import { type SearchParams } from '@/components/catalog';
-import { CollectionGrid } from '@/components/collection-grid';
-import { Artwork } from '@/components/artwork';
+import { ProfileShare } from '@/components/profile-share';
+import { ShareControls } from '@/components/share-controls';
+import type { SearchParams } from '@/components/catalog';
 import { publicCollectorMetadata } from './metadata';
-import { appearance } from '@/server/cosmetics';
-import { appearanceClass } from '@/domain/cosmetics';
-import { ownedEditions } from '@/server/editions';
-import { EditionGrid } from '@/components/editions';
-import { formatAmount } from '@/domain/activity';
+
+export const dynamic = 'force-dynamic';
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   return publicCollectorMetadata((await params).slug);
+}
+const displayDate = (at: Date | string) =>
+  new Date(at).toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+
+async function Rank({ id }: { id: string }) {
+  // Ranking is optional while the leaderboard is being evaluated.
+  const standings = await headquartersStandings().catch(() => null);
+  const row = standings?.rows.find((r) => r.id === id);
+  return row?.rank && !row.pending ? (
+    <Link href="/collectors">#{row.rank} in collector mastery</Link>
+  ) : null;
+}
+async function Editions({ id }: { id: string }) {
+  const editions = await ownedEditions(id, true);
+  return editions.length ? (
+    <section>
+      <h2>Customs · {editions.length} owned</h2>
+      <EditionGrid items={editions} />
+    </section>
+  ) : null;
 }
 export default async function Collector({
   params,
@@ -34,8 +69,7 @@ export default async function Collector({
   params: Promise<{ slug: string }>;
   searchParams: Promise<SearchParams>;
 }) {
-  const { slug } = await params,
-    r = await collectorProfile(slug);
+  const r = await collectorProfile((await params).slug);
   if (r.status === 'missing') notFound();
   if (r.status !== 'ready')
     return (
@@ -44,104 +78,274 @@ export default async function Collector({
         <p>Please try again shortly.</p>
       </section>
     );
-  const p = r.profile;
-  const { threadPage } = await searchParams;
-  const page =
-    typeof threadPage === 'string' && /^\d{1,4}$/.test(threadPage)
-      ? Math.max(1, Number(threadPage))
-      : 1;
-  const [style, editions] = await Promise.all([
-    appearance(r.collectorId),
-    ownedEditions(r.collectorId, true),
+  const p = r.profile,
+    id = r.collectorId,
+    base = '/collector/' + p.slug;
+  const full = r.collectionVisibility === 'FULL';
+  const [style, guide, progress, session, since, query] = await Promise.all([
+    appearance(id),
+    publicGuide(id),
+    publicProgress(id),
+    currentSession(),
+    full && p.wallets.length && !p.unclaimed ? firstSquigHeldAt(id) : null,
+    searchParams,
   ]);
+  const d = guide?.status === 'ready' ? guide : null,
+    xp = progress?.status === 'ready' ? progress : null;
+  const tokenId = avatarSquigId(p.avatar);
+  const avatar = tokenId && p.avatar ? { tokenId, url: p.avatar } : null;
+  const name = p.displayName || 'Collector';
+  const card = collectorCardPresentation(
+    { slug: p.slug, isPublic: true },
+    name,
+    avatar,
+    guide,
+    progress,
+  );
+  const highlights = r.featured.length
+    ? r.featured
+    : full
+      ? r.summary.top.slice(0, 3)
+      : [];
+  const page =
+    typeof query.threadPage === 'string' && /^\d{1,4}$/.test(query.threadPage)
+      ? Math.max(1, Number(query.threadPage))
+      : 1;
+  const events = [
+    ...(xp?.recent ?? []).flatMap((a) =>
+      a.at
+        ? [
+            {
+              at: a.at,
+              title: a.name,
+              label: 'Achievement earned',
+              href: base + '/achievements',
+            },
+          ]
+        : [],
+    ),
+    ...(xp?.milestones ?? []).map((m) => ({
+      at: m.at,
+      title: 'Level ' + m.level,
+      label: 'Progression',
+      href: base + '/achievements',
+    })),
+    ...(d?.cards ?? []).flatMap((s) =>
+      s.revealed && s.firstCompletedAt
+        ? [
+            {
+              at: s.firstCompletedAt,
+              title: s.name,
+              label: 'First set completion',
+              href: base + '/sets',
+            },
+          ]
+        : [],
+    ),
+  ]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 4);
+  if (since)
+    events.push({
+      at: since.toISOString(),
+      title: 'First recorded Squig',
+      label: 'Collection began',
+      href: base + '/collection',
+    });
+  events.sort(
+    (a, b) => b.at.localeCompare(a.at) || a.title.localeCompare(b.title),
+  );
   return (
-    <div className={appearanceClass(style)}>
-      <section className="page-heading profile-heading">
-        <Artwork
-          src={p.avatar}
-          alt={`${p.displayName || p.slug} avatar`}
-          avatar
-        />
-        <div>
-          <p className="eyebrow">COLLECTOR FIELD RECORD</p>
-          <h1>{p.displayName || p.slug}</h1>
-          <p>{collectorHandle(p.slug, p.unclaimed)}</p>
-          <p className="bio">{p.bio}</p>
-          {r.charm?.balance !== null && r.charm?.balance !== undefined && (
+    <div className={appearanceClass(style) + ' public-exhibition'}>
+      <section className="ex-hero" aria-label="Collector identity">
+        <div className="ex-identity">
+          <p className="eyebrow">
+            {p.unclaimed
+              ? 'UNCLAIMED HOLDER'
+              : 'SQUIGS RELOADED · COLLECTOR PROFILE'}
+          </p>
+          <h1>{name}</h1>
+          <div className="ex-distinction">
+            {xp?.title && <strong>{xp.title}</strong>}
+            <Suspense>
+              <Rank id={id} />
+            </Suspense>
+          </div>
+          {since && (
             <p>
-              {formatAmount(r.charm.balance)} $CHARM · updated{' '}
-              {r.charm.updatedAt?.slice(0, 10)}
-              {r.charm.stale ? ' · last known balance' : ''}
+              Collector since{' '}
+              <time dateTime={since.toISOString()}>{displayDate(since)}</time>
             </p>
           )}
-          {p.wallets.map((w) => (
-            <p className="wallet-line" key={w}>
-              {w}
-            </p>
-          ))}
-          {p.discord.map((d) => (
-            <p key={d}>Discord · {d}</p>
-          ))}
+          {p.bio && <p className="bio">{p.bio}</p>}
+          <div className="ex-actions">
+            <ProfileShare name={name} url={absoluteUrl(base)} />
+            {session?.collectorId === id && (
+              <Link href="/settings/profile">Edit my profile</Link>
+            )}
+          </div>
+          {(p.wallets.length > 0 ||
+            p.discord.length > 0 ||
+            r.charm?.balance != null) && (
+            <details className="ex-identities">
+              <summary>Public collector details</summary>
+              {p.wallets.map((w) => (
+                <p className="wallet-line" key={w}>
+                  {w}
+                </p>
+              ))}
+              {p.discord.map((n) => (
+                <p key={n}>Discord · {n}</p>
+              ))}
+              {r.charm?.balance != null && (
+                <p>
+                  {formatAmount(r.charm.balance)} $CHARM ·{' '}
+                  {r.charm.stale ? 'last known balance' : 'updated'}{' '}
+                  {r.charm.updatedAt?.slice(0, 10)}
+                </p>
+              )}
+            </details>
+          )}
         </div>
-        <span className="badge">
-          {p.unclaimed ? 'UNCLAIMED HOLDER' : 'UGLYDEX COLLECTOR'}
-        </span>
+        <figure className="ex-card">
+          <Link
+            href={card.path + '#interactive-card'}
+            aria-label={'Inspect ' + name + '’s Collector Card'}
+          >
+            <div className="thread-collector-card">
+              <div>
+                <CollectorCardFace
+                  card={card}
+                  artwork={avatar ? artworkUrl(avatar.tokenId, 384) : null}
+                />
+              </div>
+            </div>
+            <span>Inspect Collector Card ↗</span>
+          </Link>
+        </figure>
       </section>
-      {p.unclaimed && (
-        <section className="panel">
-          <p>{r.summary.owned} Squigs currently held.</p>
-        </section>
-      )}
-      {r.chainHistory.length > 0 && (
-        <section className="panel">
-          <h2>Verified blockchain history</h2>
-          <p>
-            Latest indexed wallet holding periods. These describe the address,
-            not the historical identity of its owner.
-          </p>
-          <ul>
-            {r.chainHistory.map((h, i) => (
-              <li key={i}>
-                <Link href={`/squig/${h.tokenId}`}>Squig #{h.tokenId}</Link> ·{' '}
-                {h.acquiredAt.slice(0, 10)} →{' '}
-                {h.lostAt?.slice(0, 10) ?? 'Currently held'}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <ShareControls
-        spec={{ kind: 'collector', entity: p.slug, template: style.share }}
-        url={absoluteUrl('/collector/' + p.slug)}
-        copy={(p.displayName || p.slug) + ' — still ugly. Still hunting.'}
-      />
-      <CollectorHighlights id={r.collectorId} slug={p.slug} />
-      {!p.unclaimed && <TrophyCase id={r.collectorId} slug={p.slug} />}
-      {r.featured.length > 0 && (
-        <section className="featured-exhibition">
-          <p className="eyebrow">PERSONALLY SELECTED</p>
-          <h2>The favourite freaks.</h2>
+      <section className="ex-holdings" aria-label="Current collection">
+        <div>
+          <strong>{r.summary.owned.toLocaleString('en-US')}</strong>
+          <span>Squigs currently held</span>
+        </div>
+        {full && r.summary.og !== null && (
+          <div>
+            <strong>{r.summary.og}</strong>
+            <span>OG Squigs</span>
+          </div>
+        )}
+        {full && r.summary.legendary !== null && (
+          <div>
+            <strong>{r.summary.legendary}</strong>
+            <span>Legendary Squigs</span>
+          </div>
+        )}
+        {xp && (
+          <div>
+            <strong>Level {xp.level}</strong>
+            <span>{BigInt(xp.xp).toLocaleString('en-US')} XP</span>
+          </div>
+        )}
+      </section>
+      {!p.unclaimed && <TrophyCase id={id} slug={p.slug} />}
+      {highlights.length > 0 && (
+        <section className="ex-favourites">
+          <div className="ex-section-title">
+            <div>
+              <p className="eyebrow">
+                {r.featured.length
+                  ? 'PERSONALLY SELECTED'
+                  : 'AUTOMATIC SELECTION · CURRENT HOLDINGS'}
+              </p>
+              <h2>
+                {r.featured.length
+                  ? 'Favourite Squigs'
+                  : 'Collection highlights'}
+              </h2>
+            </div>
+            {full && (
+              <Link href={base + '/collection'}>
+                Explore the full collection →
+              </Link>
+            )}
+          </div>
           <CollectionGrid
-            items={r.featured}
+            items={highlights}
             controls={false}
             favorites={r.featured.map((s) => s.tokenId)}
           />
         </section>
       )}
-      {editions.length > 0 && (
-        <section>
-          <p className="eyebrow">A DIFFERENT KIND OF COLLECTIBLE</p>
-          <h2>Customs · {editions.length} owned</h2>
-          <EditionGrid items={editions} />
+      <CollectorHighlights id={id} slug={p.slug} />
+      {events.length > 0 && (
+        <section className="ex-journey">
+          <div className="ex-section-title">
+            <h2>Collector journey</h2>
+            <Link href={base + '/activity'}>Explore activity →</Link>
+          </div>
+          <ol>
+            {events.map((e) => (
+              <li key={e.label + e.title + e.at}>
+                <time dateTime={e.at}>{displayDate(e.at)}</time>
+                <div>
+                  <small>{e.label}</small>
+                  <Link href={e.href}>{e.title}</Link>
+                </div>
+              </li>
+            ))}
+          </ol>
         </section>
       )}
-      <GalleryShowcase id={r.collectorId} slug={p.slug} />
-      <CollectorActivityPreview id={r.collectorId} slug={p.slug} />
-      <CollectorThread collectorSlug={p.slug} page={page} />
-      {r.collectionVisibility === 'FULL' && (
-        <Link className="button" href={'/collector/' + p.slug + '/collection'}>
-          Explore the full collection →
-        </Link>
+      {r.chainHistory.length > 0 && (
+        <details>
+          <summary>Verified blockchain history</summary>
+          <p>Indexed holding periods for the public wallet.</p>
+          <ul>
+            {r.chainHistory.map((h, i) => (
+              <li key={i}>
+                <Link href={'/squig/' + h.tokenId}>Squig #{h.tokenId}</Link> ·{' '}
+                {displayDate(h.acquiredAt)} →{' '}
+                {h.lostAt ? displayDate(h.lostAt) : 'Currently held'}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <Suspense>
+        {full && <Editions id={id} />}
+        {GALLERIES_ENABLED && <GalleryShowcase id={id} slug={p.slug} />}
+      </Suspense>
+      <details className="ex-archive" open={!!query.threadPage}>
+        <summary>Community thread &amp; ecosystem activity</summary>
+        <Suspense fallback={<p role="status">Loading public activity…</p>}>
+          <CollectorActivityPreview id={id} slug={p.slug} />
+          <CollectorThread collectorSlug={p.slug} page={page} />
+        </Suspense>
+      </details>
+      <div className="ex-studio">
+        <ShareControls
+          spec={{ kind: 'collector', entity: p.slug, template: style.share }}
+          url={absoluteUrl(base)}
+          copy={name + '’s Squigs collection on UglyDex.'}
+        />
+      </div>
+      {!session && (
+        <aside className="ex-invite">
+          <h2>Every collector has a story. Discover yours.</h2>
+          <p>
+            Track the Squigs you hold today and the discoveries you keep after a
+            sale.
+          </p>
+          <div>
+            <Link href="/connect" className="button primary">
+              Claim your profile
+            </Link>
+            <Link href="/squigs">Field Guide →</Link>
+            <Link href="/collectors">Top Collectors →</Link>
+            <Link href="https://squigs.io/">Squigs Reloaded ↗</Link>
+          </div>
+        </aside>
       )}
     </div>
   );

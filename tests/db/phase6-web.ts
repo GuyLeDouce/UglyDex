@@ -723,6 +723,29 @@ export async function phase6WebTests(
         path: '.data/phase6-showcase-desktop.png',
         fullPage: true,
       });
+      await page
+        .getByRole('button', { name: 'Share profile', exact: true })
+        .click();
+      const shareLink = page.getByRole('link', { name: 'Post on X' });
+      const intent = new URL((await shareLink.getAttribute('href'))!);
+      check(
+        new URL(intent.searchParams.get('url')!).pathname ===
+          '/collector/sharing-test',
+        'profile share uses the public collector route',
+      );
+      await page.getByRole('button', { name: 'Copy profile link' }).click();
+      await page
+        .locator('.ex-share [role="status"]')
+        .filter({ hasText: /Profile link copied|collector\/sharing-test/ })
+        .waitFor();
+      check(
+        (
+          await page
+            .getByRole('link', { name: /Inspect .*Collector Card/ })
+            .getAttribute('href')
+        )?.endsWith('#interactive-card') === true,
+        'public showcase opens original card inspection',
+      );
       for (const width of [320, 390, 768]) {
         await page.setViewportSize({ width, height: 844 });
         await page.goto(base + '/collector/sharing-test');

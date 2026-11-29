@@ -1,9 +1,8 @@
 import Link from 'next/link';
 export function UnclaimedHolderNotice() {
   return (
-    <section className="panel" aria-label="Unclaimed wallet status">
-      <p className="eyebrow">UNVERIFIED SQUIG HOLDER</p>
-      <h2>Wallet not claimed</h2>
+    <details className="ex-unclaimed">
+      <summary>Wallet not claimed</summary>
       <p>
         The owner has not logged in and claimed this wallet. Public holdings,
         wallet history and set progress are tracked automatically.
@@ -20,6 +19,6 @@ export function UnclaimedHolderNotice() {
       <Link className="text-link" href="/connect">
         Claim this wallet →
       </Link>
-    </section>
+    </details>
   );
 }

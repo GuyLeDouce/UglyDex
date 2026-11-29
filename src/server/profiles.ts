@@ -1,4 +1,4 @@
-import { collectorAvatar } from './collector-avatar';
+import { publicCollectorAvatar } from './collector-avatar';
 import { publicNameSelect, publicCollectorName } from './public-collector-name';
 import 'server-only';
 import { db } from './db';
@@ -23,10 +23,17 @@ export async function collectorProfile(slug: string) {
   try {
     const c = await db().collector.findFirst({
       where: { slug: { equals: slug, mode: 'insensitive' } },
-      include: {
-        discoveredWallets: true,
-        wallets: { where: { status: 'ACTIVE', revokedAt: null } },
-        identities: { where: { authenticatedAt: { not: null } } },
+      select: {
+        ...publicNameSelect,
+        id: true,
+        isPublic: true,
+        bio: true,
+        avatar: true,
+        showDiscord: true,
+        showCharmBalance: true,
+        featuredTokenIds: true,
+        collectionVisibility: true,
+        mergedIntoCollectorId: true,
       },
     });
     if (!c?.isPublic || c.mergedIntoCollectorId)
@@ -49,7 +56,7 @@ export async function collectorProfile(slug: string) {
       }),
     ]);
     const identity = publicIdentity(c);
-    identity.avatar = (await collectorAvatar(c.id, c.avatar))?.url ?? null;
+    identity.avatar = (await publicCollectorAvatar(c))?.url ?? null;
     const chainHistory = identity.unclaimed
       ? await db().walletOwnershipPeriod.findMany({
           where: {

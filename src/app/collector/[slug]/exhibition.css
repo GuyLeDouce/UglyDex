@@ -1,0 +1,298 @@
+main .public-exhibition {
+  display: grid;
+  gap: clamp(28px, 4vw, 56px);
+  min-width: 0;
+  padding-block: 12px 40px;
+}
+.public-exhibition > *,
+.ex-hero > * {
+  min-width: 0;
+}
+.public-exhibition .ex-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(250px, 0.85fr);
+  gap: clamp(20px, 5vw, 70px);
+  align-items: center;
+  padding: clamp(24px, 5vw, 64px);
+  background:
+    radial-gradient(ellipse at 80% 45%, #304b59, transparent 46%),
+    linear-gradient(112deg, #101c28, #152e38 82%, #202c32);
+  color: #fcf5db;
+  border-radius: 12px;
+  border-bottom: 3px solid #cfac65;
+}
+.ex-identity {
+  overflow-wrap: anywhere;
+}
+.public-exhibition .ex-hero h1 {
+  font: clamp(2.6rem, 6vw, 5.8rem)/1.03 var(--font-uglydex-display);
+  color: #fff5d6;
+  margin: 12px 0;
+}
+.public-exhibition .ex-hero .eyebrow,
+.ex-distinction {
+  color: #e8cc85;
+}
+.ex-distinction,
+.ex-actions,
+.ex-share-options,
+.ex-invite > div,
+.ex-section-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  align-items: baseline;
+}
+.ex-distinction:empty {
+  display: none;
+}
+.ex-distinction a,
+.ex-actions > a,
+.ex-invite a:not(.button),
+.ex-section-title > a,
+.ex-journey a,
+.ex-discoveries a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ex-identity .bio {
+  max-width: 55ch;
+  white-space: pre-line;
+}
+.ex-actions {
+  margin-top: 24px;
+  align-items: center;
+}
+.ex-share-options {
+  margin-top: 10px;
+  gap: 8px 15px;
+}
+.ex-share-options button,
+.ex-share-options a {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 5px 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.ex-share-options [role='status']:empty {
+  display: none;
+}
+.ex-identities {
+  margin-top: 14px;
+  font-size: 0.88rem;
+}
+.public-exhibition summary {
+  cursor: pointer;
+}
+.ex-card {
+  margin: 0;
+  justify-self: center;
+  max-width: 100%;
+}
+.ex-card a {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  text-decoration: none;
+  color: #f8ebc4;
+  font-weight: 700;
+}
+.ex-card .thread-collector-card {
+  transform: rotate(3deg);
+  box-shadow: 0 16px 35px #050c1266;
+  transition: transform 0.16s;
+}
+.ex-card a:hover .thread-collector-card,
+.ex-card a:focus-visible .thread-collector-card {
+  transform: rotate(0);
+}
+.ex-holdings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px clamp(26px, 6vw, 90px);
+  padding: 0 clamp(4px, 2vw, 26px) 20px;
+  border-bottom: 1px solid var(--line);
+}
+.ex-holdings div {
+  display: grid;
+  gap: 3px;
+}
+.ex-holdings strong {
+  font: clamp(1.8rem, 3.8vw, 3.3rem)/1.1 var(--font-uglydex-display);
+}
+.ex-holdings span {
+  font-size: 0.9rem;
+}
+.ex-section-title {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.ex-section-title h2,
+.ex-journey h2,
+.ex-invite h2 {
+  margin: 4px 0;
+}
+.public-exhibition .trophy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: 12px;
+}
+.public-exhibition .trophy-grid > a {
+  border: 0;
+  border-bottom: 2px solid #aa8f52;
+  border-radius: 0;
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  background: linear-gradient(0deg, #b9964615, transparent 90%);
+}
+.public-exhibition .trophy-grid h3,
+.public-exhibition .trophy-grid p {
+  margin: 0;
+}
+.public-exhibition .trophy-grid p {
+  font-size: 0.84rem;
+}
+.public-exhibition .ex-favourites .collection-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  grid-auto-columns: clamp(215px, 25vw, 290px);
+  overflow-x: auto;
+  justify-content: start;
+  gap: 16px;
+  padding: 8px 8px 18px;
+  scroll-snap-type: x proximity;
+}
+.ex-favourites .collection-grid > article {
+  scroll-snap-align: start;
+}
+.ex-journey ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border-left: 2px solid #a18b5b;
+}
+.ex-journey li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 115px 1fr;
+  gap: 18px;
+  align-items: baseline;
+  padding: 10px 18px;
+}
+.ex-journey li:before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 20px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c7a355;
+}
+.ex-journey li div {
+  display: grid;
+  gap: 3px;
+}
+.ex-journey small,
+.ex-journey time {
+  font-size: 0.8rem;
+}
+.ex-archive {
+  padding-block: 18px;
+  border-block: 1px solid var(--line);
+}
+.ex-archive > summary {
+  font-weight: 700;
+}
+.ex-invite {
+  padding: clamp(20px, 3vw, 40px);
+  background: #182731;
+  border-radius: 8px;
+  color: #f8f3de;
+}
+.ex-invite a:not(.button) {
+  color: #a8e4ee;
+}
+.ex-discoveries {
+  max-width: 850px;
+  margin-block: 30px;
+}
+.ex-discoveries dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 22px;
+  margin: 30px 0;
+}
+.ex-discoveries dd {
+  margin: 6px 0;
+}
+.ex-discoveries progress {
+  display: block;
+  height: 8px;
+  width: 100%;
+  accent-color: #49acc3;
+}
+@media (max-width: 720px) {
+  .public-exhibition .ex-hero {
+    grid-template-columns: minmax(0, 1fr) 160px;
+    padding: 22px;
+    gap: 10px;
+  }
+  .ex-card .thread-collector-card {
+    width: 150px;
+    height: 210px;
+  }
+  .ex-card .thread-collector-card > div {
+    transform: scale(0.1);
+  }
+  .ex-card a span {
+    font-size: 0.78rem;
+  }
+}
+@media (max-width: 520px) {
+  .public-exhibition .ex-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  .ex-card .thread-collector-card {
+    width: 180px;
+    height: 252px;
+  }
+  .ex-card .thread-collector-card > div {
+    transform: scale(0.12);
+  }
+  .ex-holdings {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  .public-exhibition .trophy-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ex-journey li {
+    grid-template-columns: 84px 1fr;
+    gap: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ex-card .thread-collector-card {
+    transform: none;
+    transition: none;
+  }
+}
+.ex-unclaimed {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border-left: 3px solid #a58a55;
+}
+.ex-unclaimed summary {
+  font-weight: 700;
+  cursor: pointer;
+}
