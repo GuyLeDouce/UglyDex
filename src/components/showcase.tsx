@@ -1,9 +1,14 @@
+import Image from 'next/image';
+import { setIcons } from '@/domain/set-icons';
 import { isCurrentSetCard } from '@/domain/trophy-card';
 import Link from 'next/link';
 import { galleryList, galleryView } from '@/server/galleries';
 import { Artwork } from './artwork';
-import { dexView } from '@/server/dex';
-import { progressionView } from '@/server/progression';
+import { publicGuide, publicProgress } from '@/server/public-exhibition';
+import {
+  rankedShareAchievements,
+  rankedShareSets,
+} from '@/server/share-selection';
 import { activityPage, ecosystemSummary } from '@/server/activity';
 import { EcosystemSummary } from './activity';
 import { Timeline } from './timeline';
@@ -16,23 +21,22 @@ export async function CollectorHighlights({
   id: string;
   slug: string;
 }) {
-  const [p, d] = await Promise.all([
-    progressionView('COLLECTOR', id, true),
-    dexView(id, true),
-  ]);
+  const [p, d] = await Promise.all([publicProgress(id), publicGuide(id)]);
   return (
     <section className="showcase-highlights" aria-label="Collector highlights">
       {p?.status === 'ready' && (
         <div className="showcase-level">
           <Link href={'/collector/' + slug + '/achievements'}>
-            Level {p.level} · {p.count} achievements
+            {p.count} achievements unlocked
           </Link>
-          {p.title && <span>{p.title}</span>}
           <Link
             href={'/collector/' + slug + '/achievements'}
             aria-label="View all Collector achievements"
           >
-            <AchievementStrip summary={p.badgeSummary} subject="COLLECTOR" />
+            <AchievementStrip
+              summary={p.recentBadgeSummary}
+              subject="COLLECTOR"
+            />
           </Link>
         </div>
       )}
@@ -59,10 +63,6 @@ export async function CollectorHighlights({
           </div>
           <dl>
             <div>
-              <dt>Squigs currently held</dt>
-              <dd>{d.owned}</dd>
-            </div>
-            <div>
               <dt>
                 {d.basis === 'wallet'
                   ? 'Squigs tracked in wallet history'
@@ -71,7 +71,11 @@ export async function CollectorHighlights({
               <dd>{d.discovered} / 4,444</dd>
             </div>
             <div>
-              <dt>Traits discovered</dt>
+              <dt>
+                <Link href={'/collector/' + slug + '/discoveries'}>
+                  Traits discovered →
+                </Link>
+              </dt>
               <dd>
                 {d.traits} / {d.traitTotal}
               </dd>
@@ -83,7 +87,11 @@ export async function CollectorHighlights({
               </dd>
             </div>
             <div>
-              <dt>Sets Achieved</dt>
+              <dt>
+                <Link href={'/collector/' + slug + '/sets'}>
+                  Historical sets achieved →
+                </Link>
+              </dt>
               <dd>
                 {d.historicalSets} / {d.historicalTotal}
               </dd>
@@ -180,32 +188,40 @@ export async function GalleryShowcase({
   );
 }
 export async function TrophyCase({ id, slug }: { id: string; slug: string }) {
-  const [p, d] = await Promise.all([
-    progressionView('COLLECTOR', id, true),
-    dexView(id, true),
-  ]);
+  const [p, d] = await Promise.all([publicProgress(id), publicGuide(id)]);
   const badges =
       p?.status === 'ready'
-        ? p.cards
-            .filter((c) => c.unlocked)
-            .sort(
-              (a, b) =>
-                Number(p.featured.includes(b.name)) -
-                Number(p.featured.includes(a.name)),
-            )
-            .slice(0, 8)
+        ? [
+            ...new Map(
+              [
+                ...p.cards.filter(
+                  (c) => c.unlocked && p.featured.includes(c.name),
+                ),
+                ...rankedShareAchievements(
+                  p.cards.filter((c) => c.unlocked),
+                  4,
+                ),
+              ].map((c) => [c.key, c]),
+            ).values(),
+          ].slice(0, 4)
         : [],
     sets =
       d?.status === 'ready'
-        ? d.holdingCards
-            .filter(isCurrentSetCard)
-            .sort((a, b) => Number(b.featured) - Number(a.featured))
-            .slice(0, 4)
+        ? [
+            ...new Map(
+              [
+                ...d.holdingCards.filter(
+                  (c) => isCurrentSetCard(c) && c.featured,
+                ),
+                ...rankedShareSets(d.holdingCards.filter(isCurrentSetCard), 2),
+              ].map((c) => [c.key, c]),
+            ).values(),
+          ].slice(0, 2)
         : [];
   if (!badges.length && !sets.length) return null;
   return (
     <section className="trophy-case">
-      <p className="eyebrow">EARNED. DISCOVERED. DISPLAYED.</p>
+      <p className="eyebrow">TROPHY CABINET</p>
       <h2>Achievements & current Set Cards.</h2>
       <nav className="anchor-nav" aria-label="Collector accomplishments">
         <Link href={'/collector/' + slug + '/achievements'}>
@@ -245,7 +261,13 @@ export async function TrophyCase({ id, slug }: { id: string; slug: string }) {
             }
           >
             <small>COLLECTION SET</small>
-            <h3>✓ {s.name}</h3>
+            <Image
+              src={setIcons[s.key] ?? '/icons/status/completes-set.png'}
+              width={64}
+              height={64}
+              alt=""
+            />
+            <h3>{s.name}</h3>
             <p>
               {s.mode === 'CURRENT_HOLDING'
                 ? 'Currently complete'

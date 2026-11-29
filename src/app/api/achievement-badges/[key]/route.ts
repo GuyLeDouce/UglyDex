@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { publicSetCollector } from '@/server/dex';
 import { currentSession } from '@/server/auth';
 import { progressionView } from '@/server/progression';
 import { achievementBadgeFile } from '@/server/achievement-badge-assets';
@@ -8,7 +9,13 @@ export async function GET(
   { params }: { params: Promise<{ key: string }> },
 ) {
   const { key } = await params;
-  const collector = new URL(request.url).searchParams.get('collector');
+  const query = new URL(request.url).searchParams;
+  const slug = query.get('profile');
+  const collector = slug
+    ? /^[a-z0-9-]{1,80}$/i.test(slug)
+      ? (await publicSetCollector(slug))?.id
+      : null
+    : query.get('collector');
   const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' };
   if (
     key !== 'collector-systems-7' ||
@@ -20,7 +27,7 @@ export async function GET(
   const p = await progressionView(
     'COLLECTOR',
     collector,
-    session?.collectorId !== collector,
+    !!slug || session?.collectorId !== collector,
   );
   if (
     p?.status !== 'ready' ||

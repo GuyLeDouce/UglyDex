@@ -1,3 +1,5 @@
+import './exhibition.css';
+import { notFound } from 'next/navigation';
 import { CollectorNav } from '@/components/collector-nav';
 import { publicSetCollector } from '@/server/dex';
 import { UnclaimedHolderNotice } from '@/components/unclaimed-holder';
@@ -12,11 +14,19 @@ export default async function Layout({
   let collector = null;
   try {
     collector = await publicSetCollector(slug);
-  } catch {}
+  } catch {
+    return (
+      <section className="empty-state">
+        <h1>Profile temporarily unavailable.</h1>
+        <p>Please try again shortly.</p>
+      </section>
+    );
+  }
+  if (!collector) notFound();
   return (
     <>
-      {collector && <CollectorNav slug={slug} />}
-      {collector?.unclaimed && <UnclaimedHolderNotice />}
+      <CollectorNav slug={collector.slug} />
+      {collector.unclaimed && <UnclaimedHolderNotice />}
       {children}
     </>
   );

@@ -33,3 +33,17 @@ export async function collectorAvatar(
     ? { tokenId: best.tokenId, url: squigAvatarUrl(best.tokenId) }
     : null;
 }
+
+// A public avatar may be selected explicitly. Only a full public collection
+// permits automatically exhibiting an unselected holding.
+export async function publicCollectorAvatar(c: {
+  id: string;
+  avatar: string | null;
+  collectionVisibility: string;
+}) {
+  if (c.collectionVisibility === 'FULL') return collectorAvatar(c.id, c.avatar);
+  const selected = avatarSquigId(c.avatar);
+  if (!selected) return null;
+  const avatar = await collectorAvatar(c.id, c.avatar);
+  return avatar?.tokenId === selected ? avatar : null;
+}

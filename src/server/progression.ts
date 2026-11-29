@@ -25,6 +25,8 @@ async function readProjection(
           where: { id },
           select: {
             isPublic: true,
+            slug: true,
+            mergedIntoCollectorId: true,
             selectedTitleId: true,
             featuredAchievementIds: true,
           },
@@ -32,7 +34,8 @@ async function readProjection(
       : null;
   if (
     subject === 'COLLECTOR' &&
-    (!collector || (isPublic && !collector.isPublic))
+    (!collector ||
+      (isPublic && (!collector.isPublic || collector.mergedIntoCollectorId)))
   )
     return null;
   const pending = await tx.progressionJob.findUnique({
@@ -108,6 +111,7 @@ async function readProjection(
           unlocked,
           !award?.gateSatisfied,
           subject === 'COLLECTOR' ? id : undefined,
+          isPublic ? collector?.slug : undefined,
         ),
       };
     });

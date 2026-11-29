@@ -3,7 +3,7 @@ import {
   isCurrentSetCard,
   setTrophy,
 } from '@/domain/trophy-card';
-import { collectorAvatar } from './collector-avatar';
+import { collectorAvatar, publicCollectorAvatar } from './collector-avatar';
 import { GALLERIES_ENABLED } from '@/domain/features';
 import { favoriteTokenIds } from './favorites';
 import { publicNameSelect, publicCollectorName } from './public-collector-name';
@@ -175,11 +175,13 @@ export async function shareCard(
       ...publicNameSelect,
       avatar: true,
       isPublic: true,
+      mergedIntoCollectorId: true,
       collectionVisibility: true,
       featuredTokenIds: true,
     },
   });
-  if (!c || (!c.isPublic && c.id !== viewerId)) return null;
+  if (!c || c.mergedIntoCollectorId || (!c.isPublic && c.id !== viewerId))
+    return null;
   const name = publicCollectorName(c),
     base = '/collector/' + c.slug;
   if (q.kind === 'gallery') {
@@ -213,15 +215,16 @@ export async function shareCard(
   }
   // Only an explicit authenticated owner preview may use private projections.
   const publicView = c.id !== viewerId;
+  const avatarForShare = () =>
+    publicView ? publicCollectorAvatar(c) : collectorAvatar(c.id, c.avatar);
   const [p, d] = await Promise.all([
     progressionView('COLLECTOR', c.id, publicView),
     dexView(c.id, publicView),
   ]);
   if (q.format === 'collector-card') {
-    const avatar = await collectorAvatar(c.id, c.avatar);
+    const avatar = await avatarForShare();
     return collectorCardPresentation(c, name, avatar, d, p);
   }
-  const owned = await eligibleGalleryTokens(c.id, 'CURRENT_COLLECTION');
   const permitTokens = c.id === viewerId || c.collectionVisibility !== 'HIDDEN';
   const featured = permitTokens ? await favoriteTokenIds(c.id) : [];
   let card: ShareCard = {
@@ -295,7 +298,7 @@ export async function shareCard(
       ]),
     ];
     card.collectorLayout = {
-      avatar: (await collectorAvatar(c.id, c.avatar))?.url ?? null,
+      avatar: (await avatarForShare())?.url ?? null,
       level: p?.status === 'ready' ? p.level : null,
       completion: d?.status === 'ready' ? d.score.overall : null,
       squigs: await db().squig.count({
@@ -308,18 +311,19 @@ export async function shareCard(
         icon: setIcons[s.key] ?? '/icons/status/completes-set.png',
       })),
     };
-    const ranked = permitTokens
-      ? await db().squig.findMany({
-          where: await currentCollectionScope(c.id),
-          orderBy: [
-            { mawRank: { sort: 'asc', nulls: 'last' } },
-            { uglyPoints: { sort: 'desc', nulls: 'last' } },
-            { tokenId: 'asc' },
-          ],
-          select: { tokenId: true },
-          take: capacity.squigs,
-        })
-      : [];
+    const ranked =
+      !publicView || c.collectionVisibility === 'FULL'
+        ? await db().squig.findMany({
+            where: await currentCollectionScope(c.id),
+            orderBy: [
+              { mawRank: { sort: 'asc', nulls: 'last' } },
+              { uglyPoints: { sort: 'desc', nulls: 'last' } },
+              { tokenId: 'asc' },
+            ],
+            select: { tokenId: true },
+            take: capacity.squigs,
+          })
+        : [];
     card.tokens = favoriteFirst(
       featured,
       ranked.map((s) => s.tokenId),
@@ -374,8 +378,7 @@ export async function shareCard(
     if (selected.some((a) => !a)) return null;
     const earned = selected.filter((a) => !!a);
     const a = earned[0];
-    const avatar =
-      q.format === 'trophy-card' ? await collectorAvatar(c.id, c.avatar) : null;
+    const avatar = q.format === 'trophy-card' ? await avatarForShare() : null;
     const trophy =
       q.format === 'trophy-card'
         ? achievementTrophy(a, {
@@ -426,8 +429,7 @@ export async function shareCard(
         ? d.holdingCards.find((s) => s.key === q.key && isCurrentSetCard(s))
         : null;
     if (!s) return null;
-    const avatar =
-      q.format === 'trophy-card' ? await collectorAvatar(c.id, c.avatar) : null;
+    const avatar = q.format === 'trophy-card' ? await avatarForShare() : null;
     const trophy =
       q.format === 'trophy-card'
         ? setTrophy(s, {
@@ -469,7 +471,7 @@ export async function shareCard(
     if (!permitTokens) return null;
     const allowed =
       c.id === viewerId || c.collectionVisibility === 'FULL'
-        ? owned.current
+        ? (await eligibleGalleryTokens(c.id, 'CURRENT_COLLECTION')).current
         : featured;
     let tokens: number[];
     if (q.tokens) {

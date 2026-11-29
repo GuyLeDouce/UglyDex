@@ -3,7 +3,7 @@ import 'server-only';
 import { db } from './db';
 import { progressionView } from './progression';
 import { dexView } from './dex';
-import { collectorAvatar } from './collector-avatar';
+import { collectorAvatar, publicCollectorAvatar } from './collector-avatar';
 import { publicCollectorName, publicNameSelect } from './public-collector-name';
 import {
   achievementTrophy,
@@ -14,13 +14,20 @@ import {
 export async function trophyAlbum(id: string, isPublic = false) {
   const c = await db().collector.findUnique({
     where: { id },
-    select: { ...publicNameSelect, id: true, avatar: true, isPublic: true },
+    select: {
+      ...publicNameSelect,
+      id: true,
+      avatar: true,
+      isPublic: true,
+      mergedIntoCollectorId: true,
+      collectionVisibility: true,
+    },
   });
-  if (!c || (isPublic && !c.isPublic)) return null;
+  if (!c || c.mergedIntoCollectorId || (isPublic && !c.isPublic)) return null;
   const [p, d, avatar] = await Promise.all([
     progressionView('COLLECTOR', id, isPublic),
     dexView(id, isPublic),
-    collectorAvatar(id, c.avatar),
+    isPublic ? publicCollectorAvatar(c) : collectorAvatar(id, c.avatar),
   ]);
   const identity = {
     collector: publicCollectorName(c),
