@@ -19,6 +19,7 @@ import {
 } from '@/server/collections';
 import { headquartersStandings } from '@/server/community';
 import {
+  firstSquigHeldAt,
   holdingCounts,
   nextMilestones,
   opportunities,
@@ -27,6 +28,8 @@ import {
 import { CollectorCardFace } from './collector-card-face';
 import { CollectionGrid } from './collection-grid';
 import { Artwork } from './artwork';
+import { openSeaListings } from '@/server/opensea';
+import { squigOpenSeaUrl } from '@/domain/opensea';
 import { squigArtwork } from '@/domain/assets';
 import { artworkUrl } from '@/domain/artwork-delivery';
 import './headquarters.css';
@@ -39,7 +42,6 @@ const identity = cache((id: string) =>
       id: true,
       avatar: true,
       isPublic: true,
-      claimedAt: true,
     },
   }),
 );
@@ -101,11 +103,12 @@ async function Rank({ id }: { id: string }) {
 }
 
 async function Hero({ id }: { id: string }) {
-  const [c, d, p, held] = await Promise.all([
+  const [c, d, p, held, firstHeldAt] = await Promise.all([
     identity(id),
     guide(id),
     progress(id),
     holdingCounts(id),
+    firstSquigHeldAt(id),
   ]);
   const avatar = await collectorAvatar(id, c.avatar),
     card = collectorCardPresentation(c, publicCollectorName(c), avatar, d, p);
@@ -118,8 +121,8 @@ async function Hero({ id }: { id: string }) {
           <h1>{name}</h1>
           <p className="hq-byline">
             {p?.title && <strong>{p.title} · </strong>}
-            {c.claimedAt
-              ? 'Collector since ' + date(c.claimedAt)
+            {firstHeldAt
+              ? 'Collector since ' + date(firstHeldAt)
               : 'Squigs collector'}
           </p>
           {p && (
@@ -308,17 +311,16 @@ async function Favorites({ id }: { id: string }) {
 async function Discover({ id }: { id: string }) {
   const d = await guide(id);
   if (!d) return null;
-  const picks = await opportunities(id, d);
+  const picks = await opportunities(id, d, await openSeaListings());
   if (!picks.length) return null;
   return (
     <section className="hq-discover">
-      <Title
-        href="/squigs?dex=advances&sort=sets-desc"
-        link="Explore the Field Guide"
-      >
+      <Title href="/squigs/listings?sort=sets-desc" link="Browse listed Squigs">
         Collection opportunities
       </Title>
-      <p className="hq-sub">What each Squig would add to your Field Guide.</p>
+      <p className="hq-sub">
+        What these OpenSea listings would add to your Field Guide.
+      </p>
       <div className="hq-picks">
         {picks.map((t) => (
           <article key={t.tokenId}>
@@ -345,6 +347,7 @@ async function Discover({ id }: { id: string }) {
                   Advances {t.advances} {t.advances === 1 ? 'set' : 'sets'}.
                 </p>
               )}
+              <a href={squigOpenSeaUrl(t.tokenId)}>View on OpenSea ↗</a>
               {t.finishes.map((s) => (
                 <Link key={s.key} href={s.href}>
                   Completes {s.name} ↗

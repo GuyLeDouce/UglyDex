@@ -512,4 +512,61 @@ export async function fieldGuidePossessionTests(
     where: { sourceKey: 'startup-unclaimed-current' },
     data: { isCurrent: false },
   });
+  const { firstSquigHeldAt } = await import('../../src/server/headquarters');
+  const secondary = '0x' + 'a7'.repeat(20);
+  const secondWallet = await db().collectorWallet.create({
+    data: {
+      collectorId: c.id,
+      chainId: 1,
+      walletAddress: secondary,
+      source: 'SIWE',
+      verifiedAt: new Date(),
+    },
+  });
+  const initial = await firstSquigHeldAt(c.id);
+  check(
+    initial === null,
+    'account and observation timestamps cannot establish first holding',
+  );
+  const soldAt = new Date('2025-07-01T00:00:00Z');
+  for (const [i, [toAddress, eventAt, finalized]] of (
+    [
+      [linked, new Date('2025-10-01'), true],
+      [secondary, soldAt, true],
+      [secondary, new Date('2025-05-01'), false],
+      [publicWallet, new Date('2025-04-01'), true],
+    ] as const
+  ).entries()) {
+    await db().nftTransfer.create({
+      data: {
+        id: 'hq-first-' + i,
+        squigId: ids[i],
+        chainId: 1,
+        contractAddress: SQUIGS_CONTRACT,
+        tokenId: canonicalTokens[i].tokenId,
+        transactionHash: 'hq-first-' + i,
+        transactionIndex: 0,
+        logIndex: 0,
+        blockNumber: BigInt(i + 1),
+        blockHash: 'fixture',
+        fromAddress: '0x' + '0'.repeat(40),
+        toAddress,
+        eventAt,
+        finalized,
+      },
+    });
+  }
+  check(
+    (await firstSquigHeldAt(c.id))?.getTime() === soldAt.getTime(),
+    'earliest finalized receipt across verified wallets counts without current ownership',
+  );
+  await db().collectorWallet.update({
+    where: { id: secondWallet.id },
+    data: { revokedAt: new Date() },
+  });
+  check(
+    (await firstSquigHeldAt(c.id))?.toISOString() ===
+      '2025-10-01T00:00:00.000Z',
+    'revoked wallets no longer supply the collector date',
+  );
 }
