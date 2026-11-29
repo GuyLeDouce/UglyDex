@@ -112,7 +112,7 @@ async function Hero({ id }: { id: string }) {
   const name = c.displayName || collectorHandle(c.slug);
   return (
     <>
-      <header className="hq-hero">
+      <section className="hq-hero" aria-label="Collector identity">
         <div className="hq-intro">
           <p className="hq-kicker">Collector headquarters</p>
           <h1>{name}</h1>
@@ -175,7 +175,7 @@ async function Hero({ id }: { id: string }) {
             </div>
           </Link>
         </div>
-      </header>
+      </section>
       <section className="hq-overview" aria-label="Collection overview">
         <div>
           <strong>{scoreFormat(held.owned)}</strong>
@@ -346,7 +346,7 @@ async function Discover({ id }: { id: string }) {
                 </p>
               )}
               {t.finishes.map((s) => (
-                <Link key={s.key} href={'/sets/' + s.key}>
+                <Link key={s.key} href={s.href}>
                   Completes {s.name} ↗
                 </Link>
               ))}

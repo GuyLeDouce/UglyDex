@@ -38,6 +38,12 @@ export async function holdingCounts(id: string) {
   };
 }
 
+function setHref(s: { mode: string; key: string }) {
+  return s.mode === 'HISTORICAL_DISCOVERY'
+    ? '/collection/sets#history-' + s.key
+    : '/sets/' + s.key;
+}
+
 export function nextMilestones(d: Guide | null, p: Progress | null) {
   const goals = (p?.cards ?? [])
     .filter(
@@ -66,7 +72,7 @@ export function nextMilestones(d: Guide | null, p: Progress | null) {
       progress: s.progress,
       required: s.required,
       icon: setIcons[s.key] ?? null,
-      href: '/sets/' + s.key,
+      href: setHref(s),
     });
   }
   return goals
@@ -89,52 +95,58 @@ export async function opportunities(id: string, guide: Guide) {
         b.missingTraits - a.missingTraits ||
         b.sets.length - a.sets.length ||
         Number(i) - Number(j),
-    )
-    .slice(0, 36);
+    );
   if (!top.length) return [];
-  const available = await db().squig.findMany({
-    where: {
-      ...catalogScope,
-      tokenId: { in: top.map(([n]) => Number(n)) },
-      ownerships: { some: { isCurrent: true } },
-      activities: {
-        none: {
-          sourceType: 'maw',
-          eventType: 'MAW_DIGESTED',
-          recordStatus: 'ACTIVE',
+  const owned = await currentCollectionScope(id);
+  const eligible = async (batch: typeof top) => {
+    const available = await db().squig.findMany({
+      where: {
+        ...catalogScope,
+        NOT: owned,
+        tokenId: { in: batch.map(([n]) => Number(n)) },
+        ownerships: { some: { isCurrent: true } },
+        activities: {
+          none: {
+            sourceType: 'maw',
+            eventType: 'MAW_DIGESTED',
+            recordStatus: 'ACTIVE',
+          },
         },
       },
-    },
-    select: { tokenId: true },
-  });
-  const ids = new Set(available.map((r) => r.tokenId)),
-    known = new Set(guide.traitDiscoveries.map((t) => t.key));
+      select: { tokenId: true },
+    });
+    const ids = new Set(available.map((row) => row.tokenId));
+    return batch.filter(([n]) => ids.has(Number(n))).slice(0, 3);
+  };
+  const picks = await eligible(top.slice(0, 36));
+  if (picks.length < 3 && top.length > 36)
+    picks.push(...(await eligible(top.slice(36))));
+  const known = new Set(guide.traitDiscoveries.map((t) => t.key));
   const held = guide.currentIds.flatMap((n) => tokens.get(n) ?? []),
     history = guide.discoveredIds.flatMap((n) => tokens.get(n) ?? []);
-  return top
-    .filter(([n]) => ids.has(Number(n)))
-    .slice(0, 3)
-    .flatMap(([key, c]) => {
-      const t = tokens.get(Number(key));
-      if (!t) return [];
-      const finishes = collectionSets.filter(
-        (s) =>
-          !s.hidden &&
-          c.sets.includes(s.key) &&
-          evaluateSet(s, [
-            ...(s.mode === 'CURRENT_HOLDING' ? held : history),
-            t,
-          ]).complete,
-      );
-      return [
-        {
-          tokenId: t.tokenId,
-          missing: tokenTraits(t).filter((v) => !known.has(v.key)),
-          advances: c.sets.length,
-          finishes: finishes.map((s) => ({ key: s.key, name: s.name })),
-        },
-      ];
-    });
+  return picks.slice(0, 3).flatMap(([key, c]) => {
+    const t = tokens.get(Number(key));
+    if (!t) return [];
+    const finishes = collectionSets.filter(
+      (s) =>
+        !s.hidden &&
+        c.sets.includes(s.key) &&
+        evaluateSet(s, [...(s.mode === 'CURRENT_HOLDING' ? held : history), t])
+          .complete,
+    );
+    return [
+      {
+        tokenId: t.tokenId,
+        missing: tokenTraits(t).filter((v) => !known.has(v.key)),
+        advances: c.sets.length,
+        finishes: finishes.map((s) => ({
+          key: s.key,
+          name: s.name,
+          href: setHref(s),
+        })),
+      },
+    ];
+  });
 }
 
 export async function journey(id: string, d: Guide | null, p: Progress | null) {
@@ -179,7 +191,7 @@ export async function journey(id: string, d: Guide | null, p: Progress | null) {
         at: s.firstCompletedAt,
         name: 'First set completion',
         detail: s.name,
-        href: '/sets/' + s.key,
+        href: setHref(s),
         image: setIcons[s.key] ?? null,
       });
   for (const t of d?.traitDiscoveries ?? []) {

@@ -1030,7 +1030,16 @@ try {
           await route.fulfill({ response });
         });
         page.on('pageerror', (e) => errors.push(e.message));
-        await page.goto(base);
+        await page.goto(base + '/privacy');
+        await page
+          .getByRole('link', { name: 'UglyDex home', exact: true })
+          .click();
+        await page.waitForURL(base + '/');
+        await page.locator('.field-hero').waitFor();
+        check(
+          (await page.locator('.collector-hq').count()) === 0,
+          'anonymous logo opens public homepage',
+        );
         check(
           await page
             .getByRole('heading', {
@@ -1280,6 +1289,16 @@ try {
             ),
             'headquarters fits viewport ' + width,
           );
+          check(
+            await hq.locator('.hq-hero').evaluate((hero) => {
+              const bounds = hero.getBoundingClientRect();
+              return Array.from(hero.querySelectorAll('a')).every((link) => {
+                const box = link.getBoundingClientRect();
+                return box.top >= bounds.top && box.bottom <= bounds.bottom;
+              });
+            }),
+            'identity card and actions are fully visible at ' + width,
+          );
           await page.screenshot({
             path: '.data/uglydex-headquarters-' + width + '.png',
             fullPage: true,
@@ -1314,17 +1333,6 @@ try {
             'headquarters destination renders ' + href,
           );
         }
-        const anonymous = await browser.newPage();
-        await anonymous.goto(base + '/squigs');
-        await anonymous
-          .getByRole('link', { name: 'UglyDex home', exact: true })
-          .click();
-        await anonymous.locator('.field-hero').waitFor();
-        check(
-          (await anonymous.locator('.collector-hq').count()) === 0,
-          'anonymous logo opens public homepage',
-        );
-        await anonymous.close();
         await page.goto(`${base}/collection`);
         check(
           await page
