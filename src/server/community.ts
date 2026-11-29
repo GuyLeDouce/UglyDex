@@ -1,3 +1,4 @@
+import { unstable_cache } from 'next/cache';
 import { completion } from '@/domain/dex';
 import { traitCatalog, collectionSets } from '@/domain/dex-catalog';
 import { collectorAvatar } from './collector-avatar';
@@ -443,64 +444,7 @@ export async function topCollectors(page = 1) {
   return db().$transaction(
     async (tx) => {
       // Include public wallets before login, and keep collectors visible while a job runs.
-      const rows = await tx.$queryRaw<
-        {
-          id: string;
-          slug: string;
-          avatar: string | null;
-          overall: number | null;
-          discovered: number | null;
-          traits: number | null;
-          historicalSets: number | null;
-          currentTokenIds: number[] | null;
-          unclaimed: boolean;
-          walletTracked: boolean;
-          pending: boolean;
-        }[]
-      >(Prisma.sql`
-      SELECT c.id, c.slug, c.avatar, s.overall, s.discovered, s.traits, s."historicalSets", s."currentTokenIds",
-        EXISTS (SELECT 1 FROM "DiscoveredWallet" w WHERE w."collectorId"=c.id AND w."chainId"=1) AS "walletTracked",
-        (c."claimedAt" IS NULL
-          AND NOT EXISTS (SELECT 1 FROM "CollectorWallet" w WHERE w."collectorId"=c.id AND w.status='ACTIVE' AND w."revokedAt" IS NULL)
-          AND NOT EXISTS (SELECT 1 FROM "ExternalIdentity" i WHERE i."collectorId"=c.id AND i."authenticatedAt" IS NOT NULL)) AS unclaimed,
-        (s."collectorId" IS NULL OR EXISTS (SELECT 1 FROM "CollectionJob" j WHERE j."collectorId"=c.id)) AS pending
-      FROM "Collector" c LEFT JOIN "CollectionSnapshot" s ON s."collectorId"=c.id AND s.ruleset=${COLLECTION_RULESET}
-      WHERE c."isPublic" AND c."mergedIntoCollectorId" IS NULL
-    `);
-      const evidence = new Map(
-        (await publicWalletEvidence(tx)).map((e) => [e.collectorId, e]),
-      );
-      const ranked = rankCollectorRows(
-        rows
-          .filter((row) => (evidence.get(row.id)?.currentIds.length ?? 0) > 0)
-          .map((row) => {
-            const e = evidence.get(row.id);
-            const observed =
-              row.unclaimed && row.walletTracked
-                ? walletFieldGuide(e?.currentIds ?? [], e?.historyIds ?? [])
-                : null;
-            return {
-              ...row,
-              owned: e?.currentIds.length ?? 0,
-              overall:
-                observed?.score.overall ??
-                (row.discovered === null
-                  ? null
-                  : completion(
-                      row.discovered,
-                      row.traits ?? 0,
-                      traitCatalog.length,
-                      row.historicalSets ?? 0,
-                      collectionSets.filter(
-                        (s) => s.mode === 'HISTORICAL_DISCOVERY' && !s.hidden,
-                      ).length,
-                      row.currentTokenIds?.length ?? 0,
-                    ).overall),
-              discovered: observed?.discovered ?? row.discovered,
-              pending: !observed && row.pending,
-            };
-          }),
-      );
+      const ranked = await masteryStandings(tx);
       const pages = Math.max(1, Math.ceil(ranked.length / 24));
       page = Math.min(
         Math.max(Number.isSafeInteger(page) ? page : 1, 1),
@@ -539,3 +483,80 @@ export async function topCollectors(page = 1) {
     { isolationLevel: 'RepeatableRead', timeout: 15000 },
   );
 }
+
+async function masteryStandings(tx: Prisma.TransactionClient) {
+  const rows = await tx.$queryRaw<
+    {
+      id: string;
+      slug: string;
+      avatar: string | null;
+      overall: number | null;
+      discovered: number | null;
+      traits: number | null;
+      historicalSets: number | null;
+      currentTokenIds: number[] | null;
+      unclaimed: boolean;
+      walletTracked: boolean;
+      pending: boolean;
+    }[]
+  >(Prisma.sql`
+      SELECT c.id, c.slug, c.avatar, s.overall, s.discovered, s.traits, s."historicalSets", s."currentTokenIds",
+        EXISTS (SELECT 1 FROM "DiscoveredWallet" w WHERE w."collectorId"=c.id AND w."chainId"=1) AS "walletTracked",
+        (c."claimedAt" IS NULL
+          AND NOT EXISTS (SELECT 1 FROM "CollectorWallet" w WHERE w."collectorId"=c.id AND w.status='ACTIVE' AND w."revokedAt" IS NULL)
+          AND NOT EXISTS (SELECT 1 FROM "ExternalIdentity" i WHERE i."collectorId"=c.id AND i."authenticatedAt" IS NOT NULL)) AS unclaimed,
+        (s."collectorId" IS NULL OR EXISTS (SELECT 1 FROM "CollectionJob" j WHERE j."collectorId"=c.id)) AS pending
+      FROM "Collector" c LEFT JOIN "CollectionSnapshot" s ON s."collectorId"=c.id AND s.ruleset=${COLLECTION_RULESET}
+      WHERE c."isPublic" AND c."mergedIntoCollectorId" IS NULL
+    `);
+  const evidence = new Map(
+    (await publicWalletEvidence(tx)).map((e) => [e.collectorId, e]),
+  );
+  return rankCollectorRows(
+    rows
+      .filter((row) => (evidence.get(row.id)?.currentIds.length ?? 0) > 0)
+      .map((row) => {
+        const e = evidence.get(row.id);
+        const observed =
+          row.unclaimed && row.walletTracked
+            ? walletFieldGuide(e?.currentIds ?? [], e?.historyIds ?? [])
+            : null;
+        return {
+          ...row,
+          owned: e?.currentIds.length ?? 0,
+          overall:
+            observed?.score.overall ??
+            (row.discovered === null
+              ? null
+              : completion(
+                  row.discovered,
+                  row.traits ?? 0,
+                  traitCatalog.length,
+                  row.historicalSets ?? 0,
+                  collectionSets.filter(
+                    (s) => s.mode === 'HISTORICAL_DISCOVERY' && !s.hidden,
+                  ).length,
+                  row.currentTokenIds?.length ?? 0,
+                ).overall),
+          discovered: observed?.discovered ?? row.discovered,
+          pending: !observed && row.pending,
+        };
+      }),
+  );
+}
+
+// Only rank numbers and internal IDs are cached. Resolve current visibility and names at render time.
+export const headquartersStandings = unstable_cache(
+  async () => {
+    const rows = await db().$transaction(masteryStandings, {
+      isolationLevel: 'RepeatableRead',
+      timeout: 15000,
+    });
+    return {
+      asOf: new Date().toISOString(),
+      rows: rows.map(({ id, rank, pending }) => ({ id, rank, pending })),
+    };
+  },
+  ['headquarters-standings-v1'],
+  { revalidate: 60 },
+);

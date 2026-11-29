@@ -167,7 +167,7 @@ export function SetHistory({ cards }: { cards: SetCard[] }) {
         </thead>
         <tbody>
           {cards.map((card) => (
-            <tr key={card.key}>
+            <tr key={card.key} id={'history-' + card.key}>
               <td>
                 <Link href={`/sets/${card.key}`}>{card.name}</Link>
               </td>

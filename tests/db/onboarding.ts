@@ -77,7 +77,7 @@ export async function onboardingDatabaseTests(
     'replayed completion does not overwrite privacy',
   );
   check(
-    (await nextAfterAuthentication(c.id)) === '/collection',
+    (await nextAfterAuthentication(c.id)) === '/',
     'returning collector does not repeat onboarding',
   );
   const identity = await db().externalIdentity.create({
@@ -164,7 +164,7 @@ export async function onboardingDatabaseTests(
     'tracking opt-out preserves authorized Discord sign-in',
   );
   check(
-    (await nextAfterAuthentication(c.id)) === '/collection',
+    (await nextAfterAuthentication(c.id)) === '/',
     'tracking opt-out preserves completed setup',
   );
   await setDiscordTracking(c.id, true);

@@ -248,7 +248,7 @@ export async function collectorIdentityWebTests(
     check(
       returning.ok &&
         returningData.slug === 'identity-http-owner' &&
-        returningData.next === '/collection',
+        returningData.next === '/',
       'each linked wallet signs back into the same completed profile',
     );
   }

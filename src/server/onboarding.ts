@@ -37,7 +37,7 @@ export async function onboardingState(
 
 export async function nextAfterAuthentication(collectorId: string) {
   const state = await onboardingState(collectorId);
-  return state.step === 'COMPLETE' ? '/collection' : '/onboarding';
+  return state.step === 'COMPLETE' ? '/' : '/onboarding';
 }
 
 export async function setDiscordTracking(

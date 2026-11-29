@@ -166,6 +166,15 @@ export async function dexView(id: string, isPublic = false) {
         }),
         snapshot = await tx.collectionSnapshot.findUnique({
           where: { ruleset_collectorId: { ruleset: R, collectorId: id } },
+          select: {
+            currentTokenIds: true,
+            discoveredTokenIds: true,
+            discovered: true,
+            traits: true,
+            historicalSets: true,
+            calculatedAt: true,
+            traitCounts: true,
+          },
         });
       if (pending || !snapshot) return { status: 'pending' as const };
       const rows = await tx.collectorSetProgress.findMany({
@@ -262,16 +271,18 @@ export async function dexView(id: string, isPublic = false) {
   );
 }
 export type DexView = Awaited<ReturnType<typeof dexView>>;
-export async function personalizedCandidates(id: string) {
+export async function personalizedCandidates(id: string, evaluatedAt?: string) {
   return db().$transaction(
     async (tx) => {
       if (await tx.collectionJob.findUnique({ where: { collectorId: id } }))
         return null;
       const s = await tx.collectionSnapshot.findUnique({
         where: { ruleset_collectorId: { ruleset: R, collectorId: id } },
-        select: { candidates: true },
+        select: { candidates: true, calculatedAt: true },
       });
-      return s?.candidates as Candidates | null;
+      if (!s || (evaluatedAt && s.calculatedAt.toISOString() !== evaluatedAt))
+        return null;
+      return s.candidates as Candidates | null;
     },
     { isolationLevel: 'RepeatableRead' },
   );
