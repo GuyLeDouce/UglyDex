@@ -765,6 +765,37 @@ export async function phase6WebTests(
         )?.endsWith('#interactive-card') === true,
         'public showcase opens original card inspection',
       );
+      await page
+        .getByRole('link', { name: 'Completed sets & progress' })
+        .click();
+      await page.waitForURL('**/collector/sharing-test/sets');
+      for (const selector of [
+        '.set-tile .set-badge-label img',
+        'table .set-badge-label img',
+      ]) {
+        const badge = page.locator(selector).first();
+        await badge.scrollIntoViewIfNeeded();
+        check(
+          await badge.evaluate(async (img: HTMLImageElement) => {
+            await img.decode();
+            return (
+              new URL(img.currentSrc).pathname.startsWith(
+                '/icons/sets-preview/',
+              ) && img.naturalWidth === 128
+            );
+          }),
+          'completed sets and progress serves real badge artwork in ' +
+            selector,
+        );
+      }
+      check(
+        (await page
+          .locator('.set-badge-label')
+          .filter({ hasText: '???' })
+          .locator('img')
+          .count()) === 0,
+        'unrevealed sets omit identifying artwork',
+      );
       for (const width of [320, 390, 768]) {
         await page.setViewportSize({ width, height: 844 });
         await page.goto(base + '/collector/sharing-test');

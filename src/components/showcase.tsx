@@ -1,5 +1,4 @@
-import Image from 'next/image';
-import { setIcons } from '@/domain/set-icons';
+import { SetBadge } from './set-badge';
 import { isCurrentSetCard } from '@/domain/trophy-card';
 import Link from 'next/link';
 import { galleryList, galleryView } from '@/server/galleries';
@@ -261,18 +260,7 @@ export async function TrophyCase({ id, slug }: { id: string; slug: string }) {
             }
           >
             <small>COLLECTION SET</small>
-            <Image
-              src={
-                setIcons[s.key]?.replace(
-                  '/icons/sets/',
-                  '/icons/sets-preview/',
-                ) ?? '/icons/status/completes-set.png'
-              }
-              unoptimized
-              width={64}
-              height={64}
-              alt=""
-            />
+            <SetBadge card={s} size={64} />
             <h3>{s.name}</h3>
             <p>
               {s.mode === 'CURRENT_HOLDING'

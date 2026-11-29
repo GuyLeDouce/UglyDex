@@ -1012,6 +1012,15 @@ progress::-webkit-progress-value {
   transition: border-color 0.2s;
   min-width: 0;
 }
+.set-badge-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.set-badge-label img {
+  flex: none;
+  object-fit: contain;
+}
 .set-tile:hover {
   border-color: #b7d870;
 }
