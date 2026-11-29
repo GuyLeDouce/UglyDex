@@ -879,6 +879,39 @@ try {
     await derivePending();
     const { rebuildCollection } = await import('../src/server/dex-engine');
     await rebuildCollection(signedCollector.id);
+    const { dexView } = await import('../src/server/dex');
+    const { opportunities } = await import('../src/server/headquarters');
+    const guide = await dexView(signedCollector.id);
+    if (guide?.status !== 'ready')
+      throw new Error('Expected ready Field Guide');
+    const market = {
+      status: 'available' as const,
+      complete: false,
+      checkedAt: new Date().toISOString(),
+      listings: [1, 3158, 800].map((tokenId) => ({
+        tokenId,
+        amount: '1',
+        currency: 'ETH',
+        expiresAt: new Date(
+          Date.now() + (tokenId === 800 ? -60000 : 60000),
+        ).toISOString(),
+      })),
+    };
+    const picks = await opportunities(signedCollector.id, guide, market);
+    check(
+      picks.length === 1 && picks[0].tokenId === 3158,
+      'headquarters only recommends listed, unowned Squigs with unexpired orders',
+    );
+    check(
+      !(
+        await opportunities(signedCollector.id, guide, {
+          ...market,
+          status: 'unavailable',
+        })
+      ).length,
+      'unavailable listings never yield recommendations',
+    );
+
     for (const path of [
       '/collection/dex',
       '/collection/traits',

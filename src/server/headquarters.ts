@@ -1,6 +1,10 @@
 import 'server-only';
 import { db } from './db';
-import { catalogScope, currentCollectionScope } from './collections';
+import {
+  activeAddresses,
+  catalogScope,
+  currentCollectionScope,
+} from './collections';
 import {
   canonicalTokens,
   collectionSets,
@@ -12,6 +16,7 @@ import { type DexView, personalizedCandidates } from './dex';
 import type { progressionView } from './progression';
 import { collectorHistory } from './provenance';
 import { artworkUrl } from '@/domain/artwork-delivery';
+import type { OpenSeaListings } from '@/domain/opensea';
 import { activityLabels } from '@/domain/activity';
 
 type Guide = Extract<DexView, { status: 'ready' }>;
@@ -21,6 +26,19 @@ type Progress = Extract<
 >;
 const tokens = new Map(canonicalTokens.map((t) => [t.tokenId, t]));
 const traits = new Map(traitCatalog.map((t) => [t.key, t]));
+export async function firstSquigHeldAt(id: string) {
+  const wallets = await activeAddresses(id);
+  if (!wallets.length) return null;
+  // A finalized inbound transfer proves possession even before account creation
+  // or wallet verification, and remains evidence after sale or transfer.
+  const first = await db().nftTransfer.findFirst({
+    where: { ...catalogScope, finalized: true, toAddress: { in: wallets } },
+    orderBy: { eventAt: 'asc' },
+    select: { eventAt: true },
+  });
+  return first?.eventAt ?? null;
+}
+
 export async function holdingCounts(id: string) {
   const rows = await db().squig.groupBy({
     by: ['og', 'legendary'],
@@ -85,11 +103,28 @@ export function nextMilestones(d: Guide | null, p: Progress | null) {
     .slice(0, 4);
 }
 
-export async function opportunities(id: string, guide: Guide) {
+export async function opportunities(
+  id: string,
+  guide: Guide,
+  market: OpenSeaListings,
+) {
+  if (market.status !== 'available' || !market.listings.length) return [];
+  const now = Date.now();
+  const listed = new Set(
+    market.listings
+      .filter((order) => Date.parse(order.expiresAt) > now)
+      .map((order) => order.tokenId),
+  );
+  if (!listed.size) return [];
   const map = await personalizedCandidates(id, guide.updatedAt);
   if (!map) return [];
   const top = Object.entries(map)
-    .filter(([, c]) => !c.owned && (c.missingTraits > 0 || c.sets.length > 0))
+    .filter(
+      ([key, c]) =>
+        listed.has(Number(key)) &&
+        !c.owned &&
+        (c.missingTraits > 0 || c.sets.length > 0),
+    )
     .sort(
       ([i, a], [j, b]) =>
         b.missingTraits - a.missingTraits ||
