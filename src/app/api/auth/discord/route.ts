@@ -3,6 +3,7 @@ import { randomBytes, createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
 import {
   authGuard,
+  requestAuthOrigin,
   authHash,
   currentSession,
   oauthCookie,
@@ -15,6 +16,7 @@ export async function POST(request: Request) {
   try {
     await authGuard(request);
     const env = readEnv();
+    const origin = requestAuthOrigin(request);
     if (
       !env.DISCORD_CLIENT_ID ||
       !env.DISCORD_CLIENT_SECRET ||
@@ -33,7 +35,7 @@ export async function POST(request: Request) {
       data: {
         id: authHash(state),
         kind: 'discord',
-        message: trackingConsent ? 'TRACKING_CONSENT' : null,
+        message: JSON.stringify({ origin, trackingConsent }),
         subject: verifier,
         collectorId: session?.collectorId,
         expiresAt: new Date(Date.now() + 5 * 60000),
@@ -43,7 +45,7 @@ export async function POST(request: Request) {
     const url = new URL('https://discord.com/oauth2/authorize');
     url.search = new URLSearchParams({
       client_id: env.DISCORD_CLIENT_ID,
-      redirect_uri: env.DISCORD_REDIRECT_URI,
+      redirect_uri: origin + '/api/auth/discord/callback',
       response_type: 'code',
       scope: 'identify',
       state,

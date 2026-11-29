@@ -142,8 +142,7 @@ export function CollectionViewer({
               : 'The card could not be downloaded. Please retry.',
         });
     } finally {
-      if (downloadAbort.current === controller)
-        downloadAbort.current = null;
+      if (downloadAbort.current === controller) downloadAbort.current = null;
       setDownloadState((current) =>
         current.tokenId === tokenId ? { ...current, busy: false } : current,
       );

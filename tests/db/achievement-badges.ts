@@ -611,14 +611,12 @@ export async function achievementBadgeWebTests(
           );
         }
         if (name === 'squig-card') {
-          const card = page
-            .locator('.album-card')
-            .filter({
-              has: page.getByRole('button', {
-                name: 'View Squig #4398 card',
-                exact: true,
-              }),
-            });
+          const card = page.locator('.album-card').filter({
+            has: page.getByRole('button', {
+              name: 'View Squig #4398 card',
+              exact: true,
+            }),
+          });
           const albumBadges = card.locator('.album-badges');
           const expandBadges = albumBadges.getByRole('button', {
             name: 'Show all 7 badges for Squig #4398',
