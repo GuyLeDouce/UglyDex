@@ -519,6 +519,14 @@ try {
       .find((v) => v.startsWith('uglydex_session='))!
       .split(';')[0];
     const profile = (await verified.json()) as { slug: string };
+    const incompleteHome = await fetch(base + '/', {
+      headers: { Cookie: sessionCookie },
+      redirect: 'manual',
+    });
+    check(
+      incompleteHome.headers.get('location') === '/onboarding',
+      'incomplete account retains its onboarding gate',
+    );
     const privateBody = await (
       await fetch(`${base}/collector/${profile.slug}`)
     ).text();
@@ -552,6 +560,17 @@ try {
         where: { id: setupCollector.id },
       })
     ).slug;
+    const newHome = await (
+      await fetch(base + '/?collectorId=' + activityCollector.id, {
+        headers: { Cookie: sessionCookie },
+      })
+    ).text();
+    check(
+      newHome.includes('HTTP Wallet Fixture') &&
+        newHome.includes('Choose my Squigs') &&
+        !newHome.includes('NEXT_HTTP_ERROR_FALLBACK'),
+      'new collector sees their own empty showcase regardless of query identity',
+    );
     const ownBody = await (
       await fetch(`${base}/me`, {
         headers: { Cookie: sessionCookie },
@@ -1235,6 +1254,77 @@ try {
             secure: false,
           },
         ]);
+        await page.goto(base + '/collection');
+        await page
+          .getByRole('link', { name: 'UglyDex home', exact: true })
+          .click();
+        await page.waitForURL(base + '/');
+        const hq = page.getByRole('region', { name: 'Collector headquarters' });
+        for (const width of [390, 768, 1440]) {
+          await page.setViewportSize({ width, height: 920 });
+          await hq
+            .getByRole('heading', { name: settings.displayName, exact: true })
+            .waitFor();
+          await hq
+            .getByRole('heading', { name: 'Your next milestones' })
+            .waitFor();
+          await hq
+            .getByRole('heading', { name: 'Your favourite Squigs' })
+            .waitFor();
+          await hq
+            .getByRole('heading', { name: 'Your collector journey' })
+            .waitFor();
+          check(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+            'headquarters fits viewport ' + width,
+          );
+          await page.screenshot({
+            path: '.data/uglydex-headquarters-' + width + '.png',
+            fullPage: true,
+          });
+        }
+        const { currentCollectionScope } =
+          await import('../src/server/collections');
+        const expectedCount = await db().squig.count({
+          where: await currentCollectionScope(signedCollector.id),
+        });
+        check(
+          (await hq.locator('.hq-overview strong').first().innerText()) ===
+            String(expectedCount),
+          'headquarters holdings match verified wallets',
+        );
+        const shortcuts = await hq
+          .getByRole('link')
+          .evaluateAll((links) =>
+            Array.from(
+              new Set(
+                links
+                  .map((link) => link.getAttribute('href'))
+                  .filter(
+                    (href): href is string => !!href && href.startsWith('/'),
+                  ),
+              ),
+            ),
+          );
+        for (const href of shortcuts) {
+          check(
+            (await page.request.get(base + href)).ok(),
+            'headquarters destination renders ' + href,
+          );
+        }
+        const anonymous = await browser.newPage();
+        await anonymous.goto(base + '/squigs');
+        await anonymous
+          .getByRole('link', { name: 'UglyDex home', exact: true })
+          .click();
+        await anonymous.locator('.field-hero').waitFor();
+        check(
+          (await anonymous.locator('.collector-hq').count()) === 0,
+          'anonymous logo opens public homepage',
+        );
+        await anonymous.close();
         await page.goto(`${base}/collection`);
         check(
           await page

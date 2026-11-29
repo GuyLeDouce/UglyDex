@@ -1,6 +1,8 @@
 import Link from 'next/link';
-import { SquigsIcon } from '@/components/squigs-icon';
 import { redirect } from 'next/navigation';
+import { onboardingState } from '@/server/onboarding';
+import { SquigsIcon } from '@/components/squigs-icon';
+import { Headquarters } from '@/components/headquarters';
 import { randomInt } from 'node:crypto';
 import { currentSession } from '@/server/auth';
 import { db } from '@/server/db';
@@ -15,7 +17,12 @@ import { CardCarousel } from '@/components/card-carousel';
 import { TradingCardFace } from '@/components/trading-card-face';
 export const dynamic = 'force-dynamic';
 export default async function Home() {
-  if (await currentSession()) redirect('/collection');
+  const session = await currentSession();
+  if (session) {
+    if ((await onboardingState(session.collectorId)).step !== 'COMPLETE')
+      redirect('/onboarding');
+    return <Headquarters id={session.collectorId} />;
+  }
   let sample: SquigCardData[] = [];
   try {
     const where = { ...catalogScope, imageUrl: { not: null } };

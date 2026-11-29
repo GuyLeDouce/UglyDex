@@ -21,7 +21,7 @@ export default async function Onboarding({
   const session = await currentSession();
   if (!session) redirect('/connect');
   const state = await onboardingState(session.collectorId);
-  if (state.step === 'COMPLETE') redirect('/me');
+  if (state.step === 'COMPLETE') redirect('/');
   const { error } = await searchParams;
   if (state.step === 'DRIP' || state.step === 'READY') {
     const c = await db().collector.findUniqueOrThrow({

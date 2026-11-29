@@ -219,30 +219,7 @@ export async function shareCard(
   ]);
   if (q.format === 'collector-card') {
     const avatar = await collectorAvatar(c.id, c.avatar);
-    return {
-      ...generic,
-      title: name,
-      eyebrow: 'UGLYDEX · COLLECTOR CARD',
-      description: 'Your collection. Your history. Your legacy.',
-      indexable: c.isPublic,
-      path:
-        '/share?' +
-        shareQuery({
-          kind: 'collector',
-          entity: c.slug,
-          format: 'collector-card',
-        }),
-      collectorCard: {
-        avatar: avatar?.url ?? null,
-        avatarTokenId: avatar?.tokenId ?? null,
-        completion: d?.status === 'ready' ? d.score.overall : null,
-        discovered: d?.status === 'ready' ? d.discovered : null,
-        traits: d?.status === 'ready' ? d.traits : null,
-        historicalSets: d?.status === 'ready' ? d.historicalSets : null,
-        achievements: p?.status === 'ready' ? p.count : null,
-        level: p?.status === 'ready' ? p.level : null,
-      },
-    };
+    return collectorCardPresentation(c, name, avatar, d, p);
   }
   const owned = await eligibleGalleryTokens(c.id, 'CURRENT_COLLECTION');
   const permitTokens = c.id === viewerId || c.collectionVisibility !== 'HIDDEN';
@@ -740,4 +717,39 @@ export async function shareMetadata(
   } catch {
     return { title: 'UglyDex', robots: { index: false, follow: false } };
   }
+}
+
+export function collectorCardPresentation(
+  c: { slug: string; isPublic: boolean },
+  name: string,
+  avatar: Awaited<ReturnType<typeof collectorAvatar>>,
+  d: Awaited<ReturnType<typeof dexView>>,
+  p: Awaited<ReturnType<typeof progressionView>>,
+): ShareCard {
+  return {
+    stats: [],
+    badges: [],
+    tokens: [],
+    title: name,
+    eyebrow: 'UGLYDEX · COLLECTOR CARD',
+    description: 'Your collection. Your history. Your legacy.',
+    indexable: c.isPublic,
+    path:
+      '/share?' +
+      shareQuery({
+        kind: 'collector',
+        entity: c.slug,
+        format: 'collector-card',
+      }),
+    collectorCard: {
+      avatar: avatar?.url ?? null,
+      avatarTokenId: avatar?.tokenId ?? null,
+      completion: d?.status === 'ready' ? d.score.overall : null,
+      discovered: d?.status === 'ready' ? d.discovered : null,
+      traits: d?.status === 'ready' ? d.traits : null,
+      historicalSets: d?.status === 'ready' ? d.historicalSets : null,
+      achievements: p?.status === 'ready' ? p.count : null,
+      level: p?.status === 'ready' ? p.level : null,
+    },
+  };
 }
