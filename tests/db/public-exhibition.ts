@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { db } from '../../src/server/db';
 import { authHash } from '../../src/server/auth';
 import { catalogScope } from '../../src/server/collections';
+import { COLLECTION_RULESET } from '../../src/domain/dex';
+import { traitCatalog } from '../../src/domain/dex-catalog';
 import { shareCard } from '../../src/server/sharing';
 
 export async function publicExhibitionTests(
@@ -94,6 +96,42 @@ export async function publicExhibitionTests(
       html.includes(path),
     'logged-out share metadata and canonical profile',
   );
+  // Exercise the ready personal guide. A pending fixture bypasses category reads.
+  await db().collectionSnapshot.create({
+    data: {
+      ruleset: COLLECTION_RULESET,
+      collectorId: c.id,
+      discovered: 1,
+      traits: 1,
+      historicalSets: 0,
+      currentSets: 0,
+      overall: 0,
+      discoveredTokenIds: [source[0].tokenId],
+      currentTokenIds: [source[0].tokenId],
+      candidates: {},
+    },
+  });
+  await db().collectorTraitDiscovery.create({
+    data: {
+      ruleset: COLLECTION_RULESET,
+      collectorId: c.id,
+      traitKey: traitCatalog[0].key,
+      tokenId: source[0].tokenId,
+      firstDiscoveredAt: new Date(),
+      evidence: 'fixture',
+    },
+  });
+  await db().collectionJob.deleteMany({ where: { collectorId: c.id } });
+  const category = '<dt>' + traitCatalog[0].type + '</dt>';
+  for (const showWallets of [true, false]) {
+    await db().collector.update({ where: { id: c.id }, data: { showWallets } });
+    const discoveries = await read('', '/discoveries');
+    check(
+      discoveries.includes('Trait discovery completion') &&
+        discoveries.includes(category) === showWallets,
+      'ready discoveries renders and respects showWallets=' + showWallets,
+    );
+  }
   await db().squigOwnership.createMany({ data: holds.slice(1) });
   await db().collector.update({
     where: { id: c.id },

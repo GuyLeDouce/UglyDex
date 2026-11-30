@@ -32,20 +32,15 @@ export default async function Page({
   const d = await publicGuide(c.id);
   const categories = new Map<string, { total: number; found: number }>();
   if (d?.status === 'ready' && d.basis === 'personal') {
-    const records = await db().collectorTraitDiscovery.findMany({
-      where: {
-        collectorId: c.id,
-        ruleset: COLLECTION_RULESET,
-        revokedAt: null,
-        collector: {
-          isPublic: true,
-          showWallets: true,
-          collectionVisibility: 'FULL',
-          mergedIntoCollectorId: null,
-        },
-      },
-      select: { traitKey: true },
-    });
+    const records = await db().$queryRaw<{ traitKey: string }[]>`
+      SELECT d."traitKey"
+      FROM "CollectorTraitDiscovery" d
+      JOIN "Collector" c ON c.id = d."collectorId"
+      WHERE d."collectorId" = ${c.id}::uuid
+        AND d.ruleset = ${COLLECTION_RULESET} AND d."revokedAt" IS NULL
+        AND c."isPublic" AND c."showWallets"
+        AND c."collectionVisibility" = 'FULL' AND c."mergedIntoCollectorId" IS NULL
+    `;
     if (records.length) {
       const keys = new Set(records.map((r) => r.traitKey));
       for (const t of traitCatalog) {
