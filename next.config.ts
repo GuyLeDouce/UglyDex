@@ -10,6 +10,7 @@ const config: NextConfig = {
     // Protected badge routes must never pass through the shared image cache.
     localPatterns: [
       { pathname: '/achievements/**', search: '' },
+      { pathname: '/achievement-art/*.webp', search: '' },
       { pathname: '/brand/**', search: '' },
     ],
     remotePatterns: [
