@@ -78,3 +78,10 @@ export function achievementBadgeFile(key: string) {
     ? 'assets/achievements/collector/part-of-the-furniture.png'
     : 'public' + url;
 }
+
+export function achievementCardArtFile(key: string) {
+  if (!Object.hasOwn(achievementBadgeAssets, key)) return null;
+  const badge = achievementBadgeAssets[key as AchievementBadgeId];
+  const root = badge.startsWith('/api/') ? 'assets' : 'public';
+  return `${root}/achievement-art/${key}.webp`;
+}

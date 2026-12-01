@@ -127,7 +127,7 @@ export function TrophyCardFace({
       <img
         loading={print ? undefined : 'lazy'}
         src={displayBadge}
-        alt={card.name + (card.kind === 'set' ? ' set icon' : ' badge')}
+        alt={card.name + (card.kind === 'set' ? ' set icon' : ' artwork')}
         width={1000 * scale}
         height={1000 * scale}
         style={{

@@ -1,3 +1,5 @@
+import Image from 'next/image';
+import { achievementCardArt } from '@/domain/achievement-card-art';
 import Link from 'next/link';
 import { progressionView } from '@/server/progression';
 import type { Subject } from '@/domain/progression';
@@ -113,7 +115,20 @@ export async function Progression({
                     className={`panel achievement ${c.unlocked ? 'unlocked' : 'locked'}`}
                     key={c.key}
                   >
-                    <AchievementBadge badge={c.badge} size="xl" showTooltip />
+                    {subject === 'SQUIG' &&
+                    c.unlocked &&
+                    c.badge.status === 'earned' ? (
+                      <Image
+                        src={achievementCardArt(c.badge)}
+                        alt={c.name + ' achievement artwork'}
+                        width={1000}
+                        height={1000}
+                        sizes="(max-width: 640px) 90vw, 320px"
+                        style={{ width: '100%', height: 'auto' }}
+                      />
+                    ) : (
+                      <AchievementBadge badge={c.badge} size="xl" showTooltip />
+                    )}
                     <p className="eyebrow">
                       {c.tier} ·{' '}
                       {c.unlocked

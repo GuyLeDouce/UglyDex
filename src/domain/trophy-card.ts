@@ -1,3 +1,4 @@
+import { achievementCardArt } from './achievement-card-art';
 import { setIcons } from './set-icons';
 import type { CardRarity } from './trading-card';
 import type { AchievementBadgePresentation } from './achievement-badges';
@@ -60,7 +61,7 @@ export function achievementTrophy(
       ? (a.tier.toLowerCase() as CardRarity)
       : 'unclassified',
     classification: a.tier,
-    badgeUrl: a.badge.url,
+    badgeUrl: achievementCardArt(a.badge),
     status: 'ACHIEVEMENT UNLOCKED',
   };
 }
