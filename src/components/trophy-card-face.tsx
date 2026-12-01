@@ -48,6 +48,8 @@ export function TrophyCardFace({
     !print && card.kind === 'set' && badge.startsWith('/icons/sets/')
       ? badge.replace('/icons/sets/', '/icons/sets-card/')
       : badge;
+  const isAchievement = card.kind === 'achievement';
+  const artSize = isAchievement ? 1206 : 1000;
   const portrait =
     avatar ?? (card.avatarTokenId ? artworkUrl(card.avatarTokenId, 96) : null);
   return (
@@ -128,10 +130,11 @@ export function TrophyCardFace({
         loading={print ? undefined : 'lazy'}
         src={displayBadge}
         alt={card.name + (card.kind === 'set' ? ' set icon' : ' artwork')}
-        width={1000 * scale}
-        height={1000 * scale}
+        width={artSize * scale}
+        height={artSize * scale}
         style={{
-          ...box(250, 385, 1000, 1000),
+          ...box(750 - artSize / 2, 885 - artSize / 2, artSize, artSize),
+          borderRadius: isAchievement ? 22 * scale : 0,
           objectFit: 'contain',
         }}
       />
