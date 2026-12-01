@@ -2,7 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { publicSetCollector } from '@/server/dex';
 import { currentSession } from '@/server/auth';
 import { progressionView } from '@/server/progression';
-import { achievementBadgeFile } from '@/server/achievement-badge-assets';
+import {
+  achievementBadgeFile,
+  achievementCardArtFile,
+} from '@/server/achievement-badge-assets';
 
 export async function GET(
   request: Request,
@@ -34,8 +37,14 @@ export async function GET(
     !p.cards.some((c) => c.key === key && c.unlocked)
   )
     return new Response(null, { status: 404, headers });
-  const bytes = await readFile(achievementBadgeFile(key)!);
+  const cardArt = query.get('art') === 'card';
+  const bytes = await readFile(
+    cardArt ? achievementCardArtFile(key)! : achievementBadgeFile(key)!,
+  );
   return new Response(bytes, {
-    headers: { ...headers, 'Content-Type': 'image/png' },
+    headers: {
+      ...headers,
+      'Content-Type': cardArt ? 'image/webp' : 'image/png',
+    },
   });
 }

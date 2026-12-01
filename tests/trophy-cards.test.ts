@@ -136,6 +136,7 @@ it('uses the common blue card back for Achievements and Completed Sets in the al
     expect(card).toContain('trophy-card-face');
   }
   expect(cards[0]).toContain('Certified Menace');
+  expect(cards[0]).toContain('/achievement-art/collector-wins-25.webp');
   expect(cards[1]).toContain('OG Curious');
   expect(existsSync('public/card-backs/standard-blue.webp')).toBe(true);
   const style = readFileSync('src/app/collection-album.css', 'utf8');
