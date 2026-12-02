@@ -31,7 +31,7 @@ const memberSearch = z.object({
 
 type Reason =
   | 'consent_required'
-  | 'alignment_required'
+  | 'economy_mismatch'
   | 'identity_conflict'
   | 'identity_unresolved'
   | 'credentials_read_required'
@@ -44,8 +44,10 @@ const fail = (reason: Reason) => ({ available: false as const, reason });
 
 /**
  * Owner-requested, live read diagnostic. Uses the same verified identity,
- * economy alignment, request budget, exact decimal parser, and read-only
- * DRIP credential as UglyDex. Never changes CHARM or creates a game balance.
+ * request budget, exact decimal parser, and read-only DRIP credential as
+ * UglyDex. An exact member balance in the configured realm/currency is a
+ * diagnostic observation only, not proof of cross-service economy alignment.
+ * Never changes CHARM, records alignment, or creates a game balance.
  */
 export async function liveArcadeCharm(access: ArcadeAccess) {
   try {
@@ -62,7 +64,7 @@ export async function liveArcadeCharm(access: ArcadeAccess) {
         where: { id: access.collectorId },
         select: { discordTrackingConsent: true },
       });
-    const aligned = async () => {
+    const alignmentStatus = async () => {
       const state = await db().dripSyncState.findUnique({
         where: { realmId: configured.realm },
         select: {
@@ -73,17 +75,24 @@ export async function liveArcadeCharm(access: ArcadeAccess) {
           errorCode: true,
         },
       });
-      const commit = launchContext().commit;
-      return (
+      if (
         state &&
+        (state.currencyId !== configured.currency ||
+          state.errorCode === 'CHARM_ECONOMY_MISMATCH')
+      )
+        return 'mismatch' as const;
+      const commit = launchContext().commit;
+      return state &&
         commit !== 'unknown' &&
         state.alignmentCommit === commit &&
         !!priorDripBindings(state, configured)
-      );
+        ? ('verified' as const)
+        : ('pending' as const);
     };
     if ((await consent())?.discordTrackingConsent !== true)
       return fail('consent_required');
-    if (!(await aligned())) return fail('alignment_required');
+    if ((await alignmentStatus()) === 'mismatch')
+      return fail('economy_mismatch');
 
     const prior = await db().dripIdentity.findUnique({ where });
     if (prior?.status === 'CONFLICT') return fail('identity_conflict');
@@ -125,7 +134,8 @@ export async function liveArcadeCharm(access: ArcadeAccess) {
       (await consent())?.discordTrackingConsent !== true
     )
       return fail('consent_required');
-    if (!(await aligned())) return fail('alignment_required');
+    const alignment = await alignmentStatus();
+    if (alignment === 'mismatch') return fail('economy_mismatch');
     const [latest, owner] = await Promise.all([
       db().dripIdentity.findUnique({ where }),
       db().dripIdentity.findUnique({
@@ -155,8 +165,11 @@ export async function liveArcadeCharm(access: ArcadeAccess) {
       balance: match.balance,
       observedAt: new Date().toISOString(),
       source: 'DRIP_LIVE_READ' as const,
+      economyAlignment: alignment,
     };
   } catch (error) {
+    if (error instanceof Error && error.message === 'CHARM_ECONOMY_MISMATCH')
+      return fail('economy_mismatch');
     if (error instanceof Error && error.message === 'DRIP_BUDGET_WAIT')
       return fail('rate_limited');
     if (error instanceof DripReadError) {

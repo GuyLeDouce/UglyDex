@@ -99,6 +99,7 @@ describe('owner live CHARM read', () => {
       available: true,
       balance: '42.125',
       source: 'DRIP_LIVE_READ',
+      economyAlignment: 'verified',
     });
     expect(mocks.byMember).toHaveBeenCalledWith([member]);
     expect(mocks.byDiscord).not.toHaveBeenCalled();
@@ -121,32 +122,55 @@ describe('owner live CHARM read', () => {
     expect(mocks.byDiscord).toHaveBeenCalledWith([access.discordId]);
   });
 
-  it('does not call DRIP without tracking consent or current alignment', async () => {
+  it('does not call DRIP without tracking consent or with a known economy mismatch', async () => {
     mocks.consent.mockResolvedValueOnce({ discordTrackingConsent: false });
     expect(await liveArcadeCharm(access)).toEqual({
       available: false,
       reason: 'consent_required',
     });
-    mocks.alignment.mockResolvedValueOnce(null);
+    mocks.alignment.mockResolvedValueOnce({
+      currencyId: 'different',
+      errorCode: 'CHARM_ECONOMY_MISMATCH',
+    });
     expect(await liveArcadeCharm(access)).toEqual({
       available: false,
-      reason: 'alignment_required',
+      reason: 'economy_mismatch',
     });
     expect(mocks.read).not.toHaveBeenCalled();
   });
 
-  it('does not read conflicted identity or an old alignment', async () => {
+  it('does not read a conflicted identity', async () => {
     mocks.identity.mockResolvedValueOnce({ ...identity, status: 'CONFLICT' });
     expect(await liveArcadeCharm(access)).toMatchObject({
       available: false,
       reason: 'identity_conflict',
     });
-    mocks.commit.mockReturnValueOnce({ commit: 'new-release' });
+    expect(mocks.read).not.toHaveBeenCalled();
+  });
+
+  it('allows only an exact read when cross-service alignment is pending', async () => {
+    mocks.alignment.mockResolvedValue(null);
+    expect(await liveArcadeCharm(access)).toMatchObject({
+      available: true,
+      balance: '42.125',
+      economyAlignment: 'pending',
+    });
+    mocks.byMember.mockResolvedValueOnce(reply('5', { balances: [] }));
     expect(await liveArcadeCharm(access)).toMatchObject({
       available: false,
-      reason: 'alignment_required',
+      reason: 'balance_unavailable',
     });
-    expect(mocks.read).not.toHaveBeenCalled();
+  });
+
+  it('discards a read if a known mismatch appears while DRIP responds', async () => {
+    mocks.alignment.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      currencyId: currency,
+      errorCode: 'CHARM_ECONOMY_MISMATCH',
+    });
+    expect(await liveArcadeCharm(access)).toMatchObject({
+      available: false,
+      reason: 'economy_mismatch',
+    });
   });
 
   it('rejects a response with a different member or a missing currency', async () => {
