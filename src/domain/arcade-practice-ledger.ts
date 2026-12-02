@@ -82,7 +82,7 @@ const result = z.object({
 const packetSchema = z.object({
   practice: z.literal(true),
   bet, free: z.boolean(), priorCharge: z.number().int().min(0).max(2),
-  result, state: practiceGameState.extend({ balance: z.literal(0), revision: z.number().int() }),
+  result, state: practiceGameState.extend({ balance: z.literal(0), revision: z.number().int(), free: z.number().int().min(0).max(61) }),
   rules: z.object({ bets: z.array(z.number()), defaultBet: z.literal(25), extendedLadder: z.literal(true), buyMultiple: z.null() }),
 }).passthrough();
 
@@ -96,6 +96,8 @@ export function verifyPracticePacket(raw: unknown, prev: PracticeGameState, sele
     p.state.revision !== rev + 1 ||
     p.result.totalWin > 4444 * actualBet ||
     p.result.roundPayout > 4444 * actualBet ||
+    p.result.roundPayout !== (free ? prev.roundPaid : 0) + p.result.totalWin ||
+    ![0, free ? 2 : 3].includes(p.result.freeAward) ||
     p.state.last !== p.result.totalWin ||
     p.state.free !== (p.result.maxWinHit ? 0 : free ? prev.free - 1 + p.result.freeAward : p.result.freeAward) ||
     (free && p.result.mawReel === null) ||
@@ -103,7 +105,7 @@ export function verifyPracticePacket(raw: unknown, prev: PracticeGameState, sele
   ) throw Error('PRACTICE_OUTCOME_INVALID');
   const award = creditUnits(p.result.totalWin);
   const stake = free ? 0n : creditUnits(actualBet);
-  const next = practiceGameState.parse(p.state);
+  const next = practiceGameState.parse({ ...p.state, free: Math.min(60, p.state.free) });
   // Preserve fractional bonus totals even if the legacy practice adapter
   // truncated its display-only accumulator.
   if (free) next.bonusTotal = prev.bonusTotal + p.result.totalWin;
