@@ -1,6 +1,7 @@
 import '../arcade.css';
 import { requireArcade } from '@/server/arcade-page';
 import { arcadeConfigured } from '@/server/arcade-bridge';
+import { ArcadeLiveCharm } from '@/components/arcade-live-charm';
 import { MawPractice } from '@/components/maw-practice';
 export const dynamic = 'force-dynamic';
 export default async function Page() {
@@ -15,6 +16,7 @@ export default async function Page() {
           public client defaults, not confirmed live settings.
         </p>
       </section>
+      <ArcadeLiveCharm />
       <MawPractice available={arcadeConfigured()} />
     </>
   );
