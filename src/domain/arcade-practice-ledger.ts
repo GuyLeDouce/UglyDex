@@ -9,6 +9,12 @@ export const practiceRules = {
   extendedLadder: true,
   buyMultiple: null,
 };
+// Original public-client default; used only with non-redeemable practice credits.
+export const practiceBonusPrice = 20;
+export const persistentPracticeRules = {
+  ...practiceRules,
+  buyMultiple: practiceBonusPrice,
+};
 const revision = z
   .number()
   .int()
@@ -26,6 +32,12 @@ export const practiceOperation = z.discriminatedUnion('kind', [
     confirm: z.literal('PRACTICE_ONLY'),
   }),
   z.strictObject({ kind: z.literal('SPIN'), revision, bet }),
+  z.strictObject({
+    kind: z.literal('BUY_BONUS'),
+    revision,
+    bet,
+    confirm: z.literal('PRACTICE_ONLY'),
+  }),
 ]);
 export type PracticeOperation = z.infer<typeof practiceOperation>;
 
@@ -37,6 +49,7 @@ export const practiceGameState = z.object({
   charges: z.record(z.string(), z.number().int().min(0).max(2)),
   portalWaves: z.number().int().min(0).max(10000),
   roundPaid: z.number().nonnegative().max(4444000),
+  archive: z.array(z.number().int().min(0).max(4)).max(5).optional(),
 });
 export type PracticeGameState = z.infer<typeof practiceGameState>;
 
@@ -49,6 +62,7 @@ export function emptyPracticeState(): PracticeGameState {
     charges: {},
     portalWaves: 0,
     roundPaid: 0,
+    archive: [],
   };
 }
 
@@ -191,5 +205,41 @@ export function verifyPracticePacket(
   // Preserve fractional bonus totals even if the legacy practice adapter
   // truncated its display-only accumulator.
   if (free) next.bonusTotal = prev.bonusTotal + p.result.totalWin;
+  next.archive = discoverPracticePortraits(prev.archive ?? [], p);
   return { packet: p, next, stake, award };
+}
+
+/** Archive only portraits from an actual server-resolved devoured reel. */
+export function discoverPracticePortraits(
+  previous: number[],
+  packet: unknown,
+): number[] {
+  const source = z.object({ free: z.literal(true), result }).safeParse(packet);
+  const found = new Set(previous);
+  if (source.success && source.data.result.mawReel !== null) {
+    for (const symbol of source.data.result.initialGrid[source.data.result.mawReel])
+      if (symbol < 5) found.add(symbol);
+  }
+  return [...found].sort((a, b) => a - b);
+}
+
+/** Purchase starts a bonus with zero prior payout; no forced winning result. */
+export function purchasePracticeBonus(
+  previous: PracticeGameState,
+  selectedBet: number,
+) {
+  if (previous.free > 0 || !practiceBets.some((b) => b === selectedBet))
+    throw Error('PRACTICE_BONUS_UNAVAILABLE');
+  return {
+    stake: creditUnits(selectedBet * practiceBonusPrice),
+    next: {
+      ...previous,
+      bet: selectedBet,
+      free: 3,
+      last: 0,
+      bonusTotal: 0,
+      portalWaves: 0,
+      roundPaid: 0,
+    },
+  };
 }
