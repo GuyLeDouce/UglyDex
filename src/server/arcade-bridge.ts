@@ -50,6 +50,27 @@ export async function arcadeAccess(): Promise<ArcadeAccess | null> {
     : null;
 }
 
+/** Streams the body and aborts as soon as the UTF-8 byte cap is exceeded. */
+export async function readCapped(res: Response, limit: number) {
+  const reader = res.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes += value.byteLength;
+    if (bytes > limit) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder('utf-8', { fatal: true }).decode(
+    Buffer.concat(chunks),
+  );
+}
+
 export type ArcadeResult =
   | { ok: true; data: unknown }
   | {
@@ -118,9 +139,11 @@ export async function callArcade(
       };
     if (!res.headers.get('content-type')?.startsWith('application/json'))
       return { ok: false, reason: 'invalid', status: 502 };
-    const text = await res.text();
-    if (text.length > ARCADE_RESPONSE_LIMIT)
+    const declared = Number(res.headers.get('content-length') ?? 0);
+    if (declared > ARCADE_RESPONSE_LIMIT)
       return { ok: false, reason: 'invalid', status: 502 };
+    const text = await readCapped(res, ARCADE_RESPONSE_LIMIT);
+    if (text === null) return { ok: false, reason: 'invalid', status: 502 };
     return { ok: true, data: JSON.parse(text) };
   } catch {
     return { ok: false, reason: 'unavailable', status: 502 };

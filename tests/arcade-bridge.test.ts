@@ -196,8 +196,12 @@ describe('signed requests', () => {
       reason: 'unavailable',
     });
   });
-  it('has no exchange or mutation operations beyond practice spin', () => {
+  it('has no exchange, payout or real-value operations', () => {
     expect(Object.keys(arcadeOperations).sort()).toEqual([
+      'insquigniationPracticeActive',
+      'insquigniationPracticeAdvance',
+      'insquigniationPracticeChoice',
+      'insquigniationPracticeStart',
       'insquigniationSummary',
       'mawPracticeSpin',
       'status',

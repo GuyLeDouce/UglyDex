@@ -45,3 +45,32 @@
 .arcade-muted {
   opacity: 0.75;
 }
+.arcade-scene {
+  width: 100%;
+  max-width: 40rem;
+  height: auto;
+  border-radius: 0.8rem;
+  display: block;
+  margin: 0.5rem 0;
+}
+.arcade-hud {
+  font-weight: 700;
+  margin: 0.5rem 0;
+}
+.arcade-options {
+  display: grid;
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+.arcade-options .button {
+  text-align: left;
+  white-space: normal;
+}
+.arcade-link {
+  background: none;
+  border: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  opacity: 0.75;
+}

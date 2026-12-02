@@ -1,6 +1,7 @@
 import '../arcade.css';
 import { requireArcade } from '@/server/arcade-page';
 import { arcadeConfigured, callArcade } from '@/server/arcade-bridge';
+import { InsquigniationPractice } from '@/components/insquigniation-practice';
 export const dynamic = 'force-dynamic';
 const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : null);
 export default async function Page() {
@@ -25,10 +26,12 @@ export default async function Page() {
         <p className="eyebrow">UGLY ARCADE</p>
         <h1>InSquigniation</h1>
         <p>
-          Your existing game results, read from the Arcade service. The
-          standalone game, rewards and leaderboard are unchanged.
+          Play a native practice interview below. Your existing results are read
+          from the Arcade service. The standalone reward game and leaderboard
+          are unchanged.
         </p>
       </section>
+      <InsquigniationPractice available={arcadeConfigured()} />
       {!d ? (
         <section className="panel" role="status">
           <h2>Unavailable</h2>

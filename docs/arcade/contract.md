@@ -39,3 +39,15 @@ Arcade service: `UGLYDEX_BRIDGE_SECRET` (same value), `UGLYDEX_BRIDGE_KEY_ID`, `
 4. `maw/practice/spin`: call existing `practiceSpin(body)` (`server/arcade/practice.js`) with body `{bet, portalOnly?, state?, practice:true}`; return its packet. Keep zero persistence, no balance.
 5. Existing public routes (`/api/*`, `/games/*`, `/api/arcade/*`, OAuth `/?discord=`) unchanged; add regression tests that every `/internal/uglydex/*` call without a valid token is 401/404 and that replay, wrong audience, wrong path, body-hash mismatch and expiry fail.
 6. Live redeemable wagering, CHARM exchange and balance mutation stay out of scope until separate technical and compliance verification.
+
+## v1 extension: native InSquigniation practice
+
+Backward compatible: same signing, same claims, four added allowlist entries. Responses follow the legacy `/api/run/{active,start,choice,advance}` shapes (`run`, `question`, `feedback`, `final`, `nextAction`, `cashoutAvailable`, `endCopy`) with **no payout**; legacy extras (`payout`, wallet fields, `mode`) may be present and are dropped by UglyDex's DTO whitelist (`practiceDto`).
+
+Arcade must: authorize every call by verified `sub`+`dsc` only and scope run ownership to that pair (never a browser `clientId`); never accept identity, score, mode or wallet from the body; reuse the verified original question bank, 60 s timers, tier plan, dignity, roast/explanation feedback, and checkpoints; never include `correctOptionId` in a question and reveal it only in `feedback` after evaluation; enforce question/advance/cashout state server-side and serialize duplicate or concurrent answers per run (409 on contention); keep practice runs in isolated bounded non-value storage (temporary memory, or a dedicated additive table only after an approved design), with no reward, cooldown, leaderboard or payout writes. Scores are non-redeemable practice scores.
+
+UglyDex validation of what it forwards: `parsePracticeStart/Choice/Advance` (exact keys, UUID `runId`, bounded ids). UglyDex rejects service output that fails `practiceDto` (502). Executable fixture of this contract: `tests/fixtures/arcade-fixture.ts` (run as a preview service with `npx tsx tests/fixtures/arcade-fixture-cli.ts`, `ARCADE_BRIDGE_SECRET` set).
+
+## Verifier requirements (hardened reference)
+
+Reject: non-object/null claims; non-string `op`/`sub`/`dsc`/`jti`/`bh`; `op` not an own allowlist key, or whose method/path differ from the claimed and actual request; non-UUID `sub` (8-4-4-4-12 hex); non-integer `iat`/`exp`; `exp <= iat`; TTL over 60 s; future `iat` beyond 5 s; expired tokens.
