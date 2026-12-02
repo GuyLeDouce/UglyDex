@@ -16,11 +16,16 @@ export default async function Page() {
       <section className="page-heading">
         <p className="eyebrow">UGLY ARCADE</p>
         <h1>Wallet</h1>
-        <p>Real CHARM is read-only. Practice credits are a completely separate test balance.</p>
+        <p>
+          Real CHARM is read-only. Practice credits are a completely separate
+          test balance.
+        </p>
       </section>
       <ArcadeLiveCharm initial={drip} />
       <ArcadePracticeWallet initial={practice} />
-      <p className="arcade-muted">CHARM exchange, prizes and cash-out are disabled.</p>
+      <p className="arcade-muted">
+        CHARM exchange, prizes and cash-out are disabled.
+      </p>
     </>
   );
 }

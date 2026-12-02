@@ -7,7 +7,13 @@ type MawWindow = Window & {
 };
 
 /** Mount the original Arcade presentation, isolated from the UglyDex shell. */
-export function MawPractice({ available, persistent = false }: { available: boolean; persistent?: boolean }) {
+export function MawPractice({
+  available,
+  persistent = false,
+}: {
+  available: boolean;
+  persistent?: boolean;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
 

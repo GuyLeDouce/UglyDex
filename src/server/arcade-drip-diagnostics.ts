@@ -5,7 +5,10 @@ import { priorDripBindings } from './drip-alignment-revalidation';
 import { launchContext } from './launch';
 
 const safeCode = (value: string | null | undefined) =>
-  value && /^(DRIP_[A-Z0-9_]+|WALLET_LINKS_[A-Z0-9_]+|CHARM_ECONOMY_MISMATCH)$/.test(value)
+  value &&
+  /^(DRIP_[A-Z0-9_]+|WALLET_LINKS_[A-Z0-9_]+|CHARM_ECONOMY_MISMATCH)$/.test(
+    value,
+  )
     ? value
     : value
       ? 'REVIEW_REQUIRED'
@@ -15,27 +18,29 @@ const safeCode = (value: string | null | undefined) =>
 export async function arcadeDripDiagnostics() {
   try {
     const c = dripConfig();
-    const configured = { realm: c.DRIP_REALM_ID, currency: c.DRIP_REALM_POINT_ID };
+    const configured = {
+      realm: c.DRIP_REALM_ID,
+      currency: c.DRIP_REALM_POINT_ID,
+    };
     const state = await db().dripSyncState.findUnique({
       where: { realmId: configured.realm },
     });
     const commit = launchContext().commit;
     const bindings = state ? priorDripBindings(state, configured) : null;
-    const reason =
-      !state
-        ? 'No DRIP synchronization state'
-        : state.currencyId !== configured.currency ||
-            state.errorCode === 'CHARM_ECONOMY_MISMATCH'
-          ? 'Known economy mismatch'
-          : !state.alignmentHash || !state.alignment
-            ? 'Missing reviewed alignment evidence'
-            : !bindings
-              ? 'Stored alignment evidence failed validation'
-              : commit === 'unknown'
-                ? 'Web deployment commit unknown'
-                : state.alignmentCommit !== commit
-                  ? 'Alignment belongs to a different release'
-                  : 'Verified for this release';
+    const reason = !state
+      ? 'No DRIP synchronization state'
+      : state.currencyId !== configured.currency ||
+          state.errorCode === 'CHARM_ECONOMY_MISMATCH'
+        ? 'Known economy mismatch'
+        : !state.alignmentHash || !state.alignment
+          ? 'Missing reviewed alignment evidence'
+          : !bindings
+            ? 'Stored alignment evidence failed validation'
+            : commit === 'unknown'
+              ? 'Web deployment commit unknown'
+              : state.alignmentCommit !== commit
+                ? 'Alignment belongs to a different release'
+                : 'Verified for this release';
     const now = new Date();
     const month = now.toISOString().slice(0, 7);
     return {

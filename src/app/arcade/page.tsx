@@ -48,7 +48,9 @@ export default async function ArcadePage() {
         </section>
         <section className="panel">
           <h2>Wallet</h2>
-          <p>Read-only $CHARM and isolated practice wallet. Exchange is disabled.</p>
+          <p>
+            Read-only $CHARM and isolated practice wallet. Exchange is disabled.
+          </p>
           <Link className="button" href="/arcade/wallet">
             View
           </Link>
