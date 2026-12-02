@@ -1340,3 +1340,30 @@ model CommunityFeedEvent {
   @@id([collectorId, kind, key])
   @@index([at])
 }
+
+
+// Isolated owner-only practice units (one eighth of a practice credit).
+// Keyed by verified Discord owner, not a mutable collector profile.
+model ArcadePracticeWallet {
+  ownerId String @id @db.VarChar(20)
+  units BigInt @default(0)
+  revision Int @default(0)
+  gameState Json
+  updatedAt DateTime @updatedAt
+  entries ArcadePracticeEntry[]
+}
+
+model ArcadePracticeEntry {
+  ownerId String @db.VarChar(20)
+  revision Int
+  kind String @db.VarChar(12)
+  stakeUnits BigInt
+  awardUnits BigInt
+  balanceUnits BigInt
+  request Json
+  response Json
+  createdAt DateTime @default(now())
+  wallet ArcadePracticeWallet @relation(fields: [ownerId], references: [ownerId], onDelete: Restrict)
+
+  @@id([ownerId, revision])
+}
