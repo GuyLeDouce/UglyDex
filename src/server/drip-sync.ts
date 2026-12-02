@@ -1,4 +1,5 @@
 import { priorDripBindings } from './drip-alignment-revalidation';
+import { reviewedDripBootstrapBindings } from './drip-reviewed-bootstrap';
 import 'server-only';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
@@ -14,7 +15,7 @@ import { getDripMemberMappings } from '@/integrations/wallet-links';
 import { dripBudget, balanceView, dripHeaderSpacing } from '@/domain/charm';
 import { hash } from '@/domain/events';
 import { launchContext, recordGate } from './launch';
-import { assertOperation } from './deployment';
+import { assertDeploymentBinding, assertOperation } from './deployment';
 import { Prisma } from '@/generated/prisma/client';
 import { proveDripAlignment } from './drip-alignment';
 
@@ -173,6 +174,17 @@ async function checkDripAlignment(bots: {
   gauntletCurrency: string;
 }) {
   const c = dripConfig();
+  const waitForAlignmentRead = async () => {
+    const syncState = await db().dripSyncState.findUniqueOrThrow({
+      where: { realmId: c.DRIP_REALM_ID },
+      select: { nextRequestAt: true },
+    });
+    const waitMs = Math.max(0, +syncState.nextRequestAt - Date.now());
+    // Respect provider backoff without occupying the ecosystem worker for
+    // an unbounded time. dripRead reserves the actual shared budget.
+    if (waitMs > 60000) throw Error('DRIP_BUDGET_WAIT');
+    if (waitMs > 0) await delay(waitMs + 50);
+  };
   const evidence = await proveDripAlignment(
     bots,
     { realm: c.DRIP_REALM_ID, currency: c.DRIP_REALM_POINT_ID },
@@ -193,18 +205,8 @@ async function checkDripAlignment(bots: {
         )?.dripMemberId ?? null,
       searchMembersByDripId: (ids) =>
         dripRead((reader) => reader.searchMembersByDripId(ids)),
-      waitAfterRealm: () => delay(Math.ceil(60000 / c.DRIP_MAX_RPM) + 50),
-      waitBeforeFallback: async () => {
-        const syncState = await db().dripSyncState.findUnique({
-          where: { realmId: c.DRIP_REALM_ID },
-          select: { nextRequestAt: true },
-        });
-        const waitMs = Math.max(
-          0,
-          syncState ? +syncState.nextRequestAt - Date.now() : 0,
-        );
-        if (waitMs > 0) await delay(waitMs + 50);
-      },
+      waitAfterRealm: waitForAlignmentRead,
+      waitBeforeFallback: waitForAlignmentRead,
     },
   );
   await db().dripSyncState.update({
@@ -332,11 +334,29 @@ async function syncDripBatch() {
     s = await state();
   if (s.nextRequestAt > new Date()) return { status: 'NOT_DUE' };
   if (!s.alignmentHash || s.alignmentCommit !== launchContext().commit) {
-    const bindings = priorDripBindings(s, {
+    const configured = {
       realm: c.DRIP_REALM_ID,
       currency: c.DRIP_REALM_POINT_ID,
-    });
-    if (!bindings) return { status: 'ALIGNMENT_REQUIRED' };
+    };
+    const previous = priorDripBindings(s, configured);
+    const bootstrap = previous
+      ? null
+      : reviewedDripBootstrapBindings(
+          s,
+          configured,
+          process.env.DRIP_REVIEWED_BOT_BINDINGS,
+        );
+    const bindings = previous ?? bootstrap;
+    if (!bindings) {
+      return {
+        status: process.env.DRIP_REVIEWED_BOT_BINDINGS
+          ? 'DRIP_REVIEWED_BINDINGS_NOT_APPLICABLE'
+          : 'ALIGNMENT_REQUIRED',
+      };
+    }
+    if (launchContext().commit === 'unknown')
+      return { status: 'DRIP_DEPLOYMENT_COMMIT_UNKNOWN' };
+    if (bootstrap) await assertDeploymentBinding();
     // A normal release may reuse reviewed bot bindings, but must obtain a fresh
     // live Realm/currency proof before any member synchronization resumes.
     // The worker lock and dripRead budget serialize and rate-limit these reads.
