@@ -3,16 +3,22 @@
 import { useEffect, useRef, useState } from 'react';
 
 type MawWindow = Window & {
-  UglyDexMawMount?: (host: HTMLDivElement, persistent?: boolean) => () => void;
+  UglyDexMawMount?: (
+    host: HTMLDivElement,
+    persistent?: boolean,
+    rehearsal?: boolean,
+  ) => () => void;
 };
 
 /** Mount the original Arcade presentation, isolated from the UglyDex shell. */
 export function MawPractice({
   available,
   persistent = false,
+  rehearsal = false,
 }: {
   available: boolean;
   persistent?: boolean;
+  rehearsal?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
@@ -28,7 +34,7 @@ export function MawPractice({
       if (disposed) return;
       try {
         if (!browser.UglyDexMawMount) throw Error('Maw client unavailable');
-        unmount = browser.UglyDexMawMount(target, persistent);
+        unmount = browser.UglyDexMawMount(target, persistent, rehearsal);
       } catch {
         setFailed(true);
       }
@@ -51,7 +57,7 @@ export function MawPractice({
       script.remove();
       unmount?.();
     };
-  }, [available, persistent]);
+  }, [available, persistent, rehearsal]);
 
   if (!available)
     return (
