@@ -15,9 +15,11 @@ const uglyDexLinks = [
 function NavigationLinks({
   slug,
   isPublic,
+  arcade,
 }: {
   slug: string | null;
   isPublic: boolean;
+  arcade: boolean;
 }) {
   return (
     <>
@@ -47,6 +49,7 @@ function NavigationLinks({
       <Link href="/squigs">Explore Squigs</Link>
       <Link href="/editions">Customs</Link>
       <Link href="/collectors">Top Collectors</Link>
+      {arcade && <Link href="/arcade">Arcade</Link>}
       {slug ? (
         <>
           <details className="account-menu nav-group">
@@ -73,9 +76,11 @@ function NavigationLinks({
 export function SiteHeader({
   slug,
   isPublic,
+  arcade = false,
 }: {
   slug: string | null;
   isPublic: boolean;
+  arcade?: boolean;
 }) {
   return (
     <header
@@ -111,7 +116,7 @@ export function SiteHeader({
         />
       </Link>
       <nav className="primary-nav" aria-label="Primary navigation">
-        <NavigationLinks slug={slug} isPublic={isPublic} />
+        <NavigationLinks slug={slug} isPublic={isPublic} arcade={arcade} />
       </nav>
       {slug && (
         <form
@@ -137,7 +142,7 @@ export function SiteHeader({
           </span>
         </summary>
         <nav aria-label="Mobile navigation">
-          <NavigationLinks slug={slug} isPublic={isPublic} />
+          <NavigationLinks slug={slug} isPublic={isPublic} arcade={arcade} />
           {!slug && (
             <Link className="button primary" href="/connect">
               Sign in

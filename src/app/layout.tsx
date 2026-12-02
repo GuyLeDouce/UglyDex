@@ -18,6 +18,7 @@ import './interactive-card.css';
 import './trophy-cards.css';
 import { currentSession } from '@/server/auth';
 import { db } from '@/server/db';
+import { arcadeAccess } from '@/server/arcade-bridge';
 import { SiteHeader } from '@/components/site-header';
 const montserrat = Montserrat({
   subsets: ['latin'],
@@ -50,6 +51,7 @@ export default async function RootLayout({
 }) {
   let slug: string | null = null;
   let isPublic = false;
+  let arcade = false;
   try {
     const s = await currentSession();
     if (s) {
@@ -59,6 +61,8 @@ export default async function RootLayout({
       });
       slug = profile?.slug ?? null;
       isPublic = profile?.isPublic ?? false;
+      // Admin-only tab: verified server-side per render, never from client state.
+      arcade = !!(await arcadeAccess());
     }
   } catch {}
   return (
@@ -85,7 +89,7 @@ export default async function RootLayout({
             </a>
           </nav>
         )}
-        <SiteHeader slug={slug} isPublic={isPublic} />
+        <SiteHeader slug={slug} isPublic={isPublic} arcade={arcade} />
         <main id="main">{children}</main>
         <footer>
           <span>UGLY LABS · BEAUTIFULLY MALFORMED</span>

@@ -1,0 +1,128 @@
+import 'server-only';
+import { randomBytes } from 'node:crypto';
+import { adminActor } from './admin';
+import { currentSession } from './auth';
+import { db } from './db';
+import { readEnv } from './env';
+import { configuredAdminOwner } from '@/domain/admin-profiles';
+import {
+  ARCADE_CONTRACT_VERSION,
+  ARCADE_ISSUER,
+  ARCADE_REQUEST_LIMIT,
+  ARCADE_RESPONSE_LIMIT,
+  ARCADE_TOKEN_MAX_TTL_SECONDS,
+  arcadeOperations,
+  bodyHash,
+  signArcadeToken,
+  type ArcadeOperation,
+} from '@/domain/arcade-contract';
+import { arcadeConfig } from './arcade-config';
+
+export type ArcadeAccess = { collectorId: string; discordId: string };
+
+/**
+ * Re-verified on EVERY call: server-side admin owner session, then the current
+ * collector's authenticated Discord identity. Never derived from headers,
+ * request bodies or public collector discovery.
+ */
+export async function arcadeAccess(): Promise<ArcadeAccess | null> {
+  const actor = await adminActor();
+  if (!actor?.startsWith('collector:')) return null;
+  const session = await currentSession();
+  if (!session || actor !== `collector:${session.collectorId}`) return null;
+  const env = readEnv();
+  const owner = configuredAdminOwner(
+    env.ADMIN_OWNER_DISCORD_ID,
+    env.ADMIN_DISCORD_IDS,
+  );
+  if (!owner) return null;
+  const identity = await db().externalIdentity.findFirst({
+    where: {
+      collectorId: session.collectorId,
+      provider: 'DISCORD',
+      externalId: owner,
+      authenticatedAt: { not: null },
+    },
+    select: { externalId: true },
+  });
+  return identity
+    ? { collectorId: session.collectorId, discordId: identity.externalId }
+    : null;
+}
+
+export type ArcadeResult =
+  | { ok: true; data: unknown }
+  | {
+      ok: false;
+      reason: 'unavailable' | 'rejected' | 'invalid';
+      status: number;
+    };
+
+export function arcadeConfigured() {
+  return !!arcadeConfig();
+}
+
+/** Calls one allowlisted operation on the fixed Arcade origin. Fails closed. */
+export async function callArcade(
+  access: ArcadeAccess,
+  op: ArcadeOperation,
+  body?: Record<string, unknown>,
+  fetchImpl: typeof fetch = fetch,
+  now = Date.now(),
+): Promise<ArcadeResult> {
+  const cfg = arcadeConfig();
+  if (!cfg) return { ok: false, reason: 'unavailable', status: 503 };
+  const def = arcadeOperations[op];
+  const payload = def.method === 'GET' ? '' : JSON.stringify(body ?? {});
+  if (payload.length > ARCADE_REQUEST_LIMIT)
+    return { ok: false, reason: 'invalid', status: 400 };
+  const iat = Math.floor(now / 1000);
+  const token = signArcadeToken(
+    {
+      v: ARCADE_CONTRACT_VERSION,
+      iss: ARCADE_ISSUER,
+      aud: cfg.audience,
+      kid: cfg.keyId,
+      sub: access.collectorId,
+      dsc: access.discordId,
+      adm: true,
+      iat,
+      exp: iat + ARCADE_TOKEN_MAX_TTL_SECONDS / 2,
+      jti: randomBytes(16).toString('hex'),
+      op,
+      m: def.method,
+      p: def.path,
+      bh: bodyHash(payload),
+    },
+    cfg.secret,
+  );
+  try {
+    const res = await fetchImpl(cfg.origin + def.path, {
+      method: def.method,
+      redirect: 'error',
+      cache: 'no-store',
+      credentials: 'omit',
+      signal: AbortSignal.timeout(5000),
+      headers: {
+        Authorization: `UglyDex-Bridge ${token}`,
+        Accept: 'application/json',
+        ...(payload ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: payload || undefined,
+    });
+    if (!res.ok)
+      return {
+        ok: false,
+        reason: res.status >= 500 ? 'unavailable' : 'rejected',
+        status: res.status >= 500 ? 502 : res.status === 429 ? 429 : 403,
+      };
+    if (!res.headers.get('content-type')?.startsWith('application/json'))
+      return { ok: false, reason: 'invalid', status: 502 };
+    const text = await res.text();
+    if (text.length > ARCADE_RESPONSE_LIMIT)
+      return { ok: false, reason: 'invalid', status: 502 };
+    return { ok: true, data: JSON.parse(text) };
+  } catch {
+    return { ok: false, reason: 'unavailable', status: 502 };
+  }
+}
