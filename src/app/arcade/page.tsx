@@ -61,11 +61,16 @@ export default async function ArcadePage() {
           <div className="arcade-card-copy">
             <p className="eyebrow">YOUR PRACTICE WALLET</p>
             <h2 className="arcade-wallet-balance">
-              {wallet ? wallet.state.balance.toLocaleString('en-US') : 'Unavailable'}
+              {wallet
+                ? wallet.state.balance.toLocaleString('en-US')
+                : 'Unavailable'}
             </h2>
             <p>Non-redeemable credits. CHARM is read-only.</p>
             <p>
-              {wallet ? (wallet.state.archive?.length ?? 0) + ' / 5 portraits recovered' : 'Archive unavailable'}
+              {wallet
+                ? (wallet.state.archive?.length ?? 0) +
+                  ' / 5 portraits recovered'
+                : 'Archive unavailable'}
             </p>
             <Link className="button" href="/arcade/wallet">
               Open wallet

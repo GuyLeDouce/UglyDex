@@ -49,7 +49,11 @@ async function withPracticeArchive(
 ) {
   if (state.archive !== undefined) return state;
   const old = await store.arcadePracticeEntry.findMany({
-    where: { ownerId, kind: 'SPIN', response: { path: ['free'], equals: true } },
+    where: {
+      ownerId,
+      kind: 'SPIN',
+      response: { path: ['free'], equals: true },
+    },
     select: { response: true },
   });
   return {
@@ -63,8 +67,10 @@ async function withPracticeArchive(
 
 function entryKind(kind: string, request: unknown) {
   return kind === 'SPIN' &&
-    request && typeof request === 'object' &&
-    'kind' in request && request.kind === 'BUY_BONUS'
+    request &&
+    typeof request === 'object' &&
+    'kind' in request &&
+    request.kind === 'BUY_BONUS'
     ? 'BUY_BONUS'
     : kind;
 }
@@ -141,7 +147,11 @@ export async function practiceWalletView(access: ArcadeAccess) {
       row?.units ?? 0n,
       row?.revision ?? 0,
       row
-        ? await withPracticeArchive(db(), access.discordId, practiceGameState.parse(row.gameState))
+        ? await withPracticeArchive(
+            db(),
+            access.discordId,
+            practiceGameState.parse(row.gameState),
+          )
         : emptyPracticeState(),
     ),
     rules: persistentPracticeRules,
@@ -202,7 +212,11 @@ export async function applyPracticeOperation(
       }
       if (row.revision >= practiceMaxRevision)
         fail(409, 'Practice ledger limit reached.');
-      let state = await withPracticeArchive(tx, access.discordId, practiceGameState.parse(row.gameState));
+      let state = await withPracticeArchive(
+        tx,
+        access.discordId,
+        practiceGameState.parse(row.gameState),
+      );
       let stake = 0n,
         award = 0n;
       let packet: Record<string, unknown> = {};
@@ -210,7 +224,8 @@ export async function applyPracticeOperation(
         // Explicit, owner-confirmed, isolated test funding; no automatic credit.
         award = creditUnits(op.amount);
       } else if (op.kind === 'BUY_BONUS') {
-        if (state.free > 0) fail(409, 'Finish the current practice bonus first.');
+        if (state.free > 0)
+          fail(409, 'Finish the current practice bonus first.');
         const purchase = purchasePracticeBonus(state, op.bet);
         if (row.units < purchase.stake)
           fail(409, 'Insufficient practice credits for Feeding Frenzy.');

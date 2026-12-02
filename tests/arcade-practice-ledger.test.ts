@@ -75,7 +75,13 @@ describe('isolated practice accounting', () => {
       { kind: 'EXCHANGE', amount: 1000, revision: 1 },
       { kind: 'BUY_BONUS', revision: 1, bet: 25 },
       { kind: 'BUY_BONUS', revision: 1, bet: 25, confirm: 'CHARM' },
-      { kind: 'BUY_BONUS', revision: 1, bet: 25, confirm: 'PRACTICE_ONLY', amount: 0 },
+      {
+        kind: 'BUY_BONUS',
+        revision: 1,
+        bet: 25,
+        confirm: 'PRACTICE_ONLY',
+        amount: 0,
+      },
     ])
       expect(practiceOperation.safeParse(input).success).toBe(false);
   });
@@ -130,16 +136,30 @@ describe('isolated practice accounting', () => {
 
 describe('Feeding Frenzy practice and saved archive', () => {
   it('prices the explicit purchase and starts three free spins without an award', () => {
-    const prior = { ...emptyPracticeState(), archive: [4], charges: { '25': 2 } };
-    expect(practiceOperation.safeParse({
-      kind: 'BUY_BONUS', revision: 1, bet: 25, confirm: 'PRACTICE_ONLY',
-    }).success).toBe(true);
+    const prior = {
+      ...emptyPracticeState(),
+      archive: [4],
+      charges: { '25': 2 },
+    };
+    expect(
+      practiceOperation.safeParse({
+        kind: 'BUY_BONUS',
+        revision: 1,
+        bet: 25,
+        confirm: 'PRACTICE_ONLY',
+      }).success,
+    ).toBe(true);
     expect(persistentPracticeRules.buyMultiple).toBe(20);
     const purchase = purchasePracticeBonus(prior, 25);
     expect(purchase.stake).toBe(4000n);
     expect(purchase.next).toMatchObject({
-      free: 3, bet: 25, last: 0, roundPaid: 0, bonusTotal: 0,
-      archive: [4], charges: { '25': 2 },
+      free: 3,
+      bet: 25,
+      last: 0,
+      roundPaid: 0,
+      bonusTotal: 0,
+      archive: [4],
+      charges: { '25': 2 },
     });
     expect(() => purchasePracticeBonus(purchase.next, 25)).toThrow();
     expect(() => practiceBalanceAfter(3999n, purchase.stake, 0n)).toThrow();
@@ -149,6 +169,8 @@ describe('Feeding Frenzy practice and saved archive', () => {
     const free = { ...p, free: true, result: { ...p.result, mawReel: 2 } };
     expect(discoverPracticePortraits([4, 1], free)).toEqual([0, 1, 2, 4]);
     expect(discoverPracticePortraits([4], p)).toEqual([4]);
-    expect(discoverPracticePortraits([4], { free: true, result: { mawReel: 2 } })).toEqual([4]);
+    expect(
+      discoverPracticePortraits([4], { free: true, result: { mawReel: 2 } }),
+    ).toEqual([4]);
   });
 });

@@ -23,17 +23,34 @@ export default async function Page({
             ? 'Unsaved bonus rehearsal. No practice balance, archive or statistics change.'
             : persistent
               ? 'Persistent practice credits only. No CHARM, prizes or redemption.'
-            : 'Free practice points only. Nothing is saved.'}{' '}
+              : 'Free practice points only. Nothing is saved.'}{' '}
           Rules use the recovered public client defaults.
         </p>
       </section>
       <div className="arcade-controls arcade-mode-actions">
-        <Link className="button" href={rehearsal ? '/arcade/enter-the-maw' : '/arcade/enter-the-maw?rehearsal=1'}>
-          {rehearsal ? 'Return to persistent practice' : 'Rehearse Feeding Frenzy'}
+        <Link
+          className="button"
+          href={
+            rehearsal
+              ? '/arcade/enter-the-maw'
+              : '/arcade/enter-the-maw?rehearsal=1'
+          }
+        >
+          {rehearsal
+            ? 'Return to persistent practice'
+            : 'Rehearse Feeding Frenzy'}
         </Link>
-        {rehearsal && <Link className="button" href="/arcade/wallet">Wallet</Link>}
+        {rehearsal && (
+          <Link className="button" href="/arcade/wallet">
+            Wallet
+          </Link>
+        )}
       </div>
-      <MawPractice available={arcadeConfigured()} persistent={persistent} rehearsal={rehearsal} />
+      <MawPractice
+        available={arcadeConfigured()}
+        persistent={persistent}
+        rehearsal={rehearsal}
+      />
     </>
   );
 }
