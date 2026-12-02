@@ -135,7 +135,12 @@ export async function callArcade(
       return {
         ok: false,
         reason: res.status >= 500 ? 'unavailable' : 'rejected',
-        status: res.status >= 500 ? 502 : res.status === 429 ? 429 : 403,
+        status:
+          res.status >= 500
+            ? 502
+            : [400, 404, 409, 429].includes(res.status)
+              ? res.status // run not found / wrong state / bad input stay distinguishable
+              : 403,
       };
     if (!res.headers.get('content-type')?.startsWith('application/json'))
       return { ok: false, reason: 'invalid', status: 502 };

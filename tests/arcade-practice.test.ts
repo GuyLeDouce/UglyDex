@@ -190,6 +190,44 @@ describe('DTO', () => {
       action: 'abandon',
     });
   });
+  it('accepts the real Arcade shape: localized {en,fr,es} prompts', () => {
+    // Found by running the real Arcade PR #4 server: prompt is an object, not a string.
+    const dto = practiceDto({
+      run: {
+        runId: '374029c4-d259-4550-9eca-034e49245721',
+        status: 'active',
+        currentIndex: 0,
+        interviewLength: 15,
+        dignityStart: 1,
+        dignityRemaining: 1,
+        correctCount: 0,
+        wrongCount: 0,
+        charmStack: 0,
+        charmFinal: 0,
+        question: {
+          id: 'squig-easy-016',
+          tier: 1,
+          tierLabel: 'Easy',
+          progressNumber: 1,
+          interviewLength: 15,
+          imageKey: 'tierEasy',
+          prompt: { en: 'Which action?', fr: 'Quelle action ?', es: 'Cual?' },
+          options: [
+            { id: 'a', text: 'Signature', label: { en: 'Signature' } },
+            { id: 'b', text: 'Approval', label: { en: 'Approval' } },
+          ],
+          reward: 10,
+          timerSeconds: 60,
+          startedAt: '2026-12-02T15:53:05.423Z',
+          expiresAt: '2026-12-02T15:54:05.423Z',
+        },
+      },
+    });
+    expect(dto?.run?.question?.prompt).toBe('Which action?');
+    expect(
+      practiceDto({ run: { runId: 'x', question: { prompt: { fr: 'x' } } } }),
+    ).toBeNull();
+  });
   it('rejects malformed service output', () => {
     expect(practiceDto(null)).toBeNull();
     expect(practiceDto({ run: { runId: 'bad' } })).toBeNull();

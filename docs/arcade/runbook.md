@@ -21,19 +21,53 @@ Four same-origin routes under `/api/arcade/insquigniation/practice/{active,start
 
 ## Rollback
 
-Unset `ARCADE_BRIDGE_ENABLED` (pages degrade to unavailable) or revert the PR. No schema or data changes were made.
+Fastest first: unset `UGLYDEX_BRIDGE_SECRET` on Arcade (every `/internal/uglydex/*` path 404s), or unset `ARCADE_BRIDGE_ENABLED` on UglyDex (status 503, pages show unavailable, no upstream call), or revert the PR. Rotation: set a new secret and key id on both services together. No schema, data or worker changes exist in either PR, so nothing needs undoing.
 
-## Coordinated rollout plan (not started)
+## Coordinated rollout (exact order; nothing has been done in production)
 
-1. Arcade backend PR implementing contract.md merges to Arcade staging; tests pass.
-2. Generate one random secret; set it on both services (user action; never in chat).
-3. Merge UglyDex PR, deploy, sign in as owner, check `/admin/arcade` shows reachable, run a practice spin; verify a member account gets 404.
-4. Keep admin-only. Blockers: Arcade backend missing; art licence; no real-DB visual test done yet (see PR).
+Tested pair: UglyDex PR #128 and Arcade PR #4 at `88d45daa7d29956b449c256eb70ad3dd4f73e540`.
+
+1. Merge Arcade PR #4 to Arcade `main` first. With no bridge variables it changes nothing except 404s under `/internal/uglydex/`. Check: Arcade `/health` still 200, lobby, both games, OAuth redirect unchanged; `/internal/uglydex/v1/status` is 404.
+2. A person generates one random secret of 32+ characters (never in chat or git) and picks a key id.
+3. A person sets on Arcade: `UGLYDEX_BRIDGE_SECRET`, `UGLYDEX_BRIDGE_KEY_ID` (optional `UGLYDEX_BRIDGE_AUDIENCE`, default `ugly-arcade`). Keep a single replica (in-memory replay cache and practice runs). Confirm `ARCADE_TEST_EXCHANGE` and test-wallet flags stay unset: `/api/test-arcade/state` must be 404.
+4. Merge and deploy UglyDex. It is inert until the UglyDex variables exist. Then set `ARCADE_SERVICE_ORIGIN` (Arcade's https origin, or its private network address), `ARCADE_BRIDGE_KEY_ID`, `ARCADE_BRIDGE_SECRET` (same values as step 3), optional `ARCADE_BRIDGE_AUDIENCE`, then `ARCADE_BRIDGE_ENABLED=1` last.
+5. Owner-only verification, in order: signed out, `/arcade` and `/api/arcade/status` are 404 and the header has no Arcade tab; a signed-in non-owner is 404; a wallet-only session of the owner is 404; the owner signed in with Discord sees the tab, `/admin/arcade` reports reachable, a practice spin and a practice interview work, and wrong answer, cash-out at question 5 and abandon behave as described. Run `tests/e2e/arcade-real.mjs` against a staging pair (not production data) if staging exists.
+6. Health signals: `/api/arcade/status` returns `available:true, exchange:"disabled", testWallet:false`; any 502/`invalid` on practice routes means contract drift.
+
+Known limits to accept before enabling: practice runs and the replay cache are in memory (a restart ends all runs; single replica); the Arcade summary `runs` counts reward runs only (practice is not recorded); the original Maw server was never recovered, so Maw rules (bets, 20x buy) are provisional and there is no exact server parity claim; office art provenance and licence are unverified; a synced DRIP balance is displayed only when the existing read-only sync has a `CURRENT` row (config names `DRIP_REALM_ID`, `DRIP_REALM_POINT_ID`, read via `dripConfig()`; the sync itself needs `DRIP_READ_API_KEY`, whose value I never read) and was not exercised with a real row. The Arcade wallet operation answers `available:false` and UglyDex does not call it.
+
+## Cross-service e2e (real Arcade server, no fixtures)
+
+```
+# Arcade at the tested SHA, isolated: no DATABASE_URL, no Discord/Alchemy secrets, loopback
+cd <arcade checkout> && npm ci && npm run bridge   # 103 + 32 checks
+PORT=9099 UGLYDEX_BRIDGE_SECRET=<40 fake chars> UGLYDEX_BRIDGE_KEY_ID=k1 node server.js
+# UglyDex against a disposable Postgres with seeded collectors/sessions
+ARCADE_BRIDGE_ENABLED=1 ARCADE_SERVICE_ORIGIN=http://127.0.0.1:9099 ARCADE_BRIDGE_KEY_ID=k1 ARCADE_BRIDGE_SECRET=<same> npx next dev -p 8080
+UD=http://localhost:8080 ARCADE=http://127.0.0.1:9099 ARCADE_DIR=<arcade checkout> ORIGIN=<public origin> node tests/e2e/arcade-real.mjs --timeout
+```
+
+Seeded fixtures: owner collector with an authenticated Discord identity and a `DISCORD_OAUTH` session; a member with a Discord session; the owner collector's wallet-provenance, null-provenance and expired sessions. The script needs the Arcade checkout only to sign direct requests and to read the question bank for correct answers.
 
 ## Test evidence / not tested
 
-Practice extension: `tests/arcade-practice.test.ts` runs a real HTTP fixture service with the reference verifier and replay cache: ownership scoping, state enforcement, cash-out, replay 401, DTO stripping, stream cap by UTF-8 bytes, verifier hardening, CSRF and guard routes. Browser: played a fixture interview to the cash-out checkpoint on desktop and 390px mobile with the real office art. Not done: live test against the real Arcade backend, concurrent-answer serialization in the real service (fixture only), timer timeout path in a browser.
+Practice extension: `tests/arcade-practice.test.ts` runs a real HTTP fixture service with the reference verifier and replay cache: ownership scoping, state enforcement, cash-out, replay 401, DTO stripping, stream cap by UTF-8 bytes, verifier hardening, CSRF and guard routes. Browser: played a fixture interview to the cash-out checkpoint on desktop and 390px mobile with the real office art. Superseded by the real-service e2e section below.
 
 - `tests/arcade-bridge.test.ts` (9 tests): access matrix, config, signing, unique nonces, verifier rejections, fail-closed, allowlist, input validation. Lint, typecheck, prettier and `next build` pass. Full suite: all pass except `account-menu-stacking` (Playwright browser not installed here, fails on main too) and two load-sensitive timeouts that pass in isolation.
 - Disposable preview (throwaway Postgres container, fixture collectors, fixture Arcade service running the reference verifier with a replay cache): guest and member sessions got 404 on `/arcade`, `/arcade/wallet`, `/admin/arcade`, `/api/arcade/status` and the spin POST; admin got 200. Spoofed `X-Admin`/`X-Discord-Id` headers: 404. Spin with wrong or missing Origin: 404; invalid body (`buyFrenzy`): 400; direct fixture call without token: 401. Admin practice spin rendered the real Maw art on desktop and 390px mobile; guest header has no Arcade tab.
-- Not done: live cross-service test (Arcade backend not built), Arcade-side regression, route-level automated CSRF/cache tests, revoked-identity browser test, real DRIP balance display (no balance rows in fixture DB).
+- Still not done: revoked-identity browser test, real DRIP balance display (no balance rows in fixture DB), production or staging pair.
+
+## Real-service e2e result (UglyDex PR #128 with Arcade PR #4 at 88d45da)
+
+`tests/e2e/arcade-real.mjs --timeout`: 258 checks pass against the real Arcade `server.js` (loopback, no database, fake secret, test economy off) and the UglyDex dev server with a disposable Postgres. Covers: access matrix (guest, member, wallet session, null-provenance session, expired, garbage, spoofed headers) on every route and page; CSRF (bad/missing Origin, non-JSON, cross-site); body bounds; practice partial, full 15-question clear with cash-out offered exactly at 5, 8, 10, 12, 13, 14, cash-out, abandon, a real 60 s timeout; duplicate start 409; continue/cash-out while a question is open 409; cross-account and cross-`sub`/`dsc` ownership 404; direct backend with no token, replay, expiry, wrong audience, `adm:false`, body-hash mismatch, reformatted body, op/path mismatch; DTO stripping and no answer before evaluation; no tokens or upstream address in any response or page source; `no-store` everywhere; Maw practice spin; summary (real backend without a database returns nulls: "No record"); wallet unavailable.
+
+Bugs found and fixed in UglyDex by this run (the fixture had hidden both):
+
+- The real service sends question prompts as `{en,fr,es}` objects; `practiceDto` required strings, so every practice start returned 502. Fixed (English is used); unit test added.
+- UglyDex collapsed every upstream 4xx into 409, losing "run not found" (404) versus "wrong state" (409). Now 400/404/409/429 pass through.
+
+Arcade backend bugs: none found. Observations: the summary is nulls without a database; `/internal/uglydex/v1/wallet` is available:false as documented; the Arcade bridge binds 0.0.0.0 like the legacy server (loopback only matters locally).
+
+Browser (real backend): desktop and 390px mobile, guest 404, admin interview started, answered correctly, advanced, resumed after reload; network log shows only same-origin `/api/arcade/*` calls; page source has no token, secret or upstream address; no console errors. Flags: with `ARCADE_BRIDGE_ENABLED` unset the status route is 503 and pages show unavailable.
+
+Compatibility: merge of `origin/main` into this branch is clean (main had no newer commits at test time). Outside Arcade files the diff touches only `layout.tsx` and `site-header.tsx` (admin-only nav tab; one extra read-only session/identity lookup per signed-in render). No Prisma schema, worker, identity, XP or package changes; no writes anywhere in the Arcade code paths.

@@ -278,6 +278,10 @@ const iso = (v: unknown) =>
       ? v
       : undefined;
 
+/** Arcade sends prompts as {en,fr,es}; the UI is English-only, so take `en`. */
+const localized = (v: unknown, max: number) =>
+  text(record(v) ? (v as Record<string, unknown>).en : v, max);
+
 function question(v: unknown): PracticeQuestion | null | undefined {
   if (v === null || v === undefined) return null;
   const q = record(v);
@@ -301,7 +305,7 @@ function question(v: unknown): PracticeQuestion | null | undefined {
     num(q.tier, 10) === null ||
     num(q.progressNumber, 100) === null ||
     num(q.interviewLength, 100) === null ||
-    !text(q.prompt, 1200) ||
+    !localized(q.prompt, 1200) ||
     !text(q.tierLabel, 40) ||
     startedAt === undefined ||
     expiresAt === undefined ||
@@ -319,7 +323,7 @@ function question(v: unknown): PracticeQuestion | null | undefined {
       isStr(q.imageKey) && imageKeys.has(q.imageKey)
         ? q.imageKey
         : 'activeInterview',
-    prompt: q.prompt as string,
+    prompt: localized(q.prompt, 1200) as string,
     options: options as { id: string; text: string }[],
     rewardPoints: num(q.reward) ?? 0,
     timerSeconds: timer,
