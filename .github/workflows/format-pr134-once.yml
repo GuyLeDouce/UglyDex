@@ -1,0 +1,29 @@
+name: One-time Arcade source formatting
+on:
+  push:
+    branches: [maintenance/arcade-format-pr134]
+    paths: [.github/workflows/format-pr134-once.yml]
+permissions:
+  contents: write
+jobs:
+  format:
+    if: github.ref == 'refs/heads/maintenance/arcade-format-pr134'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Format only reported paths
+        run: |
+          npx --no-install prettier --write scripts/test-arcade-ledger-db.ts scripts/test-arcade-maw-ui.mjs src/app/admin/arcade/page.tsx src/app/api/arcade/practice/wallet/route.ts src/app/arcade/arcade.css src/app/arcade/enter-the-maw/page.tsx src/app/arcade/layout.tsx src/app/arcade/page.tsx src/app/arcade/wallet/page.tsx src/components/arcade-live-charm.tsx src/components/arcade-practice-wallet.tsx src/components/maw-practice.tsx src/domain/arcade-practice-ledger.ts src/server/arcade-charm-live.ts src/server/arcade-drip-diagnostics.ts src/server/arcade-practice-ledger.ts tests/arcade-practice-ledger.test.ts tests/arcade-practice-wallet-route.test.ts tests/arcade-wallet-refresh.test.ts tests/drip-reviewed-bootstrap.test.ts tests/db/drip-revalidation.ts
+          npx --no-install prettier --check scripts/test-arcade-ledger-db.ts scripts/test-arcade-maw-ui.mjs src/app/admin/arcade/page.tsx src/app/api/arcade/practice/wallet/route.ts src/app/arcade/arcade.css src/app/arcade/enter-the-maw/page.tsx src/app/arcade/layout.tsx src/app/arcade/page.tsx src/app/arcade/wallet/page.tsx src/components/arcade-live-charm.tsx src/components/arcade-practice-wallet.tsx src/components/maw-practice.tsx src/domain/arcade-practice-ledger.ts src/server/arcade-charm-live.ts src/server/arcade-drip-diagnostics.ts src/server/arcade-practice-ledger.ts tests/arcade-practice-ledger.test.ts tests/arcade-practice-wallet-route.test.ts tests/arcade-wallet-refresh.test.ts tests/drip-reviewed-bootstrap.test.ts tests/db/drip-revalidation.ts
+          git add -- scripts/test-arcade-ledger-db.ts scripts/test-arcade-maw-ui.mjs src/app/admin/arcade/page.tsx src/app/api/arcade/practice/wallet/route.ts src/app/arcade/arcade.css src/app/arcade/enter-the-maw/page.tsx src/app/arcade/layout.tsx src/app/arcade/page.tsx src/app/arcade/wallet/page.tsx src/components/arcade-live-charm.tsx src/components/arcade-practice-wallet.tsx src/components/maw-practice.tsx src/domain/arcade-practice-ledger.ts src/server/arcade-charm-live.ts src/server/arcade-drip-diagnostics.ts src/server/arcade-practice-ledger.ts tests/arcade-practice-ledger.test.ts tests/arcade-practice-wallet-route.test.ts tests/arcade-wallet-refresh.test.ts tests/drip-reviewed-bootstrap.test.ts tests/db/drip-revalidation.ts
+          git diff --cached --stat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Apply repository Prettier formatting to Arcade files'
+          git push origin HEAD:refs/heads/maintenance/arcade-format-pr134
