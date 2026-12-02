@@ -6,8 +6,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@/server/arcade-http', () => ({
   arcadeApiGuard: mocks.guard,
-  arcadeJson: (body: unknown, status = 200) =>
-    Response.json(body, { status }),
+  arcadeJson: (body: unknown, status = 200) => Response.json(body, { status }),
 }));
 vi.mock('@/server/drip-sync', () => ({ queueCharmRefresh: mocks.queue }));
 

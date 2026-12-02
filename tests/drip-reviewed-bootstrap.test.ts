@@ -62,7 +62,9 @@ describe('initial reviewed DRIP alignment bindings', () => {
       { ...empty, currencyId: 'c'.repeat(24) },
       { ...empty, errorCode: 'CHARM_ECONOMY_MISMATCH' },
     ]) {
-      expect(reviewedDripBootstrapBindings(saved, configured, input)).toBeNull();
+      expect(
+        reviewedDripBootstrapBindings(saved, configured, input),
+      ).toBeNull();
     }
   });
   it('never treats extra input as reviewed configuration', () => {
