@@ -111,9 +111,9 @@ export async function liveArcadeCharm(access: ArcadeAccess) {
     const match = mapped
       ? exactDripMembers(body.data, [mapped], configured.currency)[0]
       : exactMembers(body.data, [access.discordId], configured.currency)[0];
-    if (!match || match.status === 'UNRESOLVED' || !match.dripMemberId)
+    if (match?.status === 'CONFLICT') return fail('identity_conflict');
+    if (!match || match.status !== 'RESOLVED' || !match.dripMemberId)
       return fail('identity_unresolved');
-    if (match.status !== 'RESOLVED') return fail('identity_conflict');
     if (match.balance === null) return fail('balance_unavailable');
 
     // Revalidate after the network await: logout, consent withdrawal,
