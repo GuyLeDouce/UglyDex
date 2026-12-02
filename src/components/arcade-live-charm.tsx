@@ -28,7 +28,7 @@ export function ArcadeLiveCharm({ initial }: { initial?: { available: true; bala
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
-  const visible = result?.available ? result : initial?.available ? initial : null;
+  const visible = result?.available ? result : result && ['consent_required', 'identity_conflict', 'economy_mismatch', 'identity_unresolved'].includes(result.reason) ? null : initial?.available ? initial : null;
 
   async function check() {
     if (lock.current) return;
@@ -68,7 +68,7 @@ export function ArcadeLiveCharm({ initial }: { initial?: { available: true; bala
     <section className="panel" aria-label="Live CHARM check">
       <h2>$CHARM</h2>
       {visible ? (
-        <p className="arcade-wallet-balance">{visible.balance.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',')} CHARM</p>
+        <p className="arcade-wallet-balance">{visible.balance.replace(/^\d+/, digits => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ','))} CHARM</p>
       ) : <p role="status">No current verified balance.</p>}
       {visible && <p className="arcade-muted">Observed {new Date(visible.observedAt).toLocaleString('en-US', { timeZone: 'America/Toronto', timeZoneName: 'short' })}</p>}
       <p className="arcade-muted">
