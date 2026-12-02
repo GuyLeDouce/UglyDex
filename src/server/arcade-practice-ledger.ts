@@ -4,11 +4,14 @@ import { callArcade, type ArcadeAccess } from './arcade-bridge';
 import type { Prisma } from '@/generated/prisma/client';
 import {
   creditUnits,
+  discoverPracticePortraits,
   emptyPracticeState,
   practiceBalanceAfter,
   practiceGameState,
   practiceMaxRevision,
-  practiceRules,
+  persistentPracticeRules,
+  purchasePracticeBonus,
+  type PracticeGameState,
   practiceStateView,
   verifyPracticePacket,
   type PracticeOperation,
@@ -35,6 +38,79 @@ function fail(status: number, message: string): never {
   throw new PracticeLedgerError(status, message);
 }
 
+/** Recover earlier free-spin discoveries from immutable server records.
+ * Existing wallets need no migration or reset. Once written, the archive
+ * is part of the same atomic game state as balance and bonus progress.
+ */
+async function withPracticeArchive(
+  store: Pick<Prisma.TransactionClient, 'arcadePracticeEntry'>,
+  ownerId: string,
+  state: PracticeGameState,
+) {
+  if (state.archive !== undefined) return state;
+  const old = await store.arcadePracticeEntry.findMany({
+    where: { ownerId, kind: 'SPIN', response: { path: ['free'], equals: true } },
+    select: { response: true },
+  });
+  return {
+    ...state,
+    archive: old.reduce(
+      (found, entry) => discoverPracticePortraits(found, entry.response),
+      [] as number[],
+    ),
+  };
+}
+
+function entryKind(kind: string, request: unknown) {
+  return kind === 'SPIN' &&
+    request && typeof request === 'object' &&
+    'kind' in request && request.kind === 'BUY_BONUS'
+    ? 'BUY_BONUS'
+    : kind;
+}
+
+/** Private personal-best board; no other collector, public ranks or prizes. */
+export async function practiceStatistics(access: ArcadeAccess) {
+  const ownerId = access.discordId;
+  const spinWhere = {
+    ownerId,
+    kind: 'SPIN',
+    request: { path: ['kind'], equals: 'SPIN' },
+  };
+  const [spins, purchases, totals, best] = await Promise.all([
+    db().arcadePracticeEntry.count({ where: spinWhere }),
+    db().arcadePracticeEntry.count({
+      where: {
+        ownerId,
+        kind: 'SPIN',
+        request: { path: ['kind'], equals: 'BUY_BONUS' },
+      },
+    }),
+    db().arcadePracticeEntry.aggregate({
+      where: { ownerId, kind: 'SPIN' },
+      _sum: { stakeUnits: true, awardUnits: true },
+    }),
+    db().arcadePracticeEntry.findMany({
+      where: { ...spinWhere, awardUnits: { gt: 0n } },
+      orderBy: [{ awardUnits: 'desc' }, { revision: 'asc' }],
+      take: 10,
+      select: { revision: true, awardUnits: true, createdAt: true },
+    }),
+  ]);
+  return {
+    spins,
+    purchases,
+    spent: Number(totals._sum.stakeUnits ?? 0n) / 8,
+    won: Number(totals._sum.awardUnits ?? 0n) / 8,
+    best: best.map((entry, index) => ({
+      rank: index + 1,
+      revision: entry.revision,
+      award: Number(entry.awardUnits) / 8,
+      createdAt: entry.createdAt.toISOString(),
+    })),
+  };
+}
+
 /** Read-only, never creates a wallet or credits. Stable owner key survives
  * a collector profile merge. No link to DRIP or marketplace balances. */
 export async function practiceWalletView(access: ArcadeAccess) {
@@ -49,6 +125,7 @@ export async function practiceWalletView(access: ArcadeAccess) {
         select: {
           revision: true,
           kind: true,
+          request: true,
           stakeUnits: true,
           awardUnits: true,
           balanceUnits: true,
@@ -63,12 +140,15 @@ export async function practiceWalletView(access: ArcadeAccess) {
     state: practiceStateView(
       row?.units ?? 0n,
       row?.revision ?? 0,
-      row ? practiceGameState.parse(row.gameState) : emptyPracticeState(),
+      row
+        ? await withPracticeArchive(db(), access.discordId, practiceGameState.parse(row.gameState))
+        : emptyPracticeState(),
     ),
-    rules: practiceRules,
+    rules: persistentPracticeRules,
+    statistics: await practiceStatistics(access),
     entries: entries.map((e) => ({
       revision: e.revision,
-      kind: e.kind,
+      kind: entryKind(e.kind, e.request),
       stake: Number(e.stakeUnits) / 8,
       award: Number(e.awardUnits) / 8,
       balance: Number(e.balanceUnits) / 8,
@@ -111,7 +191,7 @@ export async function applyPracticeOperation(
           });
           if (
             entry &&
-            entry.kind === op.kind &&
+            entryKind(entry.kind, entry.request) === op.kind &&
             Object.entries(op).every(
               ([k, v]) => (entry.request as Record<string, unknown>)[k] === v,
             )
@@ -122,13 +202,21 @@ export async function applyPracticeOperation(
       }
       if (row.revision >= practiceMaxRevision)
         fail(409, 'Practice ledger limit reached.');
-      let state = practiceGameState.parse(row.gameState);
+      let state = await withPracticeArchive(tx, access.discordId, practiceGameState.parse(row.gameState));
       let stake = 0n,
         award = 0n;
       let packet: Record<string, unknown> = {};
       if (op.kind === 'FUND') {
         // Explicit, owner-confirmed, isolated test funding; no automatic credit.
         award = creditUnits(op.amount);
+      } else if (op.kind === 'BUY_BONUS') {
+        if (state.free > 0) fail(409, 'Finish the current practice bonus first.');
+        const purchase = purchasePracticeBonus(state, op.bet);
+        if (row.units < purchase.stake)
+          fail(409, 'Insufficient practice credits for Feeding Frenzy.');
+        stake = purchase.stake;
+        state = purchase.next;
+        packet = { bonusPurchased: true };
       } else {
         const free = state.free > 0;
         if (free && op.bet !== state.bet)
@@ -172,7 +260,7 @@ export async function applyPracticeOperation(
         ...packet,
         practice: true,
         nonRedeemable: true,
-        rules: practiceRules,
+        rules: persistentPracticeRules,
         state: practiceStateView(balance, revision, state),
       };
       if (!persistentPracticeEnabled())
@@ -185,7 +273,7 @@ export async function applyPracticeOperation(
         data: {
           ownerId: access.discordId,
           revision,
-          kind: op.kind,
+          kind: op.kind === 'FUND' ? 'FUND' : 'SPIN',
           stakeUnits: stake,
           awardUnits: award,
           balanceUnits: balance,
