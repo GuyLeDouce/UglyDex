@@ -124,22 +124,25 @@ try {
         assert.equal(req.url, '/internal/uglydex/v1/maw/practice/spin');
         assert.match(req.headers.authorization ?? '', /^UglyDex-Bridge v1\./);
         assert.equal(input.practice, true);
-        assert.equal(input.state.revision, 1);
+        const free = calls === 1;
+        assert.equal(input.state.revision, free ? 3 : 1);
         assert.equal(input.bet, 25);
-        assert.equal(input.portalOnly, false);
+        assert.equal(input.portalOnly, free);
         calls++;
         res.setHeader('Content-Type', 'application/json');
         res.end(
           JSON.stringify({
             practice: true,
             bet: 25,
-            free: false,
+            free,
             priorCharge: 0,
             rules: practiceRules,
             state: {
               ...emptyPracticeState(),
               balance: 0,
-              revision: 2,
+              revision: free ? 4 : 2,
+              free: free ? 2 : 0,
+              roundPaid: free ? 7.125 : 0,
               last: 7.125,
             },
             result: {
@@ -156,7 +159,7 @@ try {
               overload: 0,
               maxWinHit: false,
               factor: 1,
-              mawReel: null,
+              mawReel: free ? 2 : null,
             },
           }),
         );
@@ -188,13 +191,72 @@ try {
       assert.equal(view.entries.length, 2);
       assert.equal(view.entries[0].stake, 25);
       assert.equal(view.entries[0].award, 7.125);
+      const buy = {
+        kind: 'BUY_BONUS',
+        revision: 2,
+        bet: 25,
+        confirm: 'PRACTICE_ONLY',
+      } as const;
+      await assert.rejects(
+        applyPracticeOperation(owner, { ...buy, bet: 100 }),
+        /Insufficient/,
+      );
+      assert.equal((await practiceWalletView(owner)).state.balance, 982.125);
+      const [purchase, retry] = await Promise.all([
+        applyPracticeOperation(owner, buy),
+        applyPracticeOperation(owner, buy),
+      ]);
+      assert.deepEqual(purchase, retry);
+      view = await practiceWalletView(owner);
+      assert.equal(view.state.free, 3);
+      assert.equal(view.state.balance, 482.125);
+      assert.equal(view.entries[0].kind, 'BUY_BONUS');
+      assert.equal(view.entries[0].stake, 500);
+      assert.equal(calls, 1, 'Purchase does not force an engine outcome');
+      await assert.rejects(
+        applyPracticeOperation(owner, { ...buy, revision: 3 }),
+        /Finish/,
+      );
+      await applyPracticeOperation(owner, {
+        kind: 'SPIN',
+        revision: 3,
+        bet: 25,
+      });
+      view = await practiceWalletView(owner);
+      assert.equal(view.state.balance, 489.25);
+      assert.equal(view.state.free, 2);
+      assert.deepEqual(view.state.archive, [0, 1, 2]);
+      assert.equal(view.entries[0].stake, 0);
+      assert.equal(view.statistics.spins, 2);
+      assert.equal(view.statistics.purchases, 1);
+      assert.equal(view.statistics.spent, 525);
+      assert.equal(view.statistics.won, 14.25);
+      assert.equal(view.statistics.best.length, 2);
+      // Historical free-spin records can restore archive for a pre-upgrade wallet.
+      const {
+        archive: savedArchive,
+        balance: savedBalance,
+        revision: savedRevision,
+        ...legacyState
+      } = view.state;
+      assert.deepEqual(savedArchive, [0, 1, 2]);
+      assert.equal(savedBalance, 489.25);
+      assert.equal(savedRevision, 4);
+      await db().arcadePracticeWallet.update({
+        where: { ownerId: owner.discordId },
+        data: { gameState: legacyState },
+      });
+      assert.deepEqual(
+        (await practiceWalletView(owner)).state.archive,
+        [0, 1, 2],
+      );
     } finally {
       await new Promise<void>((resolve) => engine.close(() => resolve()));
     }
     const mergedProfile = { ...owner, collectorId: randomUUID() };
     assert.equal(
       (await practiceWalletView(mergedProfile)).state.balance,
-      982.125,
+      489.25,
     );
     assert.equal(
       (await practiceWalletView({ ...owner, discordId: '444444444444444444' }))
@@ -203,10 +265,10 @@ try {
     );
     process.env.ARCADE_PERSISTENT_PRACTICE_ENABLED = '0';
     await assert.rejects(
-      applyPracticeOperation(owner, { ...funding, revision: 2 }),
+      applyPracticeOperation(owner, { ...funding, revision: 4 }),
       /disabled/,
     );
-    assert.equal((await practiceWalletView(owner)).state.balance, 982.125);
+    assert.equal((await practiceWalletView(owner)).state.balance, 489.25);
     assert.equal(
       await db().charmBalance.count(),
       0,

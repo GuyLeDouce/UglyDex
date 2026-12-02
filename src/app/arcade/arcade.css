@@ -96,3 +96,105 @@
   border-bottom: 1px solid var(--line, #2a303a);
   white-space: nowrap;
 }
+
+/* Carry the original Maw cabinet's peach, plum and city-light identity
+   into the Arcade shell without styling other UglyDex pages. */
+.arcade-world {
+  --arcade-peach: #ff9876;
+  --arcade-cream: #fff0d9;
+  --arcade-line: #62434e;
+  display: grid;
+  gap: 1rem;
+  padding-bottom: 1rem;
+}
+.arcade-hero {
+  overflow: hidden;
+  border: 1px solid var(--arcade-line);
+  border-radius: 1rem;
+  padding: clamp(1.5rem, 5vw, 3rem);
+  background:
+    linear-gradient(90deg, #1c1425 10%, #2f2034bb 75%),
+    url('/arcade/city.webp') center / cover;
+  color: var(--arcade-cream);
+}
+.arcade-hero .eyebrow,
+.arcade-world-card .eyebrow {
+  color: var(--arcade-peach);
+}
+.arcade-hero h1 {
+  margin: 0.3rem 0;
+  color: var(--arcade-cream);
+  font-size: clamp(2.5rem, 7vw, 4.8rem);
+}
+.arcade-tag {
+  display: inline-block;
+  border: 1px solid var(--arcade-line);
+  border-radius: 99px;
+  margin-top: 0.8rem;
+  padding: 0.35rem 0.75rem;
+  color: #e4c7be;
+  font-size: 0.8rem;
+}
+.arcade-world-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+}
+.arcade-world-card,
+.arcade-wallet-world > .panel {
+  overflow: hidden;
+  border: 1px solid var(--arcade-line);
+  border-radius: 0.9rem;
+  background: linear-gradient(150deg, #2d2432, #17141f);
+  color: var(--arcade-cream);
+}
+.arcade-world-card > img {
+  display: block;
+  width: 100%;
+  height: 12rem;
+  object-fit: cover;
+}
+.arcade-card-copy,
+.arcade-wallet-world > .panel {
+  padding: clamp(1rem, 3vw, 1.6rem);
+}
+.arcade-card-copy h2,
+.arcade-wallet-world > .panel h2 {
+  color: var(--arcade-cream);
+}
+.arcade-lobby-wallet {
+  display: flex;
+  align-items: center;
+}
+.arcade-world .button {
+  border-color: var(--arcade-line);
+  background: #47323e;
+  color: var(--arcade-cream);
+}
+.arcade-world .button:not(:disabled):hover {
+  border-color: var(--arcade-peach);
+}
+.arcade-world .arcade-wallet-balance {
+  color: var(--arcade-peach);
+}
+.arcade-mode-actions {
+  margin-bottom: 1rem;
+}
+.arcade-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+.arcade-stat-grid > div {
+  border: 1px solid var(--arcade-line);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  background: #1c1824;
+}
+.arcade-stat-grid strong {
+  display: block;
+  color: var(--arcade-peach);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.4rem;
+}

@@ -29,20 +29,24 @@ let persisted = {
   roundPaid: 0,
 };
 let ledgerSpins = 0;
+let ledgerPurchases = 0;
+let rehearsalSpins = 0;
 const rules = {
   extendedLadder: true,
   bets: [5, 10, 25, 50, 100, 250, 500, 1000],
-  buyMultiple: null,
+  buyMultiple: 20,
   defaultBet: 25,
 };
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
-    if (url.pathname === '/' || url.pathname === '/persistent') {
+    if (['/', '/persistent', '/rehearsal'].includes(url.pathname)) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.end(
         '<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="host"></div><script src="/arcade/maw/client.js"></script><script>window.disposeMaw=window.UglyDexMawMount(document.getElementById("host"),' +
           (url.pathname === '/persistent' ? 'true' : 'false') +
+          ',' +
+          (url.pathname === '/rehearsal' ? 'true' : 'false') +
           ');</script></body></html>',
       );
       return;
@@ -57,6 +61,13 @@ const server = createServer(async (req, res) => {
             enabled: true,
             state: persisted,
             rules,
+            statistics: {
+              spins: ledgerSpins,
+              purchases: ledgerPurchases,
+              spent: 25 + ledgerPurchases * 500,
+              won: ledgerSpins * 7.125,
+              best: [],
+            },
           }),
         );
         return;
@@ -64,15 +75,47 @@ const server = createServer(async (req, res) => {
       let body = '';
       for await (const chunk of req) body += chunk;
       const input = JSON.parse(body);
+      if (input.kind === 'BUY_BONUS') {
+        assert.deepEqual(input, {
+          kind: 'BUY_BONUS',
+          revision: persisted.revision,
+          bet: 25,
+          confirm: 'PRACTICE_ONLY',
+        });
+        assert.equal(persisted.free, 0);
+        ledgerPurchases++;
+        persisted = {
+          ...persisted,
+          balance: persisted.balance - 500,
+          free: 3,
+          revision: persisted.revision + 1,
+          last: 0,
+          bonusTotal: 0,
+        };
+        res.end(
+          JSON.stringify({
+            practice: true,
+            nonRedeemable: true,
+            bonusPurchased: true,
+            state: persisted,
+            rules,
+          }),
+        );
+        return;
+      }
       assert.deepEqual(input, {
         kind: 'SPIN',
         revision: persisted.revision,
         bet: 25,
       });
       ledgerSpins++;
+      const free = persisted.free > 0;
       persisted = {
         ...persisted,
-        balance: persisted.balance - 25 + 7.125,
+        balance: persisted.balance - (free ? 0 : 25) + 7.125,
+        free: free ? persisted.free - 1 : 0,
+        archive: free ? [0, 1, 2] : persisted.archive,
+        bonusTotal: free ? persisted.bonusTotal + 7.125 : 0,
         revision: persisted.revision + 1,
         last: 7.125,
       };
@@ -81,7 +124,7 @@ const server = createServer(async (req, res) => {
           practice: true,
           nonRedeemable: true,
           bet: 25,
-          free: false,
+          free,
           priorCharge: 0,
           rules,
           state: persisted,
@@ -92,6 +135,7 @@ const server = createServer(async (req, res) => {
             charged: false,
             overload: 0,
             factor: 1,
+            mawReel: free ? 2 : null,
             freeAward: 0,
             maxWinHit: false,
             totalWin: 7.125,
@@ -107,6 +151,47 @@ const server = createServer(async (req, res) => {
       let body = '';
       for await (const chunk of req) body += chunk;
       const input = JSON.parse(body);
+      if (input.portalOnly) {
+        rehearsalSpins++;
+        assert(input.state.free > 0);
+        const free = input.state.free - 1;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(
+          JSON.stringify({
+            practice: true,
+            bet: 25,
+            free: true,
+            priorCharge: 0,
+            rules: { ...rules, buyMultiple: null },
+            state: {
+              balance: 0,
+              bet: 25,
+              free,
+              last: 0,
+              bonusTotal: 0,
+              charges: {},
+              revision: input.state.revision + 1,
+              portalWaves: 0,
+              roundPaid: 0,
+            },
+            result: {
+              initialGrid: grid,
+              grid,
+              finalGrid: grid,
+              charged: false,
+              overload: 0,
+              factor: 1,
+              mawReel: 2,
+              freeAward: 0,
+              maxWinHit: false,
+              totalWin: 0,
+              wins: [],
+              waves: [],
+            },
+          }),
+        );
+        return;
+      }
       requests.push(input);
       assert.equal(input.bet, 25);
       assert.equal(input.portalOnly, false);
@@ -251,6 +336,36 @@ try {
     1,
     'Reload restores persisted balance without another spin',
   );
+  await page.locator('#frenzyEntry').click();
+  await page.locator('#confirmFrenzy').click();
+  await page.waitForFunction(() =>
+    document
+      .getElementById('host')
+      .shadowRoot.getElementById('status')
+      .textContent.includes('Frenzy complete'),
+  );
+  assert.equal(ledgerPurchases, 1);
+  assert.equal(ledgerSpins, 4);
+  assert.equal(persisted.balance, 503.5);
+  assert.equal(await page.locator('#found').innerText(), '3 / 5');
+  await page.reload();
+  await page.waitForFunction(
+    () =>
+      document.getElementById('host').shadowRoot.getElementById('found')
+        .textContent === '3 / 5',
+  );
+  await page.goto('http://127.0.0.1:' + server.address().port + '/rehearsal');
+  await page.locator('#spin').click();
+  await page.waitForFunction(() =>
+    document
+      .getElementById('host')
+      .shadowRoot.getElementById('status')
+      .textContent.includes('Frenzy complete'),
+  );
+  assert.equal(rehearsalSpins, 3);
+  assert.equal(ledgerPurchases, 1);
+  assert.equal(ledgerSpins, 4);
+  assert.equal(persisted.balance, 503.5);
   await page.evaluate(() => window.disposeMaw());
   assert.deepEqual(errors, []);
   console.log(

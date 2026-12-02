@@ -12,8 +12,8 @@ export default async function Page() {
     practiceWalletView(access).catch(() => null),
   ]);
   return (
-    <>
-      <section className="page-heading">
+    <div className="arcade-world arcade-wallet-world">
+      <section className="arcade-hero">
         <p className="eyebrow">UGLY ARCADE</p>
         <h1>Wallet</h1>
         <p>
@@ -26,6 +26,6 @@ export default async function Page() {
       <p className="arcade-muted">
         CHARM exchange, prizes and cash-out are disabled.
       </p>
-    </>
+    </div>
   );
 }

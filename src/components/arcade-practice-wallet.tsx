@@ -4,6 +4,18 @@ import { useRef, useState } from 'react';
 type View = {
   enabled: boolean;
   state: { balance: number; revision: number; free: number };
+  statistics?: {
+    spins: number;
+    purchases: number;
+    spent: number;
+    won: number;
+    best: {
+      rank: number;
+      revision: number;
+      award: number;
+      createdAt: string;
+    }[];
+  };
   entries: {
     revision: number;
     kind: string;
@@ -153,6 +165,50 @@ export function ArcadePracticeWallet({ initial }: { initial: View | null }) {
           Refresh practice wallet
         </button>
       </section>
+      {view?.statistics && (
+        <section className="panel">
+          <h2>Personal practice records</h2>
+          <p>Only your non-redeemable practice activity is included.</p>
+          <div className="arcade-stat-grid">
+            {[
+              ['Spins', view.statistics.spins],
+              ['Bonus purchases', view.statistics.purchases],
+              ['Credits used', view.statistics.spent],
+              ['Credits won', view.statistics.won],
+            ].map(([label, amount]) => (
+              <div key={label}>
+                <small>{label}</small>
+                <strong>{fmt(Number(amount))}</strong>
+              </div>
+            ))}
+          </div>
+          <h3>Top 10 personal wins</h3>
+          {view.statistics.best.length ? (
+            <div className="arcade-history">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Win</th>
+                    <th>Spin record</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {view.statistics.best.map((entry) => (
+                    <tr key={entry.revision}>
+                      <td>{entry.rank}</td>
+                      <td>{fmt(entry.award)}</td>
+                      <td>#{entry.revision}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>No recorded practice wins yet.</p>
+          )}
+        </section>
+      )}
       <section className="panel">
         <h2>Recent practice activity</h2>
         {!view?.entries.length ? (
@@ -172,7 +228,13 @@ export function ArcadePracticeWallet({ initial }: { initial: View | null }) {
               <tbody>
                 {view.entries.map((e) => (
                   <tr key={e.revision}>
-                    <td>{e.kind === 'FUND' ? 'Test funding' : 'Maw spin'}</td>
+                    <td>
+                      {e.kind === 'FUND'
+                        ? 'Test funding'
+                        : e.kind === 'BUY_BONUS'
+                          ? 'Feeding Frenzy'
+                          : 'Maw spin'}
+                    </td>
                     <td>{fmt(e.stake)}</td>
                     <td>{fmt(e.award)}</td>
                     <td>{fmt(e.balance)}</td>
