@@ -11,6 +11,11 @@ on:
       - 'src/components/maw-practice.tsx'
       - 'src/components/arcade-wallet-refresh.tsx'
       - 'src/components/arcade-live-charm.tsx'
+      - 'src/components/arcade-practice-wallet.tsx'
+      - 'src/domain/arcade-practice-ledger.ts'
+      - 'prisma/schema.prisma'
+      - 'prisma/migrations/**'
+      - 'scripts/test-arcade-ledger-db.ts'
       - 'src/server/arcade-*.ts'
       - 'src/server/drip-*.ts'
       - 'src/server/launch.ts'
@@ -40,7 +45,8 @@ jobs:
       - run: node --check public/arcade/maw/client.js
       - run: npm run lint
       - run: npm run typecheck
-      - run: npx vitest run tests/arcade-bridge.test.ts tests/arcade-practice.test.ts tests/arcade-wallet.test.ts tests/arcade-wallet-refresh.test.ts tests/arcade-charm-live.test.ts tests/drip-reviewed-bootstrap.test.ts tests/drip-alignment.test.ts
+      - run: npx vitest run tests/arcade-bridge.test.ts tests/arcade-practice.test.ts tests/arcade-wallet.test.ts tests/arcade-wallet-refresh.test.ts tests/arcade-charm-live.test.ts tests/drip-reviewed-bootstrap.test.ts tests/drip-alignment.test.ts tests/arcade-practice-ledger.test.ts
+      - run: npx tsx --conditions=react-server scripts/test-arcade-ledger-db.ts
       - run: npx playwright install --with-deps chromium
       - run: node scripts/test-arcade-maw-ui.mjs
       - run: npm run build
