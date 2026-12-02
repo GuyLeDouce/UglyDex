@@ -2,6 +2,8 @@
 import { fixturePostgres } from './test-postgres';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
+import { createServer as httpServer } from 'node:http';
+import { emptyPracticeState, practiceRules } from '../src/domain/arcade-practice-ledger';
 import { resolve } from 'node:path';
 import { mkdir, rm } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
@@ -61,12 +63,41 @@ try {
     assert.equal(view.state.balance,1000,'No debit on failed engine request');
     assert.equal(view.state.revision,1);
     assert.equal(view.entries.length,1);
+    // Local deterministic practice-only engine response: exercise the real
+    // signed bridge call and atomically settle a successful spin.
+    let calls = 0;
+    const grid = Array.from({ length: 5 }, () => [0, 1, 2]);
+    const engine = httpServer(async (req, res) => {
+      try {
+        let body = ''; for await (const chunk of req) body += chunk;
+        const input = JSON.parse(body);
+        assert.equal(req.url, '/internal/uglydex/v1/maw/practice/spin');
+        assert.match(req.headers.authorization ?? '', /^UglyDex-Bridge v1\./);
+        assert.equal(input.practice, true); assert.equal(input.state.revision, 1);
+        assert.equal(input.bet, 25); assert.equal(input.portalOnly, false);
+        calls++;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ practice:true, bet:25, free:false, priorCharge:0, rules:practiceRules,
+          state:{...emptyPracticeState(), balance:0, revision:2, last:7.125},
+          result:{initialGrid:grid, grid, finalGrid:grid, wins:[], waves:[], totalWin:7.125, roundPayout:7.125, freeAward:0, charged:false, nextCharge:0, overload:0, maxWinHit:false, factor:1, mawReel:null} }));
+      } catch { res.writeHead(500).end(); }
+    });
+    await new Promise<void>(resolve => engine.listen(0,'127.0.0.1',resolve));
+    try {
+      Object.assign(process.env,{ ARCADE_BRIDGE_ENABLED:'1', ARCADE_SERVICE_ORIGIN:'http://127.0.0.1:'+ (engine.address() as {port:number}).port, ARCADE_BRIDGE_KEY_ID:'fixture', ARCADE_BRIDGE_SECRET:randomBytes(32).toString('hex') });
+      const spin = {kind:'SPIN', revision:1, bet:25} as const;
+      const [first, duplicate] = await Promise.all([applyPracticeOperation(owner,spin),applyPracticeOperation(owner,spin)]);
+      assert.deepEqual(first,duplicate); assert.equal(calls,1);
+      view = await practiceWalletView(owner);
+      assert.equal(view.state.balance,982.125); assert.equal(view.state.revision,2); assert.equal(view.entries.length,2);
+      assert.equal(view.entries[0].stake,25); assert.equal(view.entries[0].award,7.125);
+    } finally { await new Promise<void>(resolve => engine.close(() => resolve())); }
     const mergedProfile = {...owner,collectorId:randomUUID()};
-    assert.equal((await practiceWalletView(mergedProfile)).state.balance,1000);
+    assert.equal((await practiceWalletView(mergedProfile)).state.balance,982.125);
     assert.equal((await practiceWalletView({...owner,discordId:'444444444444444444'})).state.balance,0);
     process.env.ARCADE_PERSISTENT_PRACTICE_ENABLED='0';
-    await assert.rejects(applyPracticeOperation(owner,{...funding,revision:1}),/disabled/);
-    assert.equal((await practiceWalletView(owner)).state.balance,1000);
+    await assert.rejects(applyPracticeOperation(owner,{...funding,revision:2}),/disabled/);
+    assert.equal((await practiceWalletView(owner)).state.balance,982.125);
     assert.equal(await db().charmBalance.count(),0,'No CHARM projection changed');
     console.log('Arcade practice ledger PostgreSQL fixture: PASS');
   } finally { await db().$disconnect(); }
