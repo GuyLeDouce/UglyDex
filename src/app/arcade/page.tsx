@@ -41,14 +41,14 @@ export default async function ArcadePage() {
             height={180}
           />
           <h2>Enter the Maw</h2>
-          <p>Free practice only. Practice points have no value.</p>
+          <p>Practice only. Credits have no value and cannot be redeemed.</p>
           <Link className="button primary" href="/arcade/enter-the-maw">
             Practice
           </Link>
         </section>
         <section className="panel">
           <h2>Wallet</h2>
-          <p>Read-only $CHARM view. Exchange is disabled.</p>
+          <p>Read-only $CHARM and isolated practice wallet. Exchange is disabled.</p>
           <Link className="button" href="/arcade/wallet">
             View
           </Link>
