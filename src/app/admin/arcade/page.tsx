@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { adminActor } from '@/server/admin';
 import { arcadeAccess, callArcade } from '@/server/arcade-bridge';
 import { arcadeConfig, arcadeConfigStatus } from '@/server/arcade-config';
+import { persistentPracticeEnabled } from '@/server/arcade-practice-ledger';
 import { arcadeDripDiagnostics } from '@/server/arcade-drip-diagnostics';
 import { ARCADE_CONTRACT_VERSION } from '@/domain/arcade-contract';
 export const dynamic = 'force-dynamic';
@@ -38,6 +39,7 @@ export default async function Page() {
           ))}
         </ul>
       </section>
+      {access && <section className="panel"><h2>Persistent practice</h2><p>{persistentPracticeEnabled() ? 'Enabled — non-redeemable only' : 'Disabled'}</p><p>Emergency stop: set ARCADE_PERSISTENT_PRACTICE_ENABLED to 0 on the web service. Real CHARM remains read-only.</p></section>}
       {drip && (
         <section className="panel">
           <h2>DRIP synchronization</h2>
