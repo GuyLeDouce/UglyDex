@@ -1,0 +1,31 @@
+name: Format Frenzy practice extension
+on:
+  push:
+    branches: [maintenance/arcade-frenzy-format]
+    paths: [.github/workflows/format-frenzy-once.yml]
+permissions:
+  contents: write
+jobs:
+  format:
+    if: github.ref == 'refs/heads/maintenance/arcade-frenzy-format'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Format only extension files
+        run: |
+          npx --no-install prettier --write src/domain/arcade-practice-ledger.ts src/server/arcade-practice-ledger.ts src/components/maw-practice.tsx src/app/arcade/enter-the-maw/page.tsx src/app/arcade/page.tsx src/app/arcade/wallet/page.tsx src/app/arcade/arcade.css src/components/arcade-practice-wallet.tsx tests/arcade-practice-ledger.test.ts scripts/test-arcade-ledger-db.ts scripts/test-arcade-maw-ui.mjs docs/arcade/frenzy-practice.md
+          npx --no-install prettier --check src/domain/arcade-practice-ledger.ts src/server/arcade-practice-ledger.ts src/components/maw-practice.tsx src/app/arcade/enter-the-maw/page.tsx src/app/arcade/page.tsx src/app/arcade/wallet/page.tsx src/app/arcade/arcade.css src/components/arcade-practice-wallet.tsx tests/arcade-practice-ledger.test.ts scripts/test-arcade-ledger-db.ts scripts/test-arcade-maw-ui.mjs docs/arcade/frenzy-practice.md
+          git add -- src/domain/arcade-practice-ledger.ts src/server/arcade-practice-ledger.ts src/components/maw-practice.tsx src/app/arcade/enter-the-maw/page.tsx src/app/arcade/page.tsx src/app/arcade/wallet/page.tsx src/app/arcade/arcade.css src/components/arcade-practice-wallet.tsx tests/arcade-practice-ledger.test.ts scripts/test-arcade-ledger-db.ts scripts/test-arcade-maw-ui.mjs docs/arcade/frenzy-practice.md
+          git diff --cached --stat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! git diff --cached --quiet; then
+            git commit -m 'Format Arcade Frenzy extension with repository Prettier'
+            git push origin HEAD:refs/heads/maintenance/arcade-frenzy-format
+          fi
