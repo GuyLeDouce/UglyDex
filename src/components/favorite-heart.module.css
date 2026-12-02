@@ -20,6 +20,11 @@
   box-shadow: 2px 3px 0 #161616;
   cursor: pointer;
 }
+.compactHeart {
+  position: static;
+  flex: 0 0 44px;
+  margin-inline: 4px 6px;
+}
 .heart[aria-pressed='true'] {
   background: #ffd6e5;
 }

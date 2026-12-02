@@ -316,7 +316,8 @@
   text-underline-offset: 4px;
 }
 
-#collection-cards {
+#collection-cards,
+#catalog-results {
   scroll-margin-top: 20px;
 }
 .page-heading:has(a[href='#collection-cards']) > .text-link {

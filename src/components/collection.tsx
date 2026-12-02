@@ -9,6 +9,7 @@ import { SetIconStrip } from './set-icon-strip';
 import { CollectionViewer } from './collection-viewer';
 import {
   catalogLink,
+  catalogPageLink,
   savedCollectionView,
   type CatalogContext,
 } from '@/domain/catalog-navigation';
@@ -314,10 +315,11 @@ export function CollectionGrid({
         <nav className="album-turn" aria-label="Album pages">
           {catalog.page > 1 ? (
             <Link
-              href={catalogLink(catalog.path, catalog.params, {
-                page: String(catalog.page - 1),
-              })}
-              scroll={false}
+              href={catalogPageLink(
+                catalog.path,
+                catalog.params,
+                catalog.page - 1,
+              )}
             >
               ← Previous page
             </Link>
@@ -329,10 +331,11 @@ export function CollectionGrid({
           </span>
           {catalog.page < catalog.pages ? (
             <Link
-              href={catalogLink(catalog.path, catalog.params, {
-                page: String(catalog.page + 1),
-              })}
-              scroll={false}
+              href={catalogPageLink(
+                catalog.path,
+                catalog.params,
+                catalog.page + 1,
+              )}
             >
               Next page →
             </Link>
