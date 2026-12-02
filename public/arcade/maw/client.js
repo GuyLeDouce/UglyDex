@@ -4,7 +4,8 @@
  */
 (function () {
   'use strict';
-  window.UglyDexMawMount = function (host, persistent = false) {
+  window.UglyDexMawMount = function (host, persistent = false, rehearsal = false) {
+    if (rehearsal) persistent = false;
     const root = host.shadowRoot || host.attachShadow({mode:'open'});
     root.replaceChildren();
     const lifetime = new AbortController();
@@ -216,7 +217,7 @@ let playerName='', playerDay='';
 const UNIT=()=>persistent?'practice credits':'practice points';
 const balText=n=>persistent?fmt(n):'Practice';
 const fresh=()=>({balance:0,bet:25,free:0,last:0,bonusTotal:0,charges:{},revision:0});
-let archive=[];
+let archive=[], statistics=null;
 
 function preservePortraits(column){
   const added=[...new Set(column.filter(id=>id<5&&!archive.includes(id)))];
@@ -262,10 +263,10 @@ function refresh(){
   $('spintext').textContent=busy?'SPINNING':state.free?'FREE SPIN':'SPIN';
   $('minus').disabled=lock||state.bet===bets[0];$('plus').disabled=$('max').disabled=lock||state.bet===bets.at(-1);
   const insufficient=persistent&&!pendingSpin&&state.free===0&&state.balance<state.bet;
-  $('spin').disabled=busy||autoLeft>0||!playerName||insufficient;$('auto').disabled=state.free>0||!playerName||(busy&&!autoLeft)||insufficient;
+  $('spin').disabled=busy||autoLeft>0||!playerName||insufficient||(rehearsal&&!state.free);$('auto').disabled=rehearsal||state.free>0||!playerName||(busy&&!autoLeft)||insufficient;
   $('auto').textContent=autoLeft?'■ Stop ('+autoLeft+')':'⟳ Auto spin';
-  $('frenzyEntry').disabled=!playerName||busy||state.free>0||autoLeft>0||buyMultiple===null||state.balance<buyMultiple*state.bet;
-  $('frenzyPrice').textContent=buyMultiple===null?(true?'Not in practice · portals only':'Natural scatters only'):'Buy · '+fmt(buyMultiple*state.bet)+' credits';
+  $('frenzyEntry').disabled=!persistent||!playerName||busy||state.free>0||autoLeft>0||!!pendingSpin||buyMultiple===null||state.balance<buyMultiple*state.bet;
+  $('frenzyPrice').textContent=buyMultiple===null?'Natural portals only':'Buy · '+fmt(buyMultiple*state.bet)+' practice credits';
 }
 function stopAuto(){clearTimeout(autoTimer);autoLeft=0;refresh();}
 function openDialog(html){
@@ -357,7 +358,8 @@ function revealPayout(title,credits,bet,detail){
   $('payoutReveal').hidden=false;
 }
 async function play(portalOnly=false,buyFrenzy=false,quotedMultiple=buyMultiple){
-  if(busy||$('modal').open||!playerName)return;
+  if(busy||$('modal').open||!playerName||(rehearsal&&!state.free))return;
+  const archiveBefore=[...archive];
   if(persistent&&!pendingSpin&&!state.free&&state.balance<state.bet){stopAuto();message('Insufficient practice credits · open Wallet to add test credits');return;}
   $('payoutReveal').hidden=true;
   busy=true;refresh();markWave(state.free?state.portalWaves:0);
@@ -403,7 +405,7 @@ async function play(portalOnly=false,buyFrenzy=false,quotedMultiple=buyMultiple)
   if(free){
     const target=reels[result.mawReel];target.classList.add('feast');message('The Maw devours reel '+(result.mawReel+1)+' · '+result.factor+'× multiplier');
     ArcadeAudio.effect('maw');await wait(reduced?100:780);
-    recovered=preservePortraits(result.initialGrid[result.mawReel]);
+    recovered=persistent?archive.filter(id=>!archiveBefore.includes(id)):preservePortraits(result.initialGrid[result.mawReel]);
     target.replaceChildren(...result.grid[result.mawReel].map(tile));target.classList.remove('feast');target.classList.add('mutated');
     $('reels').setAttribute('aria-label','Reel '+(result.mawReel+1)+' mutated into three wilds. Win multiplier '+result.factor+'.');
     await wait(reduced?50:420);
@@ -449,11 +451,32 @@ async function play(portalOnly=false,buyFrenzy=false,quotedMultiple=buyMultiple)
   if(free&&!remaining)message('Frenzy complete · '+fmt(state.bonusTotal)+' '+UNIT()+' in bonus wins');
   if(autoLeft){autoLeft--;refresh();if(autoLeft)autoTimer=setTimeout(()=>play(),900);}
 }
-$('spin').onclick=()=>play();
+$('spin').onclick=()=>play(state.free>0);
 $('auto').onclick=()=>{if(autoLeft)stopAuto();else{autoLeft=10;refresh();play();}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAuto();},{signal:lifetime.signal});
 for(const [id,delta] of [['plus',1],['minus',-1],['max',99]])$(id).onclick=()=>{state.bet=bets[Math.min(bets.length-1,Math.max(0,bets.indexOf(state.bet)+delta))];refresh();};
-$('frenzyEntry').onclick=null;
+$('frenzyEntry').onclick=()=>{
+  if(!persistent||busy||state.free||pendingSpin||buyMultiple===null||state.balance<buyMultiple*state.bet)return;
+  const bet=state.bet, revision=pstate.revision, price=bet*buyMultiple;
+  openDialog('<div class="eyebrow peach">PRACTICE ONLY</div><h2>Enter Feeding Frenzy?</h2><p>Use '+fmt(price)+' non-redeemable practice credits to start three free spins at a '+fmt(bet)+' credit bet. No CHARM or prizes.</p><button id="confirmFrenzy" class="dialogbtn">Start bonus · '+fmt(price)+' practice credits</button>');
+  $('confirmFrenzy').onclick=async()=>{
+    if(busy)return;
+    busy=true;$('modal').close();refresh();
+    try{
+      const packet=await requestApi({kind:'BUY_BONUS',revision,bet,confirm:'PRACTICE_ONLY'});
+      if(lifetime.signal.aborted)return;
+      if(packet.bonusPurchased!==true)throw Error('Bonus response could not be confirmed.');
+      applyRules(packet.rules);applyState(packet.state);
+      message('Feeding Frenzy started · 3 free spins');loadRanks();
+    }catch(error){
+      if(lifetime.signal.aborted)return;
+      try{await loadPracticeWallet();}catch{playerName='';}
+      message('Bonus request: '+error.message+' · wallet reconciled when available');
+    }finally{
+      if(!lifetime.signal.aborted){busy=false;refresh();schedulePortal();}
+    }
+  };
+};
 $('sound').onclick=async()=>{const active=await ArcadeAudio.toggle();$('sound').setAttribute('aria-label',active?'Mute sound':'Turn sound on');$('sound').setAttribute('aria-pressed',String(active));$('sound').title=active?'Mute sound':'Turn sound on';};
 $('city').onclick=()=>{const active=root.querySelector('.scene').classList.toggle('lit');$('city').innerHTML=active?'✦ &nbsp; NEON CITY':'✧ &nbsp; UGLY CITY';$('city').setAttribute('aria-pressed',String(active));};
 $('close').onclick=()=>$('modal').close();
@@ -476,13 +499,14 @@ draw(opening);refresh();if(state.free)message('Feeding Frenzy · '+state.free+' 
 let pstate={balance:0,bet:25,free:0,last:0,bonusTotal:0,charges:{},revision:0,portalWaves:0,roundPaid:0};
 function applyRules(rules){
   if(!rules)return;
-  setLadder(rules.extendedLadder);bets=rules.bets;buyMultiple=null;
+  setLadder(rules.extendedLadder);bets=rules.bets;buyMultiple=persistent&&rules.buyMultiple===20?20:null;
   if(!state.free&&!bets.includes(state.bet))state.bet=bets.at(-1);
 }
 function applyState(next){
   const balance=persistent?next.balance:0;
   pstate={...next,balance};
   state={...next,balance,bet:next.free?next.bet:Math.min(next.bet,bets.at(-1)),charges:Object.fromEntries(bets.map(b=>[b,next.charges[b]||0]))};
+  if(persistent&&Array.isArray(next.archive)){archive=[...new Set(next.archive.filter(id=>Number.isInteger(id)&&id>=0&&id<5))];$('found').textContent=archive.length+' / 5';}
 }
 async function requestApi(body){
   let response,packet;
@@ -490,7 +514,7 @@ async function requestApi(body){
     response=await fetch(persistent?'/api/arcade/practice/wallet':'/api/arcade/maw/practice/spin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',credentials:'same-origin',signal:lifetime.signal});
     packet=await response.json().catch(()=>null);
   }catch{const e=new Error('Connection interrupted. Tap Spin to try again.');e.transient=true;throw e;}
-  if(response.ok&&packet&&packet.practice===true&&packet.rules?.buyMultiple===null&&
+  if(response.ok&&packet&&packet.practice===true&&(packet.rules?.buyMultiple===null||(persistent&&packet.rules?.buyMultiple===20))&&
     (persistent?packet.nonRedeemable===true&&Number.isFinite(packet.state?.balance)&&packet.state.balance>=0:packet.state?.balance===0))return packet;
   const e=new Error(packet?.error||'The practice spin could not be completed.');
   e.code=response.status;e.transient=response.status>=500;throw e;
@@ -499,7 +523,7 @@ async function loadPracticeWallet(){
   const response=await fetch('/api/arcade/practice/wallet',{cache:'no-store',credentials:'same-origin',signal:lifetime.signal});
   const packet=await response.json();
   if(!response.ok||packet.practice!==true||packet.nonRedeemable!==true||packet.enabled!==true)throw Error('Persistent practice is unavailable.');
-  applyRules(packet.rules);applyState(packet.state);
+  applyRules(packet.rules);applyState(packet.state);renderStats(packet.statistics);
 }
 async function settleSpin(portalOnly=false){
   if(!persistent)return requestApi({portalOnly,bet:state.bet,state:{free:pstate.free,bet:pstate.bet,portalWaves:pstate.portalWaves,roundPaid:pstate.roundPaid,bonusTotal:pstate.bonusTotal,charges:pstate.charges,revision:pstate.revision}});
@@ -512,23 +536,45 @@ async function settleSpin(portalOnly=false){
 }
 function identity(){
   $('identity').style.display='none';
-  $('who').textContent=persistent?'Persistent practice · no value, no prizes':'Practice mode · no wallet, no balance, no prizes';
-  $('acctNote').textContent=persistent?'Credits persist between visits. Never redeemable, no CHARM.':'Free practice. No wallet, no balance, nothing to win or keep.';
-  $('modeBadge').textContent=persistent?'PERSISTENT PRACTICE · NO VALUE':'PRACTICE · NO VALUE';
+  $('who').textContent=rehearsal?'Isolated bonus rehearsal · no credits, no records':persistent?'Persistent practice · no value, no prizes':'Practice mode · no wallet, no balance, no prizes';
+  $('acctNote').textContent=rehearsal?'Test three initial free spins. Reload to repeat. Nothing is saved.':persistent?'Credits persist between visits. Never redeemable, no CHARM.':'Free practice. No wallet, no balance, nothing to win or keep.';
+  $('modeBadge').textContent=rehearsal?'BONUS REHEARSAL · UNSAVED':persistent?'PERSISTENT PRACTICE · NO VALUE':'PRACTICE · NO VALUE';
   $('fundsNotice').textContent='Insufficient practice credits. Open Wallet to add test credits.';
 }
 function showLogin(){}
-function loadRanks(){$('rankDate').textContent='No leaderboard in practice';return Promise.resolve();}
+function renderStats(value){
+  if(!persistent||!value||!Number.isFinite(value.spins))return;
+  statistics=value;
+  $('rankDate').textContent=fmt(value.spins)+' spins · '+fmt(value.purchases)+' bonus purchases';
+}
+async function loadRanks(){
+  if(!persistent)return;
+  try{
+    const res=await fetch('/api/arcade/practice/wallet',{cache:'no-store',credentials:'same-origin',signal:lifetime.signal});
+    if(res.ok){const packet=await res.json();if(!lifetime.signal.aborted)renderStats(packet.statistics);}
+  }catch{/* The game settlement remains authoritative. */}
+}
+if(persistent){
+  const statsButton=document.createElement('button');
+  statsButton.className='dialogbtn';statsButton.textContent='Personal practice records';
+  $('identity').parentElement.append(statsButton);
+  statsButton.onclick=()=>{
+    const s=statistics;
+    const rows=s?.best?.filter(row=>Number.isFinite(row.award)&&Number.isInteger(row.rank))||[];
+    openDialog('<div class="eyebrow peach">PRIVATE · NON-REDEEMABLE</div><h2>Personal best spins</h2>'+(s?'<p>'+fmt(s.spins)+' spins · '+fmt(s.spent)+' credits spent · '+fmt(s.won)+' credits won</p>':'<p>Records are loading.</p>')+(rows.length?'<table><thead><tr><th>Rank</th><th>Practice win</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+row.rank+'</td><td>'+fmt(row.award)+'</td></tr>').join('')+'</tbody></table>':'<p>No recorded wins yet.</p>'));
+  };
+}
 (function boot(){
   playerName=persistent?'':'Practice';
   applyRules({extendedLadder:true,bets:bets,buyMultiple:null});
   state={...fresh(),balance:0,charges:Object.fromEntries(bets.map(b=>[b,0]))};
   const label=root.querySelector('.stats div label');if(label)label.textContent=persistent?'Practice balance':'Wallet';
-  identity();refresh();message(persistent?'Loading practice wallet…':'Practice mode · free play, no value · press Spin');
+  if(rehearsal){pstate={...pstate,free:3};applyState(pstate);}
+  identity();refresh();message(rehearsal?'Bonus rehearsal · press Free Spin to begin':persistent?'Loading practice wallet…':'Practice mode · free play, no value · press Spin');
   if(persistent)loadPracticeWallet().then(()=>{if(lifetime.signal.aborted)return;playerName='Practice';refresh();message('Persistent practice · no value · '+(state.free?'resuming bonus':'ready'));schedulePortal();}).catch(()=>{if(!lifetime.signal.aborted)message('Practice wallet unavailable. Reload to retry.');});
   
 })();
-$('info').onclick=()=>openDialog('<div class="eyebrow peach">UGLY ARCADE · PRACTICE MODE</div><h2>Enter the Maw</h2><p>The Watchers came to study us. Now something underneath Ugly City is watching them.</p><p><strong>Practice only, no value.</strong> '+(persistent?'Practice credits and results persist. Credits are explicitly test-funded, never converted to CHARM or redeemed.':'Free practice points are not saved or redeemable.')+' Real CHARM is not used, and the exchange is switched off.</p><p>The reel engine is the public Enter the Maw client engine, unmodified. Spins are resolved by a new practice endpoint, not the original game server, so the bet sizes shown and the rules are the client&#8217;s published defaults and are not confirmed as the original game&#8217;s settings. Buying the Feeding Frenzy and the leaderboard are not part of practice.</p><p>Character art by Vince / Ugly Labs, from the collector&#8217;s UglyDex cards. No general-use asset licence is granted.</p><button id="showRules" class="dialogbtn">Rules &amp; payouts</button>');
+$('info').onclick=()=>openDialog('<div class="eyebrow peach">UGLY ARCADE · PRACTICE MODE</div><h2>Enter the Maw</h2><p>The Watchers came to study us. Now something underneath Ugly City is watching them.</p><p><strong>Practice only, no value.</strong> '+(persistent?'Practice credits and results persist. Credits are explicitly test-funded, never converted to CHARM or redeemed.':'Free practice points are not saved or redeemable.')+' Real CHARM is not used, and the exchange is switched off.</p><p>The reel engine is the public Enter the Maw client engine, unmodified. Spins are resolved by a new practice endpoint, not the original game server, so the bet sizes shown and the rules are the client&#8217;s published defaults and are not confirmed as the original game&#8217;s settings. '+(persistent?'Feeding Frenzy can be purchased using practice credits only; records are private personal bests.':'Bonus purchases and records are unavailable in this unsaved mode.')+'</p><p>Character art by Vince / Ugly Labs, from the collector&#8217;s UglyDex cards. No general-use asset licence is granted.</p><button id="showRules" class="dialogbtn">Rules &amp; payouts</button>');
 
     } catch (error) { dispose(); throw error; }
     return dispose;
