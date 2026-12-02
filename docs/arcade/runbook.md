@@ -55,7 +55,7 @@ Practice extension: `tests/arcade-practice.test.ts` runs a real HTTP fixture ser
 
 - `tests/arcade-bridge.test.ts` (9 tests): access matrix, config, signing, unique nonces, verifier rejections, fail-closed, allowlist, input validation. Lint, typecheck, prettier and `next build` pass. Full suite: all pass except `account-menu-stacking` (Playwright browser not installed here, fails on main too) and two load-sensitive timeouts that pass in isolation.
 - Disposable preview (throwaway Postgres container, fixture collectors, fixture Arcade service running the reference verifier with a replay cache): guest and member sessions got 404 on `/arcade`, `/arcade/wallet`, `/admin/arcade`, `/api/arcade/status` and the spin POST; admin got 200. Spoofed `X-Admin`/`X-Discord-Id` headers: 404. Spin with wrong or missing Origin: 404; invalid body (`buyFrenzy`): 400; direct fixture call without token: 401. Admin practice spin rendered the real Maw art on desktop and 390px mobile; guest header has no Arcade tab.
-- Still not done: revoked-identity browser test, real DRIP balance display (no balance rows in fixture DB), production or staging pair.
+- Still not done: revoked-identity browser test, live DRIP sync, production or staging pair. Wallet display is covered in the final validation section below.
 
 ## Real-service e2e result (UglyDex PR #128 with Arcade PR #4 at 88d45da)
 
@@ -71,3 +71,42 @@ Arcade backend bugs: none found. Observations: the summary is nulls without a da
 Browser (real backend): desktop and 390px mobile, guest 404, admin interview started, answered correctly, advanced, resumed after reload; network log shows only same-origin `/api/arcade/*` calls; page source has no token, secret or upstream address; no console errors. Flags: with `ARCADE_BRIDGE_ENABLED` unset the status route is 503 and pages show unavailable.
 
 Compatibility: merge of `origin/main` into this branch is clean (main had no newer commits at test time). Outside Arcade files the diff touches only `layout.tsx` and `site-header.tsx` (admin-only nav tab; one extra read-only session/identity lookup per signed-in render). No Prisma schema, worker, identity, XP or package changes; no writes anywhere in the Arcade code paths.
+
+## Final validation (UglyDex head with the wallet privacy commits, Arcade main 5c65dba)
+
+Tested: UglyDex `feature/admin-arcade` after fast-forwarding to `1901ff5` (wallet commits `49f7cd1`, `aecda13`, `1901ff5`, authored outside this agent; reviewed, kept unchanged) against Arcade `main` at `5c65dba1879b4961fcd81e4f8941f69e9bda3d1b` (identical bridge code to PR #4 `88d45da`, plus its disabled-by-default hook).
+
+- Arcade main: `npm run bridge` 103 + 32 pass, `npm run check` passes.
+- UglyDex: prettier check, eslint (`--max-warnings=0`), `npm run typecheck`, full `npm run build` all pass; arcade vitest files (wallet 11, bridge 9, practice 13) pass.
+- `tests/e2e/arcade-real.mjs --timeout`: 258 pass, 0 fail, against the real Arcade main server.
+- `tests/e2e/arcade-wallet-cases.sh` (disposable Postgres, real `/arcade/wallet` page, row hashes compared before and after each view): a fresh 42.5 and a verified zero balance display with their observation date; unavailable for a stale row, a missing observation time, a null balance or UNKNOWN status, balance status UNRESOLVED or CONFLICT, identity UNRESOLVED or CONFLICT, identity without a member id, identity in another realm, balance stored under another currency or realm, withdrawn Discord tracking consent, and no row. After every case the `CharmBalance`, `DripIdentity`, `Collector` consent, `CharmRefreshRequest` and `DripSyncState` contents were unchanged: no writes, no queued refresh. The wallet code imports no HTTP client, so DRIP is never called.
+- Static scan of the Arcade code paths (`src/server/arcade-*`, `src/app/arcade`, `src/app/admin/arcade`, `src/app/api/arcade`): no database write, no raw SQL, no outbound `fetch` except the bridge (fixed origin) and the browser's same-origin `/api/arcade/*` calls. There is no reward, payout, credit, exchange or wager code: the Maw spin and interview are practice only, the exchange is a disabled button, and the bridge allowlist has no balance operation. Public access: every guest, member, wallet-only, null-provenance and expired session got 404 on all pages and routes.
+
+## Production configuration (names only; a person sets values, nothing has been changed)
+
+Arcade service (deployment `a695944b` already runs main with the bridge not configured, so every `/internal/uglydex/*` path is 404):
+
+| variable                  | value                                                    |
+| ------------------------- | -------------------------------------------------------- |
+| `UGLYDEX_BRIDGE_SECRET`   | new random string, 32+ characters, used for nothing else |
+| `UGLYDEX_BRIDGE_KEY_ID`   | for example `k1` (`[A-Za-z0-9._-]{1,64}`)                |
+| `UGLYDEX_BRIDGE_AUDIENCE` | leave unset (default `ugly-arcade`)                      |
+
+Leave `ARCADE_PRODUCTION`/test economy flags as they are; `/api/test-arcade/state` must stay 404. Keep one replica.
+
+UglyDex web service (not workers):
+
+| variable                | value                                                                      |
+| ----------------------- | -------------------------------------------------------------------------- |
+| `ARCADE_SERVICE_ORIGIN` | the Arcade service https origin (or its private network origin)            |
+| `ARCADE_BRIDGE_KEY_ID`  | same as Arcade `UGLYDEX_BRIDGE_KEY_ID` (`[A-Za-z0-9_-]{1,32}`, so no dots) |
+| `ARCADE_BRIDGE_SECRET`  | same secret (use a Railway shared variable reference rather than copying)  |
+| `ARCADE_BRIDGE_ENABLED` | `1`, set last                                                              |
+
+Already required and unchanged: `ADMIN_OWNER_DISCORD_ID` (exactly one valid Discord id) and, for the balance display, `DRIP_REALM_ID`, `DRIP_REALM_POINT_ID`, `DRIP_READ_API_KEY`.
+
+Order: set the Arcade variables and let it redeploy; confirm `/internal/uglydex/v1/status` is 401 without a token (configured) and the lobby, games and OAuth still work; set the UglyDex variables with `ARCADE_BRIDGE_ENABLED` last; then run the owner-only verification above. Merge UglyDex before or after setting variables; with the flag unset it is inert.
+
+Rollback, fastest first: unset `ARCADE_BRIDGE_ENABLED` on UglyDex (the Arcade tab keeps showing only for the owner, status 503, no upstream call, the legacy site is unaffected); or unset `UGLYDEX_BRIDGE_SECRET` on Arcade (all bridge paths 404); or revert the merge. Rotate by changing secret and key id on both services together. There is no schema, data, worker or exchange state to undo; in-memory practice runs vanish on restart.
+
+Blockers: none in code. Open items for the owner: art provenance/licence, the unrecovered original Maw server (rules provisional), a real-DB check of the summary (the local test had no Arcade database), and confirming the single-replica setting.
