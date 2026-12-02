@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { adminActor } from '@/server/admin';
 import { arcadeAccess, callArcade } from '@/server/arcade-bridge';
 import { arcadeConfig, arcadeConfigStatus } from '@/server/arcade-config';
+import { arcadeDripDiagnostics } from '@/server/arcade-drip-diagnostics';
 import { ARCADE_CONTRACT_VERSION } from '@/domain/arcade-contract';
 export const dynamic = 'force-dynamic';
 export default async function Page() {
@@ -10,6 +11,7 @@ export default async function Page() {
   const cfg = arcadeConfig();
   const r = access && cfg ? await callArcade(access, 'status') : null;
   const flags = arcadeConfigStatus();
+  const drip = access ? await arcadeDripDiagnostics() : null;
   return (
     <>
       <section className="page-heading">
@@ -36,6 +38,25 @@ export default async function Page() {
           ))}
         </ul>
       </section>
+      {drip && (
+        <section className="panel">
+          <h2>DRIP synchronization</h2>
+          {drip.available ? (
+            <>
+              <p>Alignment: {drip.reason}</p>
+              <p>Web release: {drip.webCommit}</p>
+              <p>Alignment release: {drip.alignmentCommit ?? 'None'}</p>
+              <p>Alignment checked: {drip.alignmentAt ?? 'Never'}</p>
+              <p>Last successful API read: {drip.lastSuccessAt ?? 'None'}</p>
+              <p>Next permitted request: {drip.nextRequestAt ?? 'Unknown'}</p>
+              <p>Monthly requests: {drip.monthRequests} / 30,000</p>
+              <p>Last error: {drip.lastError ?? 'None recorded'}</p>
+            </>
+          ) : (
+            <p>DRIP configuration or diagnostics unavailable.</p>
+          )}
+        </section>
+      )}
     </>
   );
 }
