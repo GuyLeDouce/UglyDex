@@ -13,6 +13,8 @@ export async function dripRevalidationTests(
     DRIP_REALM_ID: realm,
     DRIP_REALM_POINT_ID: currency,
     DRIP_READ_API_KEY: 'fixture-no-real-network',
+    // A fixture must represent an actual deployed revision, not 'unknown'.
+    RAILWAY_GIT_COMMIT_SHA: 'a'.repeat(40),
   });
   const evidence = {
     uglyBotRealm: true,
@@ -92,6 +94,7 @@ export async function dripRevalidationTests(
       'DRIP_REALM_ID',
       'DRIP_REALM_POINT_ID',
       'DRIP_READ_API_KEY',
+      'RAILWAY_GIT_COMMIT_SHA',
     ]) {
       if (previous[key] === undefined) delete process.env[key];
       else process.env[key] = previous[key];
