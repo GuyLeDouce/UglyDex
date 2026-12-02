@@ -22,9 +22,7 @@ const memberSearch = z.object({
   meta: z
     .object({
       totalPages: z.number().int().nonnegative().optional(),
-      credentials: z
-        .object({ access: z.boolean().optional() })
-        .optional(),
+      credentials: z.object({ access: z.boolean().optional() }).optional(),
     })
     .optional(),
 });
@@ -52,7 +50,10 @@ const fail = (reason: Reason) => ({ available: false as const, reason });
 export async function liveArcadeCharm(access: ArcadeAccess) {
   try {
     const c = dripConfig();
-    const configured = { realm: c.DRIP_REALM_ID, currency: c.DRIP_REALM_POINT_ID };
+    const configured = {
+      realm: c.DRIP_REALM_ID,
+      currency: c.DRIP_REALM_POINT_ID,
+    };
     const where = {
       realmId_collectorId: {
         realmId: configured.realm,

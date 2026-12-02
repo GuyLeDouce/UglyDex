@@ -17,26 +17,90 @@ const finalGrid = grid.map((column, i) =>
 );
 let spins = 0;
 const requests = [];
-let persisted = {balance:1000, bet:25, free:0, last:0, bonusTotal:0, charges:{}, revision:1, portalWaves:0, roundPaid:0};
+let persisted = {
+  balance: 1000,
+  bet: 25,
+  free: 0,
+  last: 0,
+  bonusTotal: 0,
+  charges: {},
+  revision: 1,
+  portalWaves: 0,
+  roundPaid: 0,
+};
 let ledgerSpins = 0;
-const rules = {extendedLadder:true,bets:[5,10,25,50,100,250,500,1000],buyMultiple:null,defaultBet:25};
+const rules = {
+  extendedLadder: true,
+  bets: [5, 10, 25, 50, 100, 250, 500, 1000],
+  buyMultiple: null,
+  defaultBet: 25,
+};
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/' || url.pathname === '/persistent') {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.end(
-        '<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="host"></div><script src="/arcade/maw/client.js"></script><script>window.disposeMaw=window.UglyDexMawMount(document.getElementById("host"),'+(url.pathname === '/persistent'?'true':'false')+');</script></body></html>',
+        '<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="host"></div><script src="/arcade/maw/client.js"></script><script>window.disposeMaw=window.UglyDexMawMount(document.getElementById("host"),' +
+          (url.pathname === '/persistent' ? 'true' : 'false') +
+          ');</script></body></html>',
       );
       return;
     }
     if (url.pathname === '/api/arcade/practice/wallet') {
-      res.setHeader('Content-Type','application/json');
-      if(req.method==='GET'){res.end(JSON.stringify({practice:true,nonRedeemable:true,enabled:true,state:persisted,rules}));return;}
-      let body='';for await(const chunk of req)body+=chunk;const input=JSON.parse(body);
-      assert.deepEqual(input,{kind:'SPIN',revision:persisted.revision,bet:25});
-      ledgerSpins++;persisted={...persisted,balance:persisted.balance-25+7.125,revision:persisted.revision+1,last:7.125};
-      res.end(JSON.stringify({practice:true,nonRedeemable:true,bet:25,free:false,priorCharge:0,rules,state:persisted,result:{initialGrid:grid,grid,finalGrid:grid,charged:false,overload:0,factor:1,freeAward:0,maxWinHit:false,totalWin:7.125,wins:[],waves:[]}}));return;
+      res.setHeader('Content-Type', 'application/json');
+      if (req.method === 'GET') {
+        res.end(
+          JSON.stringify({
+            practice: true,
+            nonRedeemable: true,
+            enabled: true,
+            state: persisted,
+            rules,
+          }),
+        );
+        return;
+      }
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      const input = JSON.parse(body);
+      assert.deepEqual(input, {
+        kind: 'SPIN',
+        revision: persisted.revision,
+        bet: 25,
+      });
+      ledgerSpins++;
+      persisted = {
+        ...persisted,
+        balance: persisted.balance - 25 + 7.125,
+        revision: persisted.revision + 1,
+        last: 7.125,
+      };
+      res.end(
+        JSON.stringify({
+          practice: true,
+          nonRedeemable: true,
+          bet: 25,
+          free: false,
+          priorCharge: 0,
+          rules,
+          state: persisted,
+          result: {
+            initialGrid: grid,
+            grid,
+            finalGrid: grid,
+            charged: false,
+            overload: 0,
+            factor: 1,
+            freeAward: 0,
+            maxWinHit: false,
+            totalWin: 7.125,
+            wins: [],
+            waves: [],
+          },
+        }),
+      );
+      return;
     }
     if (url.pathname === '/api/arcade/maw/practice/spin') {
       assert.equal(req.method, 'POST');
@@ -73,12 +137,18 @@ const server = createServer(async (req, res) => {
             wins: [{ symbol: 1 }],
             waves: [
               {
-                wins: [{ cells: [[0, 1], [1, 1], [2, 1]] }],
+                wins: [
+                  {
+                    cells: [
+                      [0, 1],
+                      [1, 1],
+                      [2, 1],
+                    ],
+                  },
+                ],
                 amount: 7.5,
                 multiplier: 1,
-                origins: grid.map((_, i) =>
-                  i < 3 ? [null, 0, 2] : [0, 1, 2],
-                ),
+                origins: grid.map((_, i) => (i < 3 ? [null, 0, 2] : [0, 1, 2])),
                 next: finalGrid,
               },
             ],
@@ -158,16 +228,34 @@ try {
   assert(await page.locator('#spin').isVisible());
   await page.evaluate(() => window.disposeMaw());
   await page.goto('http://127.0.0.1:' + server.address().port + '/persistent');
-  await page.waitForFunction(() => document.getElementById('host').shadowRoot.getElementById('balance').textContent === '1,000');
+  await page.waitForFunction(
+    () =>
+      document.getElementById('host').shadowRoot.getElementById('balance')
+        .textContent === '1,000',
+  );
   await page.locator('#spin').click();
-  await page.waitForFunction(() => document.getElementById('host').shadowRoot.getElementById('balance').textContent === '982.125');
-  assert.equal(ledgerSpins,1);
+  await page.waitForFunction(
+    () =>
+      document.getElementById('host').shadowRoot.getElementById('balance')
+        .textContent === '982.125',
+  );
+  assert.equal(ledgerSpins, 1);
   await page.reload();
-  await page.waitForFunction(() => document.getElementById('host').shadowRoot.getElementById('balance').textContent === '982.125');
-  assert.equal(ledgerSpins,1,'Reload restores persisted balance without another spin');
+  await page.waitForFunction(
+    () =>
+      document.getElementById('host').shadowRoot.getElementById('balance')
+        .textContent === '982.125',
+  );
+  assert.equal(
+    ledgerSpins,
+    1,
+    'Reload restores persisted balance without another spin',
+  );
   await page.evaluate(() => window.disposeMaw());
   assert.deepEqual(errors, []);
-  console.log('Maw presentation fixture: PASS (mobile, desktop, free spin, persistent wallet, reload, paytable, cleanup)');
+  console.log(
+    'Maw presentation fixture: PASS (mobile, desktop, free spin, persistent wallet, reload, paytable, cleanup)',
+  );
 } finally {
   await browser?.close();
   await new Promise((done) => server.close(done));
