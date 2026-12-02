@@ -10,6 +10,7 @@ on:
       - 'src/app/admin/arcade/**'
       - 'src/components/maw-practice.tsx'
       - 'src/components/arcade-wallet-refresh.tsx'
+      - 'src/components/arcade-live-charm.tsx'
       - 'src/server/arcade-*.ts'
       - 'tests/arcade-*.test.ts'
       - 'scripts/test-arcade-maw-ui.mjs'
@@ -35,7 +36,7 @@ jobs:
       - run: node --check public/arcade/maw/client.js
       - run: npm run lint
       - run: npm run typecheck
-      - run: npx vitest run tests/arcade-bridge.test.ts tests/arcade-practice.test.ts tests/arcade-wallet.test.ts tests/arcade-wallet-refresh.test.ts
+      - run: npx vitest run tests/arcade-bridge.test.ts tests/arcade-practice.test.ts tests/arcade-wallet.test.ts tests/arcade-wallet-refresh.test.ts tests/arcade-charm-live.test.ts
       - run: npx playwright install --with-deps chromium
       - run: node scripts/test-arcade-maw-ui.mjs
       - run: npm run build
