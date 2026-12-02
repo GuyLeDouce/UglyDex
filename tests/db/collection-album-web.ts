@@ -123,6 +123,7 @@ export async function collectionAlbumWebTests(
     'invalid search never silently returns every owned Squig',
   );
   if (!browserTests) return;
+  // Supply a settled projection with the matching status badge on Squig #1300.
   await db().collectionSnapshot.create({
     data: {
       ruleset: COLLECTION_RULESET,
@@ -139,6 +140,7 @@ export async function collectionAlbumWebTests(
       },
     },
   });
+  await db().collectionJob.deleteMany({ where: { collectorId: c.id } });
   const token = randomBytes(32).toString('hex');
   await db().authSession.create({
     data: {
@@ -382,7 +384,7 @@ export async function collectionAlbumWebTests(
       await page.goto(base + '/collection?q=%231300&view=compact');
       await compactCard
         .getByRole('button', { name: 'Show 1 more status icons' })
-        .tap();
+        .tap({ timeout: 5000 });
       await compactCard
         .getByRole('button', { name: 'Featured set match' })
         .tap();
