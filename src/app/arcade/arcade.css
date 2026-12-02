@@ -1,0 +1,76 @@
+.arcade-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+.arcade-tabs a {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--line, #2a303a);
+  border-radius: 999px;
+}
+.arcade-banner {
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.6rem;
+  background: rgba(255, 200, 80, 0.12);
+  border: 1px solid rgba(255, 200, 80, 0.35);
+  margin-bottom: 1rem;
+}
+.arcade-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+.arcade-reels {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.4rem;
+  max-width: 30rem;
+  margin: 1rem 0;
+}
+.arcade-reels img,
+.arcade-reels span {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 0.5rem;
+  background: #1b2028;
+}
+.arcade-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+.arcade-muted {
+  opacity: 0.75;
+}
+.arcade-scene {
+  width: 100%;
+  max-width: 40rem;
+  height: auto;
+  border-radius: 0.8rem;
+  display: block;
+  margin: 0.5rem 0;
+}
+.arcade-hud {
+  font-weight: 700;
+  margin: 0.5rem 0;
+}
+.arcade-options {
+  display: grid;
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+.arcade-options .button {
+  text-align: left;
+  white-space: normal;
+}
+.arcade-link {
+  background: none;
+  border: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  opacity: 0.75;
+}
