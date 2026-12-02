@@ -42,7 +42,7 @@ export function ArcadePracticeWallet({ initial }: { initial: View | null }) {
       setMessage('Practice credits added. No CHARM was moved.');
     } catch (error) {
       setConfirmed(false);
-      try { await refresh(); } catch {}
+      try { await refresh(); } catch { /* Preserve the last displayed observation. */ }
       setMessage(error instanceof Error ? error.message : 'Could not confirm the result. Refresh before retrying.');
     } finally { setBusy(false); lock.current = false; }
   }
