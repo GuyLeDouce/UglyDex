@@ -1,13 +1,23 @@
 import 'server-only';
 import { db } from './db';
-import { dripConfig } from './drip-sync';
+import { charmBalance, dripConfig } from './drip-sync';
 
 /**
- * Read-only view of UglyDex's own already-synced DRIP balance row. No DRIP
- * calls, no secrets, no writes. Display only: never used for game credit.
+ * Read-only view of the existing consent-aware CHARM projection. Never
+ * refreshes DRIP, creates a balance, or authorizes a game transaction.
  */
 export async function dripBalanceView(collectorId: string) {
+  const unavailable = { available: false as const };
   try {
+    const view = await charmBalance(collectorId, false);
+    if (
+      view.stale ||
+      view.status !== 'CURRENT' ||
+      view.balance === null ||
+      !view.updatedAt
+    )
+      return unavailable;
+
     const c = dripConfig();
     const row = await db().charmBalance.findUnique({
       where: {
@@ -17,16 +27,41 @@ export async function dripBalanceView(collectorId: string) {
           currencyId: c.DRIP_REALM_POINT_ID,
         },
       },
-      select: { balance: true, status: true, observedAt: true },
+      select: {
+        balance: true,
+        status: true,
+        observedAt: true,
+        collector: { select: { discordTrackingConsent: true } },
+        dripIdentity: {
+          select: {
+            collectorId: true,
+            realmId: true,
+            status: true,
+            dripMemberId: true,
+          },
+        },
+      },
     });
-    if (!row || row.status !== 'CURRENT' || row.balance === null)
-      return { available: false as const };
+    if (
+      !row ||
+      row.collector.discordTrackingConsent !== true ||
+      row.dripIdentity.collectorId !== collectorId ||
+      row.dripIdentity.realmId !== c.DRIP_REALM_ID ||
+      row.dripIdentity.status !== 'RESOLVED' ||
+      !row.dripIdentity.dripMemberId ||
+      row.status !== 'CURRENT' ||
+      row.balance?.toString() !== view.balance ||
+      row.observedAt?.toISOString() !== view.updatedAt ||
+      Date.now() - +row.observedAt > c.DRIP_STALE_AFTER_MS
+    )
+      return unavailable;
+
     return {
       available: true as const,
-      balance: row.balance.toString(),
-      observedAt: row.observedAt?.toISOString() ?? null,
+      balance: view.balance,
+      observedAt: view.updatedAt,
     };
   } catch {
-    return { available: false as const };
+    return unavailable;
   }
 }
