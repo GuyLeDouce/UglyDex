@@ -51,7 +51,8 @@ export async function dripBalanceView(collectorId: string) {
       !row.dripIdentity.dripMemberId ||
       row.status !== 'CURRENT' ||
       row.balance?.toString() !== view.balance ||
-      row.observedAt?.toISOString() !== view.updatedAt ||
+      !row.observedAt ||
+      row.observedAt.toISOString() !== view.updatedAt ||
       Date.now() - +row.observedAt > c.DRIP_STALE_AFTER_MS
     )
       return unavailable;
