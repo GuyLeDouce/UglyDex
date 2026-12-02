@@ -1,0 +1,307 @@
+/* Original Enter the Maw stylesheet (public client style.css), selectors scoped under .maw-root. Only paths/scoping changed. */
+.maw-root, .maw-root *{box-sizing:border-box}
+.maw-root{color-scheme:dark}
+.maw-root{margin:0;background:#14111b;color:#fff4e1;font:16px/1.4 system-ui,Arial,sans-serif}
+.maw-root button, .maw-root a{touch-action:manipulation}
+.maw-root button{font:inherit;font-weight:750;color:inherit;cursor:pointer}
+.maw-root button:focus-visible, .maw-root a:focus-visible{outline:3px solid #91fff0;outline-offset:3px}
+.maw-root button:disabled{opacity:.45;cursor:default}
+.maw-root header{background:#1c1723;border-bottom:1px solid #39303d}
+.maw-root .nav, .maw-root main{max-width:1240px;margin:auto}
+.maw-root .nav{padding:0 32px;height:62px;display:flex;align-items:center;justify-content:space-between}
+.maw-root .brand{display:flex;align-items:center;gap:8px;color:#fff2dd;font:italic 1000 24px/1 Arial,sans-serif;letter-spacing:-1.6px;text-decoration:none}
+.maw-root .brand i{font-size:10px;letter-spacing:1px;display:block;color:#ff8a68}
+.maw-root .brand-eye{display:grid;place-content:center;border:3px solid #f9cbb8;border-radius:65% 25%;width:35px;height:26px;transform:rotate(-12deg);font-size:22px}
+.maw-root .tools{display:flex;align-items:center;gap:8px}
+.maw-root .tools button{width:36px;height:36px;border:1px solid #524553;border-radius:9px;background:#2a232e;font-size:20px}
+.maw-root .freebadge, .maw-root .eyebrow, .maw-root .ticker small, .maw-root footer, .maw-root .stats label, .maw-root #city, .maw-root .marquee{font-family:'Courier New',monospace;font-weight:bold;letter-spacing:1.4px}
+.maw-root .freebadge{font-size:12px;margin-right:9px;color:#ccbfc9}
+.maw-root .freebadge b, .maw-root #statusLight{display:inline-block;background:#a5e09e;width:7px;height:7px;border-radius:50%;margin-right:5px}
+.maw-root main{padding:20px 32px 0}
+.maw-root .scene{isolation:isolate;position:relative;overflow:hidden;border-radius:16px;border:1px solid #614552;background:#322338;min-height:174px;display:flex;align-items:center}
+.maw-root .sceneart{position:absolute;inset:0;z-index:-2;background:url(/arcade/city.webp) center 53%/cover;transition:filter .6s}
+.maw-root .scene:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#231729ed,#261a2b96 38%,transparent 72%)}
+.maw-root .scene.lit .sceneart{filter:hue-rotate(50deg) brightness(1.35)}
+.maw-root .scenecontent{margin:20px 32px}
+.maw-root .eyebrow{font-size:12px;line-height:1.2;letter-spacing:1.9px}
+.maw-root .peach{color:#ffa884}
+.maw-root h1, .maw-root h2, .maw-root p{margin:0}
+.maw-root h1, .maw-root h2, .maw-root #spin, .maw-root .marquee strong{font-family:Impact,'Arial Black',system-ui,sans-serif;font-weight:1000}
+.maw-root h1{font-size:clamp(46px,5.7vw,86px);font-style:italic;line-height:1.13;letter-spacing:-.065em;text-shadow:3px 4px #311c32}
+.maw-root h1 em{color:#ff8c69}
+.maw-root .scene p{color:#f1d5d0;font-size:15px}
+.maw-root #city{position:absolute;right:16px;bottom:14px;background:#201624db;border:1px solid #ac7180;border-radius:18px;font-size:11px;padding:5px 11px}
+.maw-root .layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;margin-top:18px;align-items:start}
+.maw-root .cabinet{border:2px solid #71504e;border-radius:16px;background:#332733;overflow:hidden;box-shadow:inset 0 0 0 4px #271f28,0 6px 0 #0b090f}
+.maw-root .marquee{display:flex;align-items:center;justify-content:space-between;text-align:center;padding:10px 20px;background:linear-gradient(#413039,#31252e);border-bottom:1px solid #624751}
+.maw-root .marquee strong{font-size:15px;letter-spacing:2px;color:#f9c59b}
+.maw-root .lamps{display:flex;gap:7px}
+.maw-root .lamps i{background:#e18c65;width:5px;height:5px;border-radius:100%;box-shadow:0 0 5px #e77752}
+.maw-root .playfield{padding:10px;background:#261d27}
+.maw-root .reelbox{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;border:3px solid #17121a;border-radius:8px;overflow:hidden;background:#372d36}
+.maw-root .reel{display:grid;grid-template-rows:repeat(3,1fr);gap:3px;overflow:hidden}
+.maw-root .tile{aspect-ratio:1.37;background:var(--bg,#7e636c);position:relative;overflow:hidden;isolation:isolate;display:grid;place-items:center}
+.maw-root .tile img{height:100%;width:100%;object-fit:cover;display:block}
+.maw-root .tile.special img{object-fit:contain}
+.maw-root .tile.special{background:radial-gradient(ellipse at center,#735879,#49334d)}
+.maw-root .tile.legend:after{content:'✦';position:absolute;top:2px;right:5px;color:#ffe5a5;text-shadow:0 1px 3px #2e1529}
+.maw-root .reel.rolling img{animation:roll .115s linear infinite}
+.maw-root .tile.win{outline:4px solid #fff196;outline-offset:-4px;z-index:2}
+.maw-root .tile.win:after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 18px #ffd36a;pointer-events:none}
+.maw-root .tile.win img{animation:bounce .65s ease-in-out 2}
+.maw-root .reel.bite{animation:bite .6s ease both}
+.maw-root .ticker{padding:9px 15px;background:#1c1821;font-size:14px;display:flex;gap:4px;align-items:center;min-height:39px}
+.maw-root .ticker small{margin-left:auto;color:#baacb7;font-size:11px;white-space:nowrap}
+.maw-root .console{padding:12px 16px 16px}
+.maw-root .stats{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px}
+.maw-root .stats>div{background:#201b24;border:1px solid #51404c;border-radius:7px;padding:6px 12px}
+.maw-root .stats label{display:block;text-transform:uppercase;color:#bca9b5;font-size:11px}
+.maw-root .stats strong{font:800 21px/1.15 ui-monospace,monospace;color:#fff0d0}
+.maw-root .controlrow{margin-top:10px;display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:9px}
+.maw-root .controlrow button, .maw-root .bonuspanel button, .maw-root .guide button, .maw-root .dialogbtn{border:1px solid #66505c;background:#493944;border-radius:7px}
+.maw-root .betcontrols{display:flex;gap:5px}
+.maw-root .steps{display:flex;align-items:stretch}
+.maw-root .steps button{border-radius:5px;padding:0 8px}
+.maw-root .betcontrols>#max{flex:1;font-size:13px}
+.maw-root .controlrow>#spin{color:#241820;font-size:23px;letter-spacing:1px;background:#ff956e;border:1px solid #ffd2a7;border-bottom:4px solid #ac5845;min-height:47px}
+.maw-root .spinicon{font-family:Arial}
+.maw-root .controlrow>#auto{font-size:14px}
+.maw-root button:hover:enabled{filter:brightness(1.12)}
+.maw-root aside{display:grid;gap:14px}
+.maw-root .bonuspanel, .maw-root .guide{position:relative;border:1px solid #55404d;border-radius:13px;overflow:hidden;padding:17px 16px}
+.maw-root .bonuspanel{background:radial-gradient(at 94% 23%,#764050,transparent 68%),#392530;isolation:isolate}
+.maw-root .mawThumb{position:absolute;right:-18px;top:17px;width:110px;z-index:-1;transform:rotate(-12deg)}
+.maw-root .bonuspanel h2, .maw-root .guide h2{font-size:25px;letter-spacing:-1.1px;margin:7px 0 4px}
+.maw-root .bonuspanel p{font-size:14px;color:#e4cbd1;max-width:150px}
+.maw-root .bonuspanel button{margin-top:15px;padding:7px 12px;background:#ffd0b3;color:#35232d;font-size:13px;border:0}
+.maw-root .spark{font-style:normal}
+.maw-root .guide{background:#25202b}
+.maw-root .sectiontop{display:flex;align-items:center;justify-content:space-between;color:#bda6b9}
+.maw-root .indexmark{font-size:18px}
+.maw-root .guide h2{margin:0 0 9px}
+.maw-root .entry{display:flex;align-items:center;gap:11px;border-top:1px solid #473946;padding:8px 0}
+.maw-root .entry img{height:38px;width:38px;object-fit:contain;background:#413144;border-radius:6px}
+.maw-root .entry strong, .maw-root .entry small{display:block}
+.maw-root .entry strong{font-size:14px}
+.maw-root .entry small{font-size:12px;color:#c6b7c5}
+.maw-root .guide button{display:flex;justify-content:space-between;width:100%;padding:7px 0 0;border:none;border-top:1px solid #473946;background:none;border-radius:0;color:#ffd0ad;font-size:13px}
+.maw-root footer{display:flex;justify-content:space-between;color:#ad98a8;font-size:11px;padding:18px 2px}
+.maw-root footer b{color:#fa996f}
+.maw-root dialog{width:min(550px,calc(100% - 26px));max-height:86vh;overflow:auto;border:1px solid #92667d;border-radius:15px;background:#2b222f;color:#fff0de;padding:26px;box-shadow:0 20px 100px #0b0814}
+.maw-root dialog::backdrop{background:#0e0a14cc}
+.maw-root dialog h2{font-size:32px;letter-spacing:-1.3px;margin:5px 25px 12px 0}
+.maw-root dialog p, .maw-root dialog li{font-size:15px;color:#e0d3dc;margin-bottom:10px}
+.maw-root dialog h3{color:#ffc4a0;margin-bottom:4px}
+.maw-root #close{position:absolute;right:12px;top:12px;background:#493943;border:0;border-radius:50%;width:32px;height:32px;font-size:20px}
+.maw-root table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.maw-root td, .maw-root th{text-align:left;border-bottom:1px solid #564452;padding:6px;font-size:14px}
+.maw-root .dialogbtn{padding:10px 16px;margin-top:10px}
+.maw-root .toast{animation:bounce .5s ease}
+@keyframes roll{0%{transform:translateY(-50%);filter:blur(2px)}100%{transform:translateY(50%);filter:blur(3px)}}
+@keyframes bounce{50%{transform:scale(1.06)}}
+@keyframes bite{40%{transform:scaleY(.05);filter:brightness(2)}}
+@media(max-width:950px){.maw-root .layout{grid-template-columns:minmax(0,1fr) 220px}
+.maw-root .nav{padding:0 16px}
+.maw-root main{padding:14px 16px 0}
+.maw-root .tile{aspect-ratio:1.08}
+.maw-root .controlrow{grid-template-columns:1fr 1.3fr .9fr}
+.maw-root .console{padding:10px}
+.maw-root .betcontrols{gap:3px}
+.maw-root .steps button{padding:0 6px}
+}
+@media(max-width:720px){.maw-root main{padding:9px 8px 0}
+.maw-root .nav{height:51px}
+.maw-root .scene{min-height:130px;border-radius:10px}
+.maw-root .scenecontent{margin:15px}
+.maw-root .scene p{font-size:13px}
+.maw-root h1{font-size:clamp(39px,9vw,60px)}
+.maw-root #city{right:8px;bottom:8px;font-size:9px}
+.maw-root .layout{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.maw-root .cabinet, .maw-root aside{width:100%}
+.maw-root .tile{aspect-ratio:1.05}
+.maw-root .playfield{padding:5px}
+.maw-root .reelbox{gap:2px}
+.maw-root .reel{gap:2px}
+.maw-root .marquee{padding:7px 13px}
+.maw-root .marquee strong{font-size:12px}
+.maw-root .stats strong{font-size:18px}
+.maw-root .controlrow{grid-template-columns:1fr 1.4fr 1fr}
+.maw-root .console{padding:9px}
+.maw-root .stats>div{padding:5px 8px}
+.maw-root .ticker{font-size:12px;padding:7px 9px}
+.maw-root .ticker small{font-size:9px}
+.maw-root .betcontrols{display:grid;grid-template-columns:1fr}
+.maw-root .steps button{width:50%;font-size:17px}
+.maw-root .betcontrols>#max{font-size:12px}
+.maw-root .controlrow>#auto{font-size:12px}
+.maw-root .bonuspanel, .maw-root .guide{padding:14px}
+.maw-root .mawThumb{right:10px;top:-4px;width:152px}
+.maw-root .bonuspanel p{max-width:62%}
+.maw-root .bonuspanel button{margin-top:8px}
+.maw-root .guide h2{margin:0}
+.maw-root .entry{display:inline-flex;width:33.3%;vertical-align:top;gap:5px;border:none}
+.maw-root .entry img{width:27px;height:30px}
+.maw-root .entry small{font-size:10px}
+.maw-root .entry strong{font-size:12px}
+.maw-root footer{letter-spacing:.3px;gap:4px;font-size:9px}
+.maw-root .stats label{font-size:10px}
+.maw-root .freebadge{font-size:10px}
+.maw-root .scene:before{background:linear-gradient(90deg,#231729dc,transparent 96%)}
+}
+@media(prefers-reduced-motion:reduce){.maw-root, .maw-root *, .maw-root *:before, .maw-root *:after, .maw-root *:before, .maw-root *:after{animation-duration:.001s!important;transition:none!important}
+}
+.maw-root .tile{background:radial-gradient(ellipse at 50% 28%,color-mix(in srgb,var(--bg) 76%,white),var(--bg) 82%)}
+.maw-root .tile:not(.special) img{object-fit:contain;object-position:center bottom;filter:drop-shadow(2px 2px 0 #30233345);transform-origin:50% 92%}
+.maw-root .tile.special img{max-height:95%;max-width:95%}
+.maw-root .reel{position:relative}
+.maw-root .reel.feast:after{content:'';position:absolute;inset:0;background:#321d39ed url(/arcade/maw.webp) center/contain no-repeat;animation:bounce .45s 2}
+.maw-root .reel.mutated{box-shadow:0 0 12px #bdf798}
+.maw-root .bonusintro{text-align:center}
+.maw-root .bonusintro img{height:112px}
+.maw-root .linekeys{display:flex;gap:10px;margin:16px 0}
+.maw-root .linekeys span{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+.maw-root .linekeys i{width:6px;height:6px;background:#534154}
+.maw-root .linekeys .on{background:#ffa781}
+.maw-root dialog a{color:#ffcaab}
+.maw-root .tools button[aria-pressed=true]{background:#725044;color:#ffdfb2}
+.maw-root .logo{height:53px;width:auto;display:block}
+.maw-root .tile img{position:absolute;inset:0}
+.maw-root .tile:not(.special) img{height:110%;top:0;object-position:50% 0;object-fit:contain}
+.maw-root .tile.special img{margin:auto}
+.maw-root .sceneart{background-position:70% 34%}
+.maw-root .mawThumb{width:80px;right:2px;top:57px}
+.maw-root .bonuspanel h2{position:relative;z-index:1}
+.maw-root .playfield{position:relative}
+.maw-root #winflash{display:none;pointer-events:none;position:absolute;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);padding:7px 20px;background:#291a31ed;border:2px solid #ffbe82;border-radius:6px;color:#ffe4b1;font:italic 1000 clamp(16px,3vw,38px) system-ui;white-space:nowrap;box-shadow:0 4px 24px #20122480}
+.maw-root #winflash.show{display:block;animation:award 1.5s both}
+.maw-root #winflash.gold{color:#fff5a4;border-color:#fff5a4}
+@keyframes award{0%{opacity:0;scale:.8}20%,72%{opacity:1;scale:1}100%{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.maw-root #winflash.show{display:none}
+}
+@media(max-width:720px){.maw-root .logo{height:43px}
+.maw-root .mawThumb{width:140px;right:4px;top:0}
+}
+@media(min-width:950px) and (max-height:800px){.maw-root .scene{min-height:140px}
+.maw-root .tile{aspect-ratio:1.75}
+.maw-root .nav{height:52px}
+.maw-root main{padding-top:12px}
+.maw-root .scenecontent{margin-block:12px}
+.maw-root .layout{margin-top:12px}
+}
+.maw-root #archive{padding:8px 0;color:#d4c1d0}
+.maw-root #archive span{font-family:monospace;color:#ffcd9f}
+.maw-root .specimens{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.maw-root .specimens>div{background:#463749;border:1px solid #685165;border-radius:8px;text-align:center;padding:8px}
+.maw-root .specimens img{height:79px;max-width:100%;object-fit:contain}
+.maw-root .specimens strong, .maw-root .specimens small{display:block;font-size:12px}
+.maw-root .specimens small{color:#e3bfd0}
+.maw-root .specimens .unseen img{filter:brightness(.22) grayscale(1)}
+@media(max-width:360px){.maw-root .mawThumb{width:96px;top:20px}
+.maw-root .bonuspanel h2{font-size:23px}
+.maw-root .stats label{letter-spacing:.5px}
+.maw-root .ticker small{display:none}
+}
+@media(max-width:720px){.maw-root .steps button{min-height:30px}
+.maw-root .betcontrols>#max{min-height:25px}
+}
+.maw-root .reactor{display:flex;align-items:center;gap:12px;padding:7px 16px;background:linear-gradient(105deg,#1e3032,#243b39 45%,#292330);border-top:1px solid #476258;border-bottom:1px solid #65766a;color:#cdf9d2}
+.maw-root .reactor-copy{line-height:1.15}
+.maw-root .reactor-copy strong{display:block;letter-spacing:1.5px;font-size:14px}
+.maw-root .reactor-copy small{display:block;font-size:12px;color:#b5d0c2;margin-top:2px}
+.maw-root .reactor-icon img{width:38px;height:38px;display:block}
+.maw-root .capacitor{margin-left:auto;display:flex;gap:5px}
+.maw-root .capacitor i{display:block;transform:skew(-12deg);background:#192525;border:1px solid #647e70;height:20px;width:21px;border-radius:3px}
+.maw-root .capacitor i.full{background:#c1ffa1;border-color:#d4ffd2;box-shadow:0 0 10px #97dd9577}
+.maw-root .reactor.primed{border-color:#c1ed9e}
+.maw-root .reactor button{background:#283535;border:1px solid #6f8b76;color:#d8ebd9;border-radius:5px;padding:5px 8px;font-size:12px}
+.maw-root .reactor button b{display:block;color:#c6ffb7}
+.maw-root .rupture[hidden]{display:none}
+.maw-root .rupture{position:absolute;inset:4px;display:grid;place-items:center;z-index:7;background:radial-gradient(ellipse at center,#547d58,#182926 58%,#160f20);overflow:hidden;border:1px solid #b7ee9f;border-radius:8px}
+.maw-root .rupture:before{content:'';position:absolute;width:150%;aspect-ratio:1;background:repeating-conic-gradient(from 20deg,transparent 0deg 11deg,#b8ebad18 12deg 16deg);animation:orbit 9s linear infinite}
+.maw-root .rupture-inner{z-index:1;text-align:center;display:grid;justify-items:center;line-height:1.2}
+.maw-root .rupture img{height:clamp(34px,7vw,96px);width:auto;filter:drop-shadow(0 0 12px #ceffb47a)}
+.maw-root .rupture small{letter-spacing:2px;color:#d8ffd0;font:700 12px monospace}
+.maw-root .rupture strong{font:italic 1000 clamp(24px,4vw,58px)/1.15 system-ui;color:#e8ffc4}
+.maw-root .rupture.burst strong{font-size:clamp(45px,7vw,100px);text-shadow:3px 3px #396046}
+.maw-root .rupture span{font-size:15px;color:#fff4d4}
+.maw-root .tile.linked{outline:3px solid #c7ffae;outline-offset:-4px}
+.maw-root .rupture.burst .rupture-inner{animation:bounce .45s}
+.maw-root .rupture.burst{background:radial-gradient(ellipse,#667f43,#234244 65%,#141521)}
+@keyframes orbit{to{transform:rotate(360deg)}}
+@media(max-width:720px){.maw-root .reactor{gap:7px;padding:6px 7px}
+.maw-root .reactor-copy strong{font-size:11px;letter-spacing:.8px}
+.maw-root .reactor-copy small{font-size:10px}
+.maw-root .reactor-icon img{width:26px;height:26px}
+.maw-root .capacitor{gap:3px}
+.maw-root .capacitor i{width:12px;height:17px}
+.maw-root .reactor button{font-size:10px;padding:3px 5px}
+.maw-root .rupture img{height:40px}
+}
+.maw-root .chain{background:linear-gradient(110deg,#382336,#261e30);padding:8px 12px 10px;border-bottom:1px solid #624657}
+.maw-root .chainhead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.maw-root .chainhead strong{font:800 12px monospace;letter-spacing:1px;color:#ffb087}
+.maw-root .chainhead span{font-size:12px;color:#f5d9c2}
+.maw-root .chainhead button{margin-left:auto;background:none;border:0;padding:4px 0;color:#ffd4a8;text-decoration:underline;font-size:12px}
+.maw-root #rungs{display:grid;grid-template-columns:repeat(var(--rung-count,10),minmax(0,1fr));gap:3px}
+.maw-root #rungs span{display:grid;place-items:center;font:bold 13px/1.6 monospace;color:#c8aebf;background:#493443;border-radius:3px}
+.maw-root #rungs .passed{color:#f8caba;background:#75464e}
+.maw-root #rungs .active{color:#261824;background:#ffbe8b;box-shadow:0 0 9px #f2967a88}
+.maw-root .tile.crumble{outline:3px solid #fff5a5;outline-offset:-3px;animation:crumble .65s ease-in both}
+@keyframes crumble{0%,50%{filter:brightness(1.25);opacity:1}75%{transform:scale(.95)}100%{transform:scale(.4) rotate(-4deg);opacity:0}}
+@media(max-width:500px){.maw-root .chain{padding:6px}
+.maw-root .chainhead{gap:6px;flex-wrap:wrap}
+.maw-root .chainhead strong, .maw-root .chainhead span, .maw-root .chainhead button{font-size:10px}
+.maw-root #rungs{gap:2px}
+.maw-root #rungs span{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.maw-root .tile.crumble{animation:none!important;outline:3px solid #fff5a5;filter:brightness(1.2)}
+}
+.maw-root .daily #rankDate, .maw-root .daily #who{font-size:12px;color:#ceb8c7;margin:6px 0}
+.maw-root .daily ol{max-height:180px;overflow:auto;padding:0;margin:7px 0}
+.maw-root .daily li{display:flex;align-items:center;gap:6px;padding:6px 1px;border-top:1px solid #4a3848;font-size:14px}
+.maw-root .daily li small{color:#c89d8d}
+.maw-root .daily li span{min-width:0;overflow-wrap:anywhere}
+.maw-root .daily li b{margin-left:auto;color:#ffcf9e}
+.maw-root .daily li.mine{color:#d3f8ba}
+.maw-root .daily #identity{width:100%}
+.maw-root #nameForm label, .maw-root #nameForm small{display:block}
+.maw-root #nameForm small{color:#cbbaca;font-size:13px}
+.maw-root #playerInput{width:100%;margin:5px 0 8px;padding:12px;border:1px solid #957384;background:#211925;color:#fff0d6;border-radius:8px;font:inherit}
+.maw-root #loginError{color:#ffb095}
+.maw-root .discord-login{display:block;text-align:center;padding:10px;margin:12px 0 18px;border-radius:7px;background:#535db7;color:white;font-weight:700;text-decoration:none}
+.maw-root .reactor .frenzy-entry{
+  display:flex;align-items:center;gap:8px;margin-left:auto;min-height:45px;padding:5px 12px 5px 6px;
+  border:1px solid #f5b397;border-radius:8px;color:#ffe6c7;background:linear-gradient(135deg,#75394b,#442a42);
+  text-align:left;font:800 1rem/1.1 system-ui;cursor:pointer;
+}
+.maw-root .frenzy-entry img{width:36px;height:36px;object-fit:contain}
+.maw-root .frenzy-entry small{display:block;margin-top:3px;font:600 .82rem/1.1 system-ui;color:#ffd7ad}
+.maw-root .frenzy-entry:disabled{cursor:default;opacity:.65}
+.maw-root .payout-reveal:not([hidden]){
+  position:absolute;inset:0;z-index:8;display:grid;place-items:center;pointer-events:none;
+  background:radial-gradient(ellipse at center,#371b36ed 5%,#211323aa 65%,transparent);
+}
+.maw-root .payout-card{
+  position:relative;isolation:isolate;overflow:hidden;display:grid;justify-items:center;
+  max-width:95%;border:2px solid #ffcf99;border-radius:14px;padding:clamp(6px,1.4vw,18px) clamp(14px,4vw,60px);
+  background:linear-gradient(125deg,#3e203e,#673647 56%,#342136);
+  box-shadow:0 0 20px #ef98645c,inset 0 0 0 3px #412532;
+  color:#fff0d6;text-align:center;animation:payout-arrive .28s ease-out both;
+}
+.maw-root .payout-card img{position:absolute;z-index:-1;right:-8%;top:0;height:100%;opacity:.16}
+.maw-root .payout-card span{font:900 clamp(.8rem,2.2vw,1.3rem)/1.2 system-ui;text-transform:uppercase;letter-spacing:.08em}
+.maw-root .payout-card strong{color:#ffdc92;font:900 clamp(1.9rem,6vw,4.5rem)/1.1 system-ui;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.maw-root .payout-card b{font:750 clamp(.95rem,2.4vw,1.4rem)/1.25 system-ui}
+.maw-root .payout-card small{font-size:.82rem;color:#f8d6cf;margin-top:3px}
+@keyframes payout-arrive{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+@media(max-width:520px){.maw-root .reactor{gap:5px;padding:6px;flex-wrap:wrap}
+.maw-root .reactor .frenzy-entry{padding:5px;gap:4px;font-size:.88rem}
+.maw-root .frenzy-entry img{width:24px;height:24px}
+.maw-root .frenzy-entry small{font-size:.76rem}
+}
+@media(prefers-reduced-motion:reduce){.maw-root .payout-card{animation:none}
+}
+@media(max-width:600px){.maw-root #rungs{grid-template-columns:repeat(var(--mobile-rung-count,10),minmax(0,1fr))}
+}
+
+.maw-root{margin-top:0;padding:14px;border:1px solid #47364c;border-radius:12px;min-width:0}.maw-root main{padding:0}.maw-root .mawtools{display:flex;align-items:center;gap:8px;margin-bottom:10px}.maw-root .mawtools button{width:38px;height:38px;border:1px solid #524553;border-radius:9px;background:#2a232e;font-size:20px}.maw-root .dialogbtn{font:inherit}.maw-root .ua-funds{display:none}@media(max-width:520px){.maw-root{padding:5px;border-radius:8px}}

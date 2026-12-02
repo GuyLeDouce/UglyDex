@@ -11,5 +11,7 @@ export default defineConfig([
     'src/generated/**',
     'coverage/**',
     'next-env.d.ts',
+    // Original arcade presentation; checked separately in CI.
+    'public/arcade/maw/client.js',
   ]),
 ]);

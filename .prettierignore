@@ -8,3 +8,7 @@ package-lock.json
 coverage
 next-env.d.ts
 release-manifest.json
+
+# Vendored original Maw presentation; verified by dedicated UI tests.
+public/arcade/maw/client.js
+public/arcade/maw/original.css

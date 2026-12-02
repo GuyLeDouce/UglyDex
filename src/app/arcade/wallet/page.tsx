@@ -1,6 +1,7 @@
 import '../arcade.css';
 import { requireArcade } from '@/server/arcade-page';
 import { dripBalanceView } from '@/server/arcade-wallet';
+import { ArcadeWalletRefresh } from '@/components/arcade-wallet-refresh';
 export const dynamic = 'force-dynamic';
 export default async function Page() {
   const access = await requireArcade();
@@ -21,11 +22,12 @@ export default async function Page() {
           {drip.available ? (
             <p>
               {drip.balance} CHARM
-              {drip.observedAt && ` · observed ${drip.observedAt.slice(0, 10)}`}
+              {drip.observedAt && ` · observed ${drip.observedAt}`}
             </p>
           ) : (
-            <p role="status">Balance unavailable. Nothing is estimated.</p>
+            <p role="status">No current verified balance. A refresh may be needed.</p>
           )}
+          <ArcadeWalletRefresh />
         </section>
         <section className="panel">
           <h2>Maw credits</h2>

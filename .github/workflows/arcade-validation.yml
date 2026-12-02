@@ -1,0 +1,41 @@
+name: Arcade integration validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/arcade/**'
+      - 'src/app/arcade/**'
+      - 'src/app/api/arcade/**'
+      - 'src/app/admin/arcade/**'
+      - 'src/components/maw-practice.tsx'
+      - 'src/components/arcade-wallet-refresh.tsx'
+      - 'src/server/arcade-*.ts'
+      - 'tests/arcade-*.test.ts'
+      - 'scripts/test-arcade-maw-ui.mjs'
+      - '.github/workflows/arcade-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --check public/arcade/maw/client.js
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npx vitest run tests/arcade-bridge.test.ts tests/arcade-practice.test.ts tests/arcade-wallet.test.ts tests/arcade-wallet-refresh.test.ts
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/test-arcade-maw-ui.mjs
+      - run: npm run build

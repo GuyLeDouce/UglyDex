@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { chromium } from 'playwright';
+
+const assets = resolve('public/arcade');
+const grid = [
+  [0, 1, 2],
+  [2, 1, 3],
+  [3, 1, 4],
+  [4, 0, 2],
+  [2, 3, 0],
+];
+const finalGrid = grid.map((column, i) =>
+  i < 3 ? [4, column[0], column[2]] : column,
+);
+let spins = 0;
+const requests = [];
+const server = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    if (url.pathname === '/') {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.end(
+        '<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="host"></div><script src="/arcade/maw/client.js"></script><script>window.disposeMaw=window.UglyDexMawMount(document.getElementById("host"));</script></body></html>',
+      );
+      return;
+    }
+    if (url.pathname === '/api/arcade/maw/practice/spin') {
+      assert.equal(req.method, 'POST');
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      const input = JSON.parse(body);
+      requests.push(input);
+      assert.equal(input.bet, 25);
+      assert.equal(input.portalOnly, false);
+      assert.equal(input.buyFrenzy, undefined);
+      spins++;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(
+        JSON.stringify({
+          practice: true,
+          bet: 25,
+          free: false,
+          priorCharge: 0,
+          rules: {
+            extendedLadder: true,
+            bets: [5, 10, 25, 50, 100, 250, 500, 1000],
+            buyMultiple: null,
+          },
+          result: {
+            initialGrid: grid,
+            grid,
+            finalGrid,
+            charged: false,
+            overload: 0,
+            factor: 1,
+            freeAward: 0,
+            maxWinHit: false,
+            totalWin: 7.5,
+            wins: [{ symbol: 1 }],
+            waves: [
+              {
+                wins: [{ cells: [[0, 1], [1, 1], [2, 1]] }],
+                amount: 7.5,
+                multiplier: 1,
+                origins: grid.map((_, i) =>
+                  i < 3 ? [null, 0, 2] : [0, 1, 2],
+                ),
+                next: finalGrid,
+              },
+            ],
+          },
+          state: {
+            balance: 0,
+            bet: 25,
+            free: 0,
+            last: 7.5,
+            bonusTotal: 0,
+            charges: {},
+            revision: spins,
+            portalWaves: 0,
+            roundPaid: 0,
+          },
+        }),
+      );
+      return;
+    }
+    if (!url.pathname.startsWith('/arcade/')) {
+      res.writeHead(404).end();
+      return;
+    }
+    const filename = resolve(assets, url.pathname.slice('/arcade/'.length));
+    assert(filename.startsWith(assets + '/'));
+    res.setHeader(
+      'Content-Type',
+      filename.endsWith('.js')
+        ? 'application/javascript'
+        : filename.endsWith('.css')
+          ? 'text/css'
+          : 'image/webp',
+    );
+    res.end(await readFile(filename));
+  } catch {
+    res.writeHead(500).end();
+  }
+});
+await new Promise((done) => server.listen(0, '127.0.0.1', done));
+let browser;
+try {
+  browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+  });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('http://127.0.0.1:' + server.address().port);
+  await page.locator('#spin').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#reels .tile').count(), 15);
+  assert.equal(await page.locator('#rungs span').count(), 12);
+  assert(await page.locator('#frenzyEntry').isDisabled());
+  await page.locator('#paytable').click();
+  assert(await page.locator('#modal').isVisible());
+  assert.match(await page.locator('#contents').innerText(), /Cascade ladder/);
+  await page.locator('#close').click();
+  await page.locator('#city').click();
+  assert(await page.locator('.scene.lit').count());
+  await page.locator('#spin').click();
+  await page.waitForFunction(() =>
+    document
+      .getElementById('host')
+      .shadowRoot.getElementById('status')
+      .textContent.includes('Won 7.5'),
+  );
+  assert.equal(await page.locator('#lastWin').innerText(), '7.5');
+  assert.equal(spins, 1);
+  assert.equal(requests.length, 1);
+  await page.evaluate(() => window.disposeMaw());
+  assert.equal(await page.locator('#reels').count(), 0);
+  await page.evaluate(() => {
+    window.disposeMaw = window.UglyDexMawMount(document.getElementById('host'));
+  });
+  assert.equal(await page.locator('#reels .tile').count(), 15);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  assert(await page.locator('#spin').isVisible());
+  await page.evaluate(() => window.disposeMaw());
+  assert.deepEqual(errors, []);
+  console.log('Maw presentation fixture: PASS (mobile, desktop, spin, paytable, cleanup)');
+} finally {
+  await browser?.close();
+  await new Promise((done) => server.close(done));
+}
