@@ -14,6 +14,8 @@ on:
       - 'src/components/arcade-practice-wallet.tsx'
       - 'src/domain/arcade-practice-ledger.ts'
       - 'prisma/schema.prisma'
+      - 'prisma/migration-bytes.json'
+      - 'scripts/package-migrations.mjs'
       - 'prisma/migrations/**'
       - 'scripts/test-arcade-ledger-db.ts'
       - 'src/server/arcade-*.ts'
@@ -42,6 +44,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: node scripts/package-migrations.mjs --profile production
       - run: node --check public/arcade/maw/client.js
       - run: npm run lint
       - run: npm run typecheck
