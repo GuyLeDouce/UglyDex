@@ -290,6 +290,48 @@ export async function collectionAlbumWebTests(
       await page.keyboard.press('Escape');
       await expect(viewer).toHaveCount(0);
     }
+    await page.setViewportSize({ width: 360, height: 640 });
+    const pagination = page.getByRole('navigation', {
+      name: 'Pagination',
+      exact: true,
+    });
+    const results = page.locator('#catalog-results');
+    const expectResultsAtTop = async (pageNumber: number) => {
+      await expect(page).toHaveURL(
+        new RegExp(`page=${pageNumber}#catalog-results$`),
+      );
+      await expect(page).toHaveURL(/sort=favorites/);
+      await expect
+        .poll(async () => {
+          const top = (await results.boundingBox())?.y ?? -1;
+          return top >= 0 && top < 50;
+        })
+        .toBe(true);
+    };
+    // Use the unfiltered collection to exercise several full pages of cards.
+    await page.goto(base + '/collection?view=grid&sort=favorites');
+    await pagination.getByRole('link', { name: 'Next →' }).click();
+    await expectResultsAtTop(2);
+    await expect(results.locator('.album-page-caption')).toHaveText(
+      '25–48 of 300 Squigs',
+    );
+    await pagination.getByRole('link', { name: 'Next →' }).click();
+    await expectResultsAtTop(3);
+    await pagination.getByRole('link', { name: '← Previous' }).click();
+    await expectResultsAtTop(2);
+    await pagination
+      .getByRole('spinbutton', { name: 'Jump to page' })
+      .fill('4');
+    await pagination.getByRole('button', { name: 'Go', exact: true }).click();
+    await expectResultsAtTop(4);
+
+    await page.goto(base + '/collection?view=album&sort=favorites');
+    await page
+      .getByRole('navigation', { name: 'Album pages' })
+      .getByRole('link', { name: 'Next page' })
+      .click();
+    await expectResultsAtTop(2);
+
     await page.goto(base + '/collection?q=%231300');
     await expect(
       page.locator('.collection-grid.album.single-card'),
@@ -298,6 +340,25 @@ export async function collectionAlbumWebTests(
     await page.getByRole('button', { name: '▤ Compact', exact: true }).click();
     await expect(page.locator('.collection-grid.compact')).toBeVisible();
     await expect(page).toHaveURL(/q=%231300/);
+    const compactCard = results.locator('.collection-grid.compact .squig-card');
+    const heart = compactCard.getByRole('button', { name: /favorites$/ });
+    const openSea = compactCard.getByRole('link', { name: /on OpenSea/ });
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 640 });
+      const heartBox = await heart.boundingBox();
+      const openSeaBox = await openSea.boundingBox();
+      const cardBox = await compactCard.boundingBox();
+      check(
+        heartBox &&
+          openSeaBox &&
+          cardBox &&
+          openSeaBox.x + openSeaBox.width <= heartBox.x &&
+          heartBox.x + heartBox.width <= cardBox.x + cardBox.width,
+        `Compact favorite and OpenSea controls stay apart inside the card at ${width}px`,
+      );
+      await heart.click({ trial: true });
+      await openSea.click({ trial: true });
+    }
     await page.goto(base + '/collection?q=bad-search&view=album');
     await expect(page.locator('main').getByRole('alert')).toContainText(
       'doesn’t look like',

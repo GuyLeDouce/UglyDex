@@ -32,31 +32,13 @@ export function CompactSquigCard({
   savingFavorite?: boolean;
   collectorCard?: boolean;
 }) {
+  const heartClass = compact
+    ? `${favoriteStyles.heart} ${favoriteStyles.compactHeart}`
+    : favoriteStyles.heart;
   return (
     <article
       className={`${favoriteStyles.card} squig-card ${squigRarityClass(item.rarity)} ${item.currentlyOwned === false ? 'previous' : ''}`}
     >
-      {onFavorite ? (
-        <button
-          type="button"
-          className={favoriteStyles.heart}
-          aria-pressed={!!favorite}
-          aria-label={`${favorite ? 'Remove' : 'Add'} Squig #${item.tokenId} ${favorite ? 'from' : 'to'} favorites`}
-          title={favorite ? 'Remove favorite' : 'Add favorite'}
-          disabled={savingFavorite}
-          onClick={onFavorite}
-        >
-          <span aria-hidden="true">{favorite ? '♥' : '♡'}</span>
-        </button>
-      ) : favorite ? (
-        <span
-          className={favoriteStyles.heart}
-          role="img"
-          aria-label="Favorite Squig"
-        >
-          ♥
-        </span>
-      ) : null}
       <Link className="squig-card-main" href={`/squig/${item.tokenId}`}>
         <Artwork
           src={item.image}
@@ -193,6 +175,23 @@ export function CompactSquigCard({
         status={marketStatus}
         complete={marketComplete}
       />
+      {onFavorite ? (
+        <button
+          type="button"
+          className={heartClass}
+          aria-pressed={!!favorite}
+          aria-label={`${favorite ? 'Remove' : 'Add'} Squig #${item.tokenId} ${favorite ? 'from' : 'to'} favorites`}
+          title={favorite ? 'Remove favorite' : 'Add favorite'}
+          disabled={savingFavorite}
+          onClick={onFavorite}
+        >
+          <span aria-hidden="true">{favorite ? '♥' : '♡'}</span>
+        </button>
+      ) : favorite ? (
+        <span className={heartClass} role="img" aria-label="Favorite Squig">
+          ♥
+        </span>
+      ) : null}
     </article>
   );
 }

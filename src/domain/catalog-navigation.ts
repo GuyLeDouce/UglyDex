@@ -53,6 +53,18 @@ export function catalogLink(
   }
   return path + (q.size ? '?' + q.toString() : '');
 }
+export const catalogResultsAnchor = '#catalog-results';
+
+export function catalogPageLink(
+  path: string,
+  params: CatalogContext['params'],
+  page: number,
+) {
+  return (
+    catalogLink(path, params, { page: String(page) }) + catalogResultsAnchor
+  );
+}
+
 export type CatalogContext = {
   preferenceKey: 'uglydex-personal-view' | 'uglydex-catalog-view';
   path: string;

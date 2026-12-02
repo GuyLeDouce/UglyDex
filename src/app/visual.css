@@ -2780,6 +2780,7 @@ main .personal-showcase {
   }
   .collection-grid.compact .card-title h3 {
     font-size: 0.75rem;
+    white-space: normal;
   }
   .collection-grid.compact .rarity {
     display: none;
@@ -2824,6 +2825,9 @@ main .personal-showcase {
 }
 .collection-grid.compact .opensea-listing {
   border-radius: 0 8px 8px 0;
+}
+.collection-grid.compact .opensea-listing:not(:last-child) {
+  border-radius: 0;
 }
 .set-mini-button img {
   width: 20px;

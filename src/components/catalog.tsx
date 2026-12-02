@@ -1,6 +1,8 @@
 import { cookies } from 'next/headers';
 import {
   catalogLink,
+  catalogPageLink,
+  catalogResultsAnchor,
   savedCollectionView,
   type CatalogContext,
 } from '@/domain/catalog-navigation';
@@ -39,8 +41,6 @@ export async function Catalog({
     f = data.filters;
   const favorites =
     editableFavorites && collectorId ? await favoriteTokenIds(collectorId) : [];
-  const link = (page: number) =>
-    catalogLink(path, params, { page: String(page) });
   const activeFilters = [
     ['q', params.q ? `Search: ${params.q}` : ''],
     [
@@ -267,13 +267,15 @@ export async function Catalog({
               availability can change.
             </p>
           )}
-          <CollectionGrid
-            key={JSON.stringify({ ...params, inspect: undefined })}
-            catalog={context}
-            items={data.items}
-            favorites={favorites}
-            editableFavorites={editableFavorites}
-          />
+          <div id={catalogResultsAnchor.slice(1)}>
+            <CollectionGrid
+              key={JSON.stringify({ ...params, inspect: undefined })}
+              catalog={context}
+              items={data.items}
+              favorites={favorites}
+              editableFavorites={editableFavorites}
+            />
+          </div>
         </>
       )}
       {!data.total && (
@@ -298,13 +300,16 @@ export async function Catalog({
       )}
       <nav className="pagination" aria-label="Pagination">
         {data.page > 1 ? (
-          <Link className="button" href={link(data.page - 1)}>
+          <Link
+            className="button"
+            href={catalogPageLink(path, params, data.page - 1)}
+          >
             ← Previous
           </Link>
         ) : (
           <span />
         )}
-        <form action={path} className="page-jump">
+        <form action={path + catalogResultsAnchor} className="page-jump">
           {Object.entries(params)
             .filter(
               ([key, value]) =>
@@ -333,7 +338,10 @@ export async function Catalog({
           </button>
         </form>
         {data.page < data.pages ? (
-          <Link className="button" href={link(data.page + 1)}>
+          <Link
+            className="button"
+            href={catalogPageLink(path, params, data.page + 1)}
+          >
             Next →
           </Link>
         ) : (
