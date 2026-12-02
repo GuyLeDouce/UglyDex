@@ -1,6 +1,10 @@
 import 'server-only';
 import { db } from './db';
-import { appEnvironment, databaseFingerprint } from '@/domain/deployment';
+import {
+  appEnvironment,
+  databaseFingerprint,
+  deploymentCommit,
+} from '@/domain/deployment';
 import { hash } from '@/domain/events';
 import {
   launchGates,
@@ -14,14 +18,12 @@ import {
 } from '@/domain/launch';
 import { assertOperation } from './deployment';
 export function launchContext() {
-  const value =
-    process.env.APP_COMMIT ?? process.env.RAILWAY_GIT_COMMIT_SHA ?? '';
   return {
     environment: appEnvironment(),
     databaseFingerprint: process.env.DATABASE_URL
       ? databaseFingerprint(process.env.DATABASE_URL)
       : 'unconfigured',
-    commit: /^[a-f0-9]{7,40}$/.test(value) ? value : 'unknown',
+    commit: deploymentCommit(),
   };
 }
 export async function recordGate(

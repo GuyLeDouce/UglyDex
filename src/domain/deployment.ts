@@ -55,3 +55,11 @@ export function restoreTarget(env: Record<string, string | undefined>) {
     throw new Error('RESTORE_SOURCE_EQUALS_TARGET');
   return target;
 }
+
+/** Railway's deployed revision is authoritative over an old manual pin. */
+export function deploymentCommit(
+  env: Record<string, string | undefined> = process.env,
+) {
+  const value = env.RAILWAY_GIT_COMMIT_SHA ?? env.APP_COMMIT ?? '';
+  return /^[a-f0-9]{7,40}$/.test(value) ? value : 'unknown';
+}
