@@ -1,6 +1,7 @@
 import '../arcade.css';
 import { requireArcade } from '@/server/arcade-page';
 import { dripBalanceView } from '@/server/arcade-wallet';
+import { ArcadeLiveCharm } from '@/components/arcade-live-charm';
 import { ArcadeWalletRefresh } from '@/components/arcade-wallet-refresh';
 export const dynamic = 'force-dynamic';
 export default async function Page() {
@@ -16,6 +17,7 @@ export default async function Page() {
           authoritative balance.
         </p>
       </section>
+      <ArcadeLiveCharm />
       <div className="arcade-grid">
         <section className="panel">
           <h2>$CHARM (DRIP, read-only)</h2>
