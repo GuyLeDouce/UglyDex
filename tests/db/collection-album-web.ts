@@ -7,6 +7,7 @@ import { authHash } from '../../src/server/auth';
 import { collectionPage } from '../../src/server/collections';
 import { SQUIGS_CONTRACT } from '../../src/domain/validation';
 import { squigArtwork } from '../../src/domain/assets';
+import { COLLECTION_RULESET } from '../../src/domain/dex';
 import { stubArtwork } from './artwork-fixture';
 
 // Runs last in the disposable database, never against a caller-selected DB.
@@ -22,6 +23,7 @@ export async function collectionAlbumWebTests(
       displayName: 'Album Review',
       onboardingCompletedAt: new Date(),
       featuredTokenIds: [1300],
+      featuredSetIds: [`${COLLECTION_RULESET}:first-specimen`],
     },
   });
   await db().collectorWallet.create({
@@ -121,6 +123,22 @@ export async function collectionAlbumWebTests(
     'invalid search never silently returns every owned Squig',
   );
   if (!browserTests) return;
+  await db().collectionSnapshot.create({
+    data: {
+      ruleset: COLLECTION_RULESET,
+      collectorId: c.id,
+      discovered: 1,
+      traits: 0,
+      historicalSets: 1,
+      currentSets: 0,
+      overall: 0,
+      discoveredTokenIds: [1300],
+      currentTokenIds: [1300],
+      candidates: {
+        1300: { owned: true, discovered: true, missingTraits: 0, sets: [] },
+      },
+    },
+  });
   const token = randomBytes(32).toString('hex');
   await db().authSession.create({
     data: {
@@ -358,6 +376,29 @@ export async function collectionAlbumWebTests(
       );
       await heart.click({ trial: true });
       await openSea.click({ trial: true });
+    }
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 640 });
+      await page.goto(base + '/collection?q=%231300&view=compact');
+      await compactCard
+        .getByRole('button', { name: 'Show 1 more status icons' })
+        .tap();
+      await compactCard
+        .getByRole('button', { name: 'Featured set match' })
+        .tap();
+      const tooltip = compactCard.locator('.set-mini-tip');
+      await expect(tooltip).toContainText(
+        'Contributes to your featured sets: First Specimen.',
+      );
+      const tooltipBox = await tooltip.boundingBox();
+      check(
+        tooltipBox &&
+          tooltipBox.x >= 0 &&
+          tooltipBox.x + tooltipBox.width <= width,
+        `Featured set tooltip fits within the ${width}px viewport`,
+      );
+      await tooltip.getByRole('button', { name: 'Close status details' }).tap();
+      await expect(tooltip).toHaveCount(0);
     }
     await page.goto(base + '/collection?q=bad-search&view=album');
     await expect(page.locator('main').getByRole('alert')).toContainText(

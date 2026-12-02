@@ -2812,6 +2812,7 @@ main .personal-showcase {
   border-radius: 8px 0 0 8px;
 }
 .collection-grid.compact .set-mini-strip {
+  position: static;
   padding: 0 4px;
   flex: 0 0 auto;
 }
@@ -2819,9 +2820,10 @@ main .personal-showcase {
   max-width: 160px;
 }
 .collection-grid.compact .set-mini-tip {
-  left: auto;
-  right: 0;
-  width: 240px;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: min(240px, calc(100% - 16px));
+  overflow-wrap: anywhere;
 }
 .collection-grid.compact .opensea-listing {
   border-radius: 0 8px 8px 0;
