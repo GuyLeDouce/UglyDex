@@ -217,7 +217,9 @@ export function discoverPracticePortraits(
   const source = z.object({ free: z.literal(true), result }).safeParse(packet);
   const found = new Set(previous);
   if (source.success && source.data.result.mawReel !== null) {
-    for (const symbol of source.data.result.initialGrid[source.data.result.mawReel])
+    for (const symbol of source.data.result.initialGrid[
+      source.data.result.mawReel
+    ])
       if (symbol < 5) found.add(symbol);
   }
   return [...found].sort((a, b) => a - b);

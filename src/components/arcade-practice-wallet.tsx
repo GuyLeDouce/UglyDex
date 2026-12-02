@@ -9,7 +9,12 @@ type View = {
     purchases: number;
     spent: number;
     won: number;
-    best: { rank: number; revision: number; award: number; createdAt: string }[];
+    best: {
+      rank: number;
+      revision: number;
+      award: number;
+      createdAt: string;
+    }[];
   };
   entries: {
     revision: number;
@@ -181,17 +186,27 @@ export function ArcadePracticeWallet({ initial }: { initial: View | null }) {
           {view.statistics.best.length ? (
             <div className="arcade-history">
               <table>
-                <thead><tr><th>Rank</th><th>Win</th><th>Spin record</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Win</th>
+                    <th>Spin record</th>
+                  </tr>
+                </thead>
                 <tbody>
                   {view.statistics.best.map((entry) => (
                     <tr key={entry.revision}>
-                      <td>{entry.rank}</td><td>{fmt(entry.award)}</td><td>#{entry.revision}</td>
+                      <td>{entry.rank}</td>
+                      <td>{fmt(entry.award)}</td>
+                      <td>#{entry.revision}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          ) : <p>No recorded practice wins yet.</p>}
+          ) : (
+            <p>No recorded practice wins yet.</p>
+          )}
         </section>
       )}
       <section className="panel">
@@ -213,11 +228,13 @@ export function ArcadePracticeWallet({ initial }: { initial: View | null }) {
               <tbody>
                 {view.entries.map((e) => (
                   <tr key={e.revision}>
-                    <td>{e.kind === 'FUND'
+                    <td>
+                      {e.kind === 'FUND'
                         ? 'Test funding'
                         : e.kind === 'BUY_BONUS'
                           ? 'Feeding Frenzy'
-                          : 'Maw spin'}</td>
+                          : 'Maw spin'}
+                    </td>
                     <td>{fmt(e.stake)}</td>
                     <td>{fmt(e.award)}</td>
                     <td>{fmt(e.balance)}</td>
