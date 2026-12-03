@@ -201,7 +201,9 @@ async function recordDashboardReview(
     const existing = rows.find((r) => r.action === dashboardAction);
     const transactionId = cmd.transactionId.toLowerCase();
     if (existing) {
-      if (dashboardSchema.parse(existing.detail).transactionId !== transactionId)
+      if (
+        dashboardSchema.parse(existing.detail).transactionId !== transactionId
+      )
         fail('DASHBOARD_REVIEW_BLOCKED');
       return;
     }
@@ -250,12 +252,13 @@ export async function economyTestView(access: ArcadeAccess) {
   const prior = economyTestQuote.safeParse(initial?.detail);
   const sameOwner =
     !initial || (prior.success && prior.data.ownerDiscord === access.discordId);
-  const reviewRows = sameOwner && initial
-    ? await db().operationalAudit.findMany({
-        where: { subject: c.subject, action: { in: [dashboardAction] } },
-        select: { action: true, detail: true, createdAt: true },
-      })
-    : [];
+  const reviewRows =
+    sameOwner && initial
+      ? await db().operationalAudit.findMany({
+          where: { subject: c.subject, action: { in: [dashboardAction] } },
+          select: { action: true, detail: true, createdAt: true },
+        })
+      : [];
   const review = dashboardSchema.safeParse(reviewRows[0]?.detail);
   return {
     dashboardReview: review.success ? review.data : null,

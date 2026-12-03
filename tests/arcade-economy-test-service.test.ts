@@ -264,8 +264,8 @@ describe('owner-reviewed dashboard evidence is not a transfer acknowledgment', (
     await expect(runEconomyTest(owner, request)).rejects.toThrow(
       'TRANSFER_OUTCOME_REVIEW_REQUIRED',
     );
-    rows.find((r) => r.action === 'ECONOMY_TEST_ARM_OUT')!.createdAt =
-      new Date(Date.now() - 6 * 60000);
+    const arm = rows.find((r) => r.action === 'ECONOMY_TEST_ARM_OUT')!;
+    arm.createdAt = new Date(Date.now() - 6 * 60000);
     process.env.ARCADE_ECONOMY_TEST_ENABLED = '0';
     const result = await runEconomyTest(owner, evidence);
     expect(result).toMatchObject({
