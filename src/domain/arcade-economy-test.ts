@@ -86,6 +86,9 @@ export function validateTestReceipt(raw: unknown, quote: EconomyTestQuote) {
       recipientId: z.string(),
       currencyId: z.string(),
       balance: z.string().regex(/^\d{1,47}(?:\.\d{1,18})?$/),
+      success: z.boolean().optional(),
+      error: z.unknown().optional(),
+      amount: z.number().optional(),
     })
     .safeParse(raw);
   if (!parsed.success) return null;
@@ -93,6 +96,9 @@ export function validateTestReceipt(raw: unknown, quote: EconomyTestQuote) {
   const sender = quote.leg === 'out' ? quote.ownerMember : quote.recipientMember;
   const recipient = quote.leg === 'out' ? quote.recipientMember : quote.ownerMember;
   if (
+    data.success === false ||
+    (data.error !== undefined && data.error !== null) ||
+    (data.amount !== undefined && data.amount !== economyTestAmount) ||
     data.senderId !== sender ||
     data.recipientId !== recipient ||
     data.currencyId !== quote.currency
