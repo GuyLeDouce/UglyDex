@@ -294,14 +294,29 @@ describe('owner-reviewed dashboard evidence is not a transfer acknowledgment', (
 
 describe('sanitized provider response diagnostics', () => {
   it('records a matching complete wrapped response with exact numeric balance', async () => {
-    fetcher.mockResolvedValueOnce(new Response(JSON.stringify({
-      success: true,
-      data: { id: 'provider-response', senderId: sender, recipientId: recipient, currencyId: currency, balance: 90 },
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    fetcher.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            id: 'provider-response',
+            senderId: sender,
+            recipientId: recipient,
+            currencyId: currency,
+            balance: 90,
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
     const result = await runEconomyTest(owner, request);
     expect(result).toMatchObject({
       status: 'outstanding',
-      lastDiagnostic: { stage: 'acknowledged', httpStatus: 200, receiptShape: { shape: 'wrapped' } },
+      lastDiagnostic: {
+        stage: 'acknowledged',
+        httpStatus: 200,
+        receiptShape: { shape: 'wrapped' },
+      },
     });
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
@@ -309,28 +324,41 @@ describe('sanitized provider response diagnostics', () => {
   it.each([
     { status: 202, body: '{"success":true}', stage: 'http' },
     { status: 204, body: null, stage: 'http' },
-    { status: 403, body: '{"error":"private-provider-message"}', stage: 'http' },
+    {
+      status: 403,
+      body: '{"error":"private-provider-message"}',
+      stage: 'http',
+    },
     { status: 200, body: '', stage: 'response_body' },
     { status: 200, body: 'not-json', stage: 'response_json' },
-    { status: 200, body: '{"success":true,"secret":"private-provider-message"}', stage: 'receipt_validation' },
-  ])('keeps HTTP $status outcomes locked at $stage', async ({ status, body, stage }) => {
-    fetcher.mockResolvedValueOnce(new Response(body, { status }));
-    await expect(runEconomyTest(owner, request)).rejects.toThrow(
-      'TRANSFER_OUTCOME_REVIEW_REQUIRED',
-    );
-    const result = await runEconomyTest(owner, { action: 'inspect' });
-    expect(result).toMatchObject({
-      status: 'review_required',
-      lastDiagnostic: { stage, httpStatus: status },
-    });
-    expect(JSON.stringify(rows)).not.toContain('private-provider-message');
-    expect(JSON.stringify(rows)).not.toContain('fixture-not-a-real-key');
-    await expect(runEconomyTest(owner, request)).rejects.toThrow(
-      'QUOTE_INVALID_OR_ALREADY_USED',
-    );
-    expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(rows.some((row) => row.action === 'ECONOMY_TEST_ACK_OUT')).toBe(false);
-  });
+    {
+      status: 200,
+      body: '{"success":true,"secret":"private-provider-message"}',
+      stage: 'receipt_validation',
+    },
+  ])(
+    'keeps HTTP $status outcomes locked at $stage',
+    async ({ status, body, stage }) => {
+      fetcher.mockResolvedValueOnce(new Response(body, { status }));
+      await expect(runEconomyTest(owner, request)).rejects.toThrow(
+        'TRANSFER_OUTCOME_REVIEW_REQUIRED',
+      );
+      const result = await runEconomyTest(owner, { action: 'inspect' });
+      expect(result).toMatchObject({
+        status: 'review_required',
+        lastDiagnostic: { stage, httpStatus: status },
+      });
+      expect(JSON.stringify(rows)).not.toContain('private-provider-message');
+      expect(JSON.stringify(rows)).not.toContain('fixture-not-a-real-key');
+      await expect(runEconomyTest(owner, request)).rejects.toThrow(
+        'QUOTE_INVALID_OR_ALREADY_USED',
+      );
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(rows.some((row) => row.action === 'ECONOMY_TEST_ACK_OUT')).toBe(
+        false,
+      );
+    },
+  );
 
   it('records a network error without storing its raw message', async () => {
     fetcher.mockRejectedValueOnce(Error('private-provider-message'));
@@ -358,14 +386,19 @@ describe('sanitized provider response diagnostics', () => {
 
   it('preserves the arm if persisting a valid acknowledgment fails', async () => {
     fetcher.mockImplementationOnce(async () => {
-      m.db().operationalAudit.create.mockRejectedValueOnce(Error('private-db-error'));
-      return new Response(JSON.stringify({
-        id: 'provider-response',
-        senderId: sender,
-        recipientId: recipient,
-        currencyId: currency,
-        balance: 90,
-      }), { status: 200 });
+      m.db().operationalAudit.create.mockRejectedValueOnce(
+        Error('private-db-error'),
+      );
+      return new Response(
+        JSON.stringify({
+          id: 'provider-response',
+          senderId: sender,
+          recipientId: recipient,
+          currencyId: currency,
+          balance: 90,
+        }),
+        { status: 200 },
+      );
     });
     await expect(runEconomyTest(owner, request)).rejects.toThrow(
       'TRANSFER_OUTCOME_REVIEW_REQUIRED',

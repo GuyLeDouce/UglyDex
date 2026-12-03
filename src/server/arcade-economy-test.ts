@@ -269,26 +269,40 @@ export async function economyTestView(access: ArcadeAccess) {
   });
   const now = new Date();
   const budgetAvailable = state ? dripBudget(state, now, c.rpm).allowed : false;
-  const monthlyBudgetExhausted = !!state && state.month === now.toISOString().slice(0, 7) && state.monthRequests >= DRIP_MONTHLY_BUDGET;
-  const failureRows = sameOwner && initial
-    ? await db().operationalAudit.findMany({
-        where: {
-          subject: c.subject,
-          action: { in: ['ECONOMY_TEST_DIAGNOSTIC_OUT', 'ECONOMY_TEST_DIAGNOSTIC_RETURN'] },
-        },
-        orderBy: { createdAt: 'desc' },
-        take: 2,
-        select: { detail: true, createdAt: true },
-      })
-    : [];
+  const monthlyBudgetExhausted =
+    !!state &&
+    state.month === now.toISOString().slice(0, 7) &&
+    state.monthRequests >= DRIP_MONTHLY_BUDGET;
+  const failureRows =
+    sameOwner && initial
+      ? await db().operationalAudit.findMany({
+          where: {
+            subject: c.subject,
+            action: {
+              in: [
+                'ECONOMY_TEST_DIAGNOSTIC_OUT',
+                'ECONOMY_TEST_DIAGNOSTIC_RETURN',
+              ],
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 2,
+          select: { detail: true, createdAt: true },
+        })
+      : [];
   const diagnosticRows = [
     ...failureRows,
-    ...rows.filter((row) => row.action.startsWith('ECONOMY_TEST_ACK_')).map((row) => ({
-      createdAt: row.createdAt,
-      detail: row.detail && typeof row.detail === 'object' && !Array.isArray(row.detail)
-        ? row.detail.diagnostic
-        : null,
-    })),
+    ...rows
+      .filter((row) => row.action.startsWith('ECONOMY_TEST_ACK_'))
+      .map((row) => ({
+        createdAt: row.createdAt,
+        detail:
+          row.detail &&
+          typeof row.detail === 'object' &&
+          !Array.isArray(row.detail)
+            ? row.detail.diagnostic
+            : null,
+      })),
   ].sort((a, b) => +b.createdAt - +a.createdAt);
   const diagnostic = sameOwner
     ? transferDiagnosticSchema.safeParse(diagnosticRows[0]?.detail)
@@ -527,7 +541,9 @@ async function send(
       });
     } catch {
       // If the database is unavailable, the durable arm still blocks replay.
-      console.warn(JSON.stringify({ event: 'arcade.transfer_review', ...safe }));
+      console.warn(
+        JSON.stringify({ event: 'arcade.transfer_review', ...safe }),
+      );
     }
     fail('TRANSFER_OUTCOME_REVIEW_REQUIRED');
   }

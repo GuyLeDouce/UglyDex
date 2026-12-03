@@ -102,9 +102,9 @@ describe('isolated account transfer diagnostic', () => {
       currencyId: quote.currency,
       balance: '90.125',
     };
-    expect(validateTestReceipt({ success: true, data: receipt }, quote)).toEqual(
-      validateTestReceipt(receipt, quote),
-    );
+    expect(
+      validateTestReceipt({ success: true, data: receipt }, quote),
+    ).toEqual(validateTestReceipt(receipt, quote));
     for (const value of [
       { success: true },
       { success: false, data: receipt },
@@ -114,11 +114,16 @@ describe('isolated account transfer diagnostic', () => {
       { data: { ...receipt, currencyId: 'wrong' } },
       { data: { ...receipt, error: 'conflict' } },
       { data: { ...receipt, balance: 'invalid' } },
-    ]) expect(validateTestReceipt(value, quote)).toBeNull();
+    ])
+      expect(validateTestReceipt(value, quote)).toBeNull();
   });
   it('summarizes only known field names and types, not untrusted data', () => {
     const safe = summarizeTestReceipt({
-      data: { id: 'private-provider-value', balance: '90.125', token: 'private-token' },
+      data: {
+        id: 'private-provider-value',
+        balance: '90.125',
+        token: 'private-token',
+      },
       error: 'private-message',
     });
     expect(safe.shape).toBe('wrapped');

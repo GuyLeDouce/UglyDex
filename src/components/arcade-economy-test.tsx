@@ -148,10 +148,14 @@ export function ArcadeEconomyTest() {
             {view.budgetAvailable ? 'Available' : 'Unavailable'}.
             {view.monthlyBudgetExhausted && ' Monthly request limit reached.'}
             {!view.monthlyBudgetExhausted && view.nextRequestAt && (
-              <> Earliest next request: {new Date(view.nextRequestAt).toLocaleString()}.</>
-            )}
-            {' '}Background synchronization may change availability.
-            Refresh status to update this observation.
+              <>
+                {' '}
+                Earliest next request:{' '}
+                {new Date(view.nextRequestAt).toLocaleString()}.
+              </>
+            )}{' '}
+            Background synchronization may change availability. Refresh status
+            to update this observation.
           </p>
           {view.lastDiagnostic ? (
             <div>
@@ -170,10 +174,10 @@ export function ArcadeEconomyTest() {
               </dl>
               {view.lastDiagnostic.receiptShape && (
                 <p>
-                  Receipt shape: {view.lastDiagnostic.receiptShape.shape}.
-                  {' '}{view.lastDiagnostic.receiptShape.fields.map((field) =>
-                    field.field + ': ' + field.type
-                  ).join('; ')}
+                  Receipt shape: {view.lastDiagnostic.receiptShape.shape}.{' '}
+                  {view.lastDiagnostic.receiptShape.fields
+                    .map((field) => field.field + ': ' + field.type)
+                    .join('; ')}
                 </p>
               )}
               <p>Only sanitized metadata is shown, never provider secrets.</p>
