@@ -6,7 +6,6 @@ import {
   economyTestQuote,
   economyTestStatus,
   canSendTest,
-  matchesTestAccounts,
   matchesOutgoingObservation,
   matchesRestoredObservation,
   validateTestReceipt,
@@ -50,61 +49,106 @@ function config() {
     recipient,
     key,
     rpm: c.DRIP_MAX_RPM,
-    subject: 'arcade-economy-test-v1:' + c.DRIP_REALM_ID + ':' + c.DRIP_REALM_POINT_ID,
+    subject:
+      'arcade-economy-test-v1:' + c.DRIP_REALM_ID + ':' + c.DRIP_REALM_POINT_ID,
     enabled: process.env.ARCADE_ECONOMY_TEST_ENABLED === '1',
   };
 }
 type Config = ReturnType<typeof config>;
 
-function fail(code: string): never { throw Error(code); }
+function fail(code: string): never {
+  throw Error(code);
+}
 
 async function verifiedOwner(access: ArcadeAccess, c: Config) {
   await assertDeploymentBinding();
   const current = await arcadeAccess();
-  if (current?.collectorId !== access.collectorId || current.discordId !== access.discordId)
+  if (
+    current?.collectorId !== access.collectorId ||
+    current.discordId !== access.discordId
+  )
     fail('OWNER_SESSION_REQUIRED');
   const [collector, identity, state] = await Promise.all([
-    db().collector.findUnique({ where: { id: access.collectorId }, select: { discordTrackingConsent: true } }),
-    db().dripIdentity.findUnique({ where: { realmId_collectorId: { realmId: c.realm, collectorId: access.collectorId } } }),
+    db().collector.findUnique({
+      where: { id: access.collectorId },
+      select: { discordTrackingConsent: true },
+    }),
+    db().dripIdentity.findUnique({
+      where: {
+        realmId_collectorId: {
+          realmId: c.realm,
+          collectorId: access.collectorId,
+        },
+      },
+    }),
     db().dripSyncState.findUnique({ where: { realmId: c.realm } }),
   ]);
   if (!collector?.discordTrackingConsent) fail('CONSENT_REQUIRED');
   const commit = launchContext().commit;
-  if (commit === 'unknown' || !state || state.alignmentCommit !== commit ||
-      !priorDripBindings(state, { realm: c.realm, currency: c.currency }))
+  if (
+    commit === 'unknown' ||
+    !state ||
+    state.alignmentCommit !== commit ||
+    !priorDripBindings(state, { realm: c.realm, currency: c.currency })
+  )
     fail('ALIGNMENT_REQUIRED');
-  if (!identity || identity.status !== 'RESOLVED' || !identity.dripMemberId ||
-      !economyTestId.test(identity.dripMemberId) || !verifiedSources.has(identity.source))
+  if (
+    !identity ||
+    identity.status !== 'RESOLVED' ||
+    !identity.dripMemberId ||
+    !economyTestId.test(identity.dripMemberId) ||
+    !verifiedSources.has(identity.source)
+  )
     fail('VERIFIED_DRIP_MEMBER_REQUIRED');
-  if (!economyTestId.test(c.recipient) || c.recipient.toLowerCase() === identity.dripMemberId.toLowerCase())
+  if (
+    !economyTestId.test(c.recipient) ||
+    c.recipient.toLowerCase() === identity.dripMemberId.toLowerCase()
+  )
     fail('DISTINCT_TEST_RECIPIENT_REQUIRED');
   return { member: identity.dripMemberId, commit };
 }
 
 async function observe(access: ArcadeAccess, c: Config, leg: TestLeg) {
   const owner = await verifiedOwner(access, c);
-  const response = await dripRead(reader =>
+  const response = await dripRead((reader) =>
     reader.searchMembersByDripId([owner.member, c.recipient]),
   );
   const body = searchSchema.parse(response.body);
   if ((body.meta?.totalPages ?? 1) > 1) fail('MEMBER_LOOKUP_AMBIGUOUS');
-  const [from, to] = exactDripMembers(body.data, [owner.member, c.recipient], c.currency);
-  if (from.status !== 'RESOLVED' || to.status !== 'RESOLVED' ||
-      from.balance === null || to.balance === null) fail('EXACT_BALANCES_REQUIRED');
+  const [from, to] = exactDripMembers(
+    body.data,
+    [owner.member, c.recipient],
+    c.currency,
+  );
+  if (
+    from.status !== 'RESOLVED' ||
+    to.status !== 'RESOLVED' ||
+    from.balance === null ||
+    to.balance === null
+  )
+    fail('EXACT_BALANCES_REQUIRED');
   const checked = await verifiedOwner(access, c);
   if (checked.member !== owner.member || checked.commit !== owner.commit)
     fail('IDENTITY_CHANGED');
   return economyTestQuote.parse({
-    leg, ownerDiscord: access.discordId, ownerMember: owner.member,
-    recipientMember: c.recipient, realm: c.realm, currency: c.currency,
-    commit: owner.commit, ownerBalance: from.balance, recipientBalance: to.balance,
+    leg,
+    ownerDiscord: access.discordId,
+    ownerMember: owner.member,
+    recipientMember: c.recipient,
+    realm: c.realm,
+    currency: c.currency,
+    commit: owner.commit,
+    ownerBalance: from.balance,
+    recipientBalance: to.balance,
     expiresAt: new Date(Date.now() + 120000).toISOString(),
   });
 }
 
 const armActions = [
-  'ECONOMY_TEST_ARM_OUT', 'ECONOMY_TEST_ACK_OUT',
-  'ECONOMY_TEST_ARM_RETURN', 'ECONOMY_TEST_ACK_RETURN',
+  'ECONOMY_TEST_ARM_OUT',
+  'ECONOMY_TEST_ACK_OUT',
+  'ECONOMY_TEST_ARM_RETURN',
+  'ECONOMY_TEST_ACK_RETURN',
 ];
 async function records(c: Config) {
   return db().operationalAudit.findMany({
@@ -116,9 +160,13 @@ async function records(c: Config) {
 
 function safeQuote(q: EconomyTestQuote, quoteId: string) {
   return {
-    quoteId, leg: q.leg, amount: economyTestAmount,
-    ownerBalance: q.ownerBalance, recipientBalance: q.recipientBalance,
-    recipientMember: q.recipientMember, expiresAt: q.expiresAt,
+    quoteId,
+    leg: q.leg,
+    amount: economyTestAmount,
+    ownerBalance: q.ownerBalance,
+    recipientBalance: q.recipientBalance,
+    recipientMember: q.recipientMember,
+    expiresAt: q.expiresAt,
     confirmation: q.leg === 'out' ? 'SEND 10 CHARM' : 'RETURN 10 CHARM',
   };
 }
@@ -128,79 +176,122 @@ export async function economyTestView(access: ArcadeAccess) {
   const rows = await records(c);
   // The single diagnostic is bound to the configured realm/currency, not a
   // profile UUID that may change during an account merge.
-  const initial = rows.find(r => r.action === 'ECONOMY_TEST_ARM_OUT');
+  const initial = rows.find((r) => r.action === 'ECONOMY_TEST_ARM_OUT');
   const prior = economyTestQuote.safeParse(initial?.detail);
-  const sameOwner = !initial || (prior.success && prior.data.ownerDiscord === access.discordId);
+  const sameOwner =
+    !initial || (prior.success && prior.data.ownerDiscord === access.discordId);
   return {
     enabled: c.enabled,
     recipientConfigured: economyTestId.test(c.recipient),
     writerConfigured: !!c.key,
     amount: economyTestAmount,
-    status: sameOwner ? economyTestStatus(rows.map(r => r.action)) : 'review_required',
-    records: sameOwner ? rows.map(r => ({ action: r.action, time: r.createdAt.toISOString() })) : [],
+    status: sameOwner
+      ? economyTestStatus(rows.map((r) => r.action))
+      : 'review_required',
+    records: sameOwner
+      ? rows.map((r) => ({ action: r.action, time: r.createdAt.toISOString() }))
+      : [],
   };
 }
 
 async function prepare(access: ArcadeAccess, c: Config, leg: TestLeg) {
   const rows = await records(c);
-  const status = economyTestStatus(rows.map(r => r.action));
+  const status = economyTestStatus(rows.map((r) => r.action));
   if (leg === 'return' ? status !== 'outstanding' : status !== 'not_started')
     fail('TEST_STATE_BLOCKED');
   const q = await observe(access, c, leg);
   if (!canSendTest(q)) fail('INSUFFICIENT_TEST_BALANCE');
   if (leg === 'return') {
-    const prior = economyTestQuote.parse(rows.find(r => r.action === 'ECONOMY_TEST_ARM_OUT')?.detail);
+    const prior = economyTestQuote.parse(
+      rows.find((r) => r.action === 'ECONOMY_TEST_ARM_OUT')?.detail,
+    );
     if (!matchesOutgoingObservation(prior, q))
       fail('BALANCE_RECONCILIATION_REQUIRED');
   }
   const row = await db().operationalAudit.create({
-    data: { actor: 'collector:' + access.collectorId, subject: c.subject,
-      action: actionFor('QUOTE', leg), detail: q },
+    data: {
+      actor: 'collector:' + access.collectorId,
+      subject: c.subject,
+      action: actionFor('QUOTE', leg),
+      detail: q,
+    },
   });
-  return { quote: safeQuote(q, row.id), ...await economyTestView(access) };
+  return { quote: safeQuote(q, row.id), ...(await economyTestView(access)) };
 }
 
-async function send(access: ArcadeAccess, c: Config, command: Extract<EconomyTestCommand, { action: 'send' }>) {
+async function send(
+  access: ArcadeAccess,
+  c: Config,
+  command: Extract<EconomyTestCommand, { action: 'send' }>,
+) {
   if (!c.enabled || !c.key) fail('TEST_DISABLED');
   const identity = await verifiedOwner(access, c);
-  const q = await db().$transaction(async tx => {
+  const q = await db().$transaction(async (tx) => {
     // One lifetime diagnostic per realm/currency; never reuse an armed leg.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${c.subject},0))`;
     const rows = await tx.operationalAudit.findMany({
       where: { subject: c.subject, action: { in: armActions } },
     });
-    const quote = await tx.operationalAudit.findUnique({ where: { id: command.quoteId } });
+    const quote = await tx.operationalAudit.findUnique({
+      where: { id: command.quoteId },
+    });
     const parsed = economyTestQuote.safeParse(quote?.detail);
-    if (!parsed.success || !quote || quote.subject !== c.subject ||
-        quote.actor !== 'collector:' + access.collectorId) fail('QUOTE_REQUIRED');
+    if (
+      !parsed.success ||
+      !quote ||
+      quote.subject !== c.subject ||
+      quote.actor !== 'collector:' + access.collectorId
+    )
+      fail('QUOTE_REQUIRED');
     const p = parsed.data;
-    const status = economyTestStatus(rows.map(r => r.action));
-    if (quote.action !== actionFor('QUOTE', p.leg) ||
-        (p.leg === 'out' ? status !== 'not_started' : status !== 'outstanding') ||
-        command.confirmation !== (p.leg === 'out' ? 'SEND 10 CHARM' : 'RETURN 10 CHARM') ||
-        p.ownerDiscord !== access.discordId || p.ownerMember !== identity.member ||
-        p.recipientMember !== c.recipient || p.realm !== c.realm || p.currency !== c.currency ||
-        p.commit !== identity.commit || Date.parse(p.expiresAt) <= Date.now() ||
-        !canSendTest(p)) fail('QUOTE_INVALID_OR_ALREADY_USED');
+    const status = economyTestStatus(rows.map((r) => r.action));
+    if (
+      quote.action !== actionFor('QUOTE', p.leg) ||
+      (p.leg === 'out' ? status !== 'not_started' : status !== 'outstanding') ||
+      command.confirmation !==
+        (p.leg === 'out' ? 'SEND 10 CHARM' : 'RETURN 10 CHARM') ||
+      p.ownerDiscord !== access.discordId ||
+      p.ownerMember !== identity.member ||
+      p.recipientMember !== c.recipient ||
+      p.realm !== c.realm ||
+      p.currency !== c.currency ||
+      p.commit !== identity.commit ||
+      Date.parse(p.expiresAt) <= Date.now() ||
+      !canSendTest(p)
+    )
+      fail('QUOTE_INVALID_OR_ALREADY_USED');
     if (p.leg === 'return') {
-      const before = economyTestQuote.parse(rows.find(r => r.action === 'ECONOMY_TEST_ARM_OUT')?.detail);
-      if (!matchesOutgoingObservation(before, p)) fail('BALANCE_RECONCILIATION_REQUIRED');
+      const before = economyTestQuote.parse(
+        rows.find((r) => r.action === 'ECONOMY_TEST_ARM_OUT')?.detail,
+      );
+      if (!matchesOutgoingObservation(before, p))
+        fail('BALANCE_RECONCILIATION_REQUIRED');
     }
     // Count this manually confirmed request in the same budget as read traffic.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'drip-budget:' + c.realm},0))`;
-    const state = await tx.dripSyncState.findUniqueOrThrow({ where: { realmId: c.realm } });
+    const state = await tx.dripSyncState.findUniqueOrThrow({
+      where: { realmId: c.realm },
+    });
     if (state.alignmentCommit !== p.commit || !priorDripBindings(state, c))
       fail('ALIGNMENT_REQUIRED');
     const budget = dripBudget(state, new Date(), c.rpm);
     if (!budget.allowed) fail('DRIP_BUDGET_WAIT');
     await tx.dripSyncState.update({
       where: { realmId: c.realm },
-      data: { month: budget.month, monthRequests: budget.monthRequests,
-        nextRequestAt: budget.nextRequestAt, totalRequests: { increment: 1 } },
+      data: {
+        month: budget.month,
+        monthRequests: budget.monthRequests,
+        nextRequestAt: budget.nextRequestAt,
+        totalRequests: { increment: 1 },
+      },
     });
     await tx.operationalAudit.create({
-      data: { actor: 'collector:' + access.collectorId, subject: c.subject,
-        action: actionFor('ARM', p.leg), detail: p },
+      data: {
+        actor: 'collector:' + access.collectorId,
+        subject: c.subject,
+        action: actionFor('ARM', p.leg),
+        detail: p,
+      },
     });
     return p;
   });
@@ -211,29 +302,60 @@ async function send(access: ArcadeAccess, c: Config, command: Extract<EconomyTes
   try {
     const current = config();
     const checked = await verifiedOwner(access, current);
-    if (!current.enabled || current.key !== c.key || current.subject !== c.subject ||
-        current.recipient !== c.recipient || checked.member !== q.ownerMember ||
-        checked.commit !== q.commit || Date.parse(q.expiresAt) <= Date.now())
+    if (
+      !current.enabled ||
+      current.key !== c.key ||
+      current.subject !== c.subject ||
+      current.recipient !== c.recipient ||
+      checked.member !== q.ownerMember ||
+      checked.commit !== q.commit ||
+      Date.parse(q.expiresAt) <= Date.now()
+    )
       fail('TEST_CHANGED_AFTER_ARM');
-    const response = await fetch(DRIP_BASE + '/realms/' + c.realm + '/members/' + sender + '/transfer', {
-      method: 'PATCH', redirect: 'error', cache: 'no-store',
-      credentials: 'omit', signal: AbortSignal.timeout(15000),
-      headers: { Authorization: 'Bearer ' + c.key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ amount: economyTestAmount, recipientId: recipient, currencyId: c.currency }),
-    });
+    const response = await fetch(
+      DRIP_BASE + '/realms/' + c.realm + '/members/' + sender + '/transfer',
+      {
+        method: 'PATCH',
+        redirect: 'error',
+        cache: 'no-store',
+        credentials: 'omit',
+        signal: AbortSignal.timeout(15000),
+        headers: {
+          Authorization: 'Bearer ' + c.key,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          amount: economyTestAmount,
+          recipientId: recipient,
+          currencyId: c.currency,
+        }),
+      },
+    );
     const rate = rateHeaders(response.headers);
-    const backoff = Math.max(rate.retryAt ?? 0, response.status === 429 ? Date.now() + 60000 : 0,
-      rate.remaining !== null && rate.remaining < 6 ? rate.resetAt ?? Date.now() + 60000 : 0);
+    const backoff = Math.max(
+      rate.retryAt ?? 0,
+      response.status === 429 ? Date.now() + 60000 : 0,
+      rate.remaining !== null && rate.remaining < 6
+        ? (rate.resetAt ?? Date.now() + 60000)
+        : 0,
+    );
     if (backoff > Date.now())
-      await db().dripSyncState.updateMany({ where: { realmId: c.realm, nextRequestAt: { lt: new Date(backoff) } },
-        data: { nextRequestAt: new Date(backoff) } });
-    const raw = response.status === 200 ? await readCapped(response, 65536) : null;
+      await db().dripSyncState.updateMany({
+        where: { realmId: c.realm, nextRequestAt: { lt: new Date(backoff) } },
+        data: { nextRequestAt: new Date(backoff) },
+      });
+    const raw =
+      response.status === 200 ? await readCapped(response, 65536) : null;
     if (!raw) fail('PROVIDER_ACK_REQUIRED');
     const receipt = validateTestReceipt(parseDripJson(raw), q);
     if (!receipt) fail('PROVIDER_RECEIPT_MISMATCH');
     await db().operationalAudit.create({
-      data: { actor: 'collector:' + access.collectorId, subject: c.subject,
-        action: actionFor('ACK', q.leg), detail: { ...receipt, amount: economyTestAmount } },
+      data: {
+        actor: 'collector:' + access.collectorId,
+        subject: c.subject,
+        action: actionFor('ACK', q.leg),
+        detail: { ...receipt, amount: economyTestAmount },
+      },
     });
   } catch {
     // Do not record a false failure or retry even on HTTP rejection: the
@@ -243,21 +365,38 @@ async function send(access: ArcadeAccess, c: Config, command: Extract<EconomyTes
   return economyTestView(access);
 }
 
-export async function runEconomyTest(access: ArcadeAccess, cmd: EconomyTestCommand) {
+export async function runEconomyTest(
+  access: ArcadeAccess,
+  cmd: EconomyTestCommand,
+) {
   const c = config();
   if (cmd.action === 'inspect') {
     const view = await economyTestView(access);
     if (view.status !== 'complete') return view;
     const rows = await records(c);
-    const prior = economyTestQuote.parse(rows.find(r => r.action === 'ECONOMY_TEST_ARM_OUT')?.detail);
+    const prior = economyTestQuote.parse(
+      rows.find((r) => r.action === 'ECONOMY_TEST_ARM_OUT')?.detail,
+    );
     const current = await observe(access, c, 'return');
     const restored = matchesRestoredObservation(prior, current);
     await db().operationalAudit.create({
-      data: { actor: 'collector:' + access.collectorId, subject: c.subject,
+      data: {
+        actor: 'collector:' + access.collectorId,
+        subject: c.subject,
         action: 'ECONOMY_TEST_FINAL_OBSERVATION',
-        detail: { ownerBalance: current.ownerBalance, recipientBalance: current.recipientBalance, restored } },
+        detail: {
+          ownerBalance: current.ownerBalance,
+          recipientBalance: current.recipientBalance,
+          restored,
+        },
+      },
     });
-    return { ...view, restored, ownerBalance: current.ownerBalance, recipientBalance: current.recipientBalance };
+    return {
+      ...view,
+      restored,
+      ownerBalance: current.ownerBalance,
+      recipientBalance: current.recipientBalance,
+    };
   }
   if (cmd.action === 'prepare') return prepare(access, c, cmd.leg);
   return send(access, c, cmd);

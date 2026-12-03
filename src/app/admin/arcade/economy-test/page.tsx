@@ -13,8 +13,8 @@ export default async function Page() {
         <p className="eyebrow">OWNER OPERATIONS</p>
         <h1>Admin economy test</h1>
         <p>
-          A one-time manual 10 CHARM transfer and return between approved
-          DRIP accounts. Not a game wallet, reward or exchange.
+          A one-time manual 10 CHARM transfer and return between approved DRIP
+          accounts. Not a game wallet, reward or exchange.
         </p>
         <Link href="/admin/arcade">Back to Arcade diagnostics</Link>
       </section>

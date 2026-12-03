@@ -57,8 +57,13 @@ export default async function Page() {
       {access && (
         <section className="panel">
           <h2>Admin economy diagnostic</h2>
-          <p>Separate from gameplay. One-time manual account transfer and return, default disabled.</p>
-          <Link className="button" href="/admin/arcade/economy-test">Open economy test</Link>
+          <p>
+            Separate from gameplay. One-time manual account transfer and return,
+            default disabled.
+          </p>
+          <Link className="button" href="/admin/arcade/economy-test">
+            Open economy test
+          </Link>
         </section>
       )}
       {drip && (

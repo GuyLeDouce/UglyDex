@@ -51,9 +51,10 @@ export async function POST(request: Request) {
   try {
     return arcadeJson(await runEconomyTest(access, parsed.data));
   } catch (error) {
-    const code = error instanceof Error && safeCodes.has(error.message)
-      ? error.message
-      : 'DIAGNOSTIC_UNAVAILABLE';
+    const code =
+      error instanceof Error && safeCodes.has(error.message)
+        ? error.message
+        : 'DIAGNOSTIC_UNAVAILABLE';
     return arcadeJson({ error: code }, 409);
   }
 }
