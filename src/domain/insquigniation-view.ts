@@ -1,12 +1,7 @@
 import type { PracticeDto, PracticeQuestion } from './arcade-contract';
 
 export type InterviewPhase =
-  | 'loading'
-  | 'unavailable'
-  | 'idle'
-  | 'question'
-  | 'feedback'
-  | 'ended';
+  'loading' | 'unavailable' | 'idle' | 'question' | 'feedback' | 'ended';
 
 export function interviewPhase(data: PracticeDto): InterviewPhase {
   if (!data.run) return 'idle';

@@ -47,8 +47,12 @@ describe('interview checkpoint recovery', () => {
     expect(interviewPhase({ ...base, run: null })).toBe('idle');
   });
   it('can continue from an answered checkpoint without feedback text', () => {
-    expect(interviewPhase({ ...base, cashoutAvailable: true })).toBe('feedback');
-    expect(interviewPhase({ ...base, nextAction: 'continue' })).toBe('feedback');
+    expect(interviewPhase({ ...base, cashoutAvailable: true })).toBe(
+      'feedback',
+    );
+    expect(interviewPhase({ ...base, nextAction: 'continue' })).toBe(
+      'feedback',
+    );
   });
   it('restores an active question', () => {
     expect(interviewPhase({ ...base, run: { ...run, question } })).toBe(
@@ -106,7 +110,11 @@ describe('authoritative deadline display', () => {
     expect(interviewClock(question, start + 15251)?.expired).toBe(true);
   });
   it('handles disabled timers and zero-value questions', () => {
-    expect(interviewClock({ ...question, timerSeconds: null }, start)).toBeNull();
-    expect(interviewClock({ ...question, rewardPoints: 0 }, start + 10000)?.points).toBe(0);
+    expect(
+      interviewClock({ ...question, timerSeconds: null }, start),
+    ).toBeNull();
+    expect(
+      interviewClock({ ...question, rewardPoints: 0 }, start + 10000)?.points,
+    ).toBe(0);
   });
 });
