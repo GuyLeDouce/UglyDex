@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EconomyTestQuote } from '@/domain/arcade-economy-test';
 
-const owner = { collectorId: '11111111-1111-4111-8111-111111111111', discordId: '333333333333333333' };
+const owner = {
+  collectorId: '11111111-1111-4111-8111-111111111111',
+  discordId: '333333333333333333',
+};
 const realm = 'c'.repeat(24);
 const currency = 'd'.repeat(24);
 const sender = 'a'.repeat(24);
@@ -9,8 +12,11 @@ const recipient = 'b'.repeat(24);
 const commit = 'e'.repeat(40);
 const quoteId = '22222222-2222-4222-8222-222222222222';
 const m = vi.hoisted(() => ({
-  access: vi.fn(), db: vi.fn(), read: vi.fn(),
-  binding: vi.fn(), alignment: vi.fn(),
+  access: vi.fn(),
+  db: vi.fn(),
+  read: vi.fn(),
+  binding: vi.fn(),
+  alignment: vi.fn(),
 }));
 vi.mock('server-only', () => ({}));
 vi.mock('@/server/db', () => ({ db: m.db }));
@@ -19,8 +25,12 @@ vi.mock('@/server/arcade-bridge', async (importOriginal) => ({
   arcadeAccess: m.access,
 }));
 vi.mock('@/server/deployment', () => ({ assertDeploymentBinding: m.binding }));
-vi.mock('@/server/launch', () => ({ launchContext: () => ({ commit: 'e'.repeat(40) }) }));
-vi.mock('@/server/drip-alignment-revalidation', () => ({ priorDripBindings: m.alignment }));
+vi.mock('@/server/launch', () => ({
+  launchContext: () => ({ commit: 'e'.repeat(40) }),
+}));
+vi.mock('@/server/drip-alignment-revalidation', () => ({
+  priorDripBindings: m.alignment,
+}));
 vi.mock('@/server/drip-sync', () => ({
   dripRead: m.read,
   dripConfig: () => ({
@@ -31,11 +41,28 @@ vi.mock('@/server/drip-sync', () => ({
 }));
 import { runEconomyTest } from '@/server/arcade-economy-test';
 
-type RecordRow = { id: string; subject: string; actor: string; action: string; detail: unknown; createdAt: Date };
+type RecordRow = {
+  id: string;
+  subject: string;
+  actor: string;
+  action: string;
+  detail: unknown;
+  createdAt: Date;
+};
 let rows: RecordRow[];
-let budget: { alignmentCommit: string; month: string; monthRequests: number; nextRequestAt: Date };
+let budget: {
+  alignmentCommit: string;
+  month: string;
+  monthRequests: number;
+  nextRequestAt: Date;
+};
 const subject = 'arcade-economy-test-v1:' + realm + ':' + currency;
-const request = { action: 'send', quoteId, confirmation: 'SEND 10 CHARM', reviewed: true } as const;
+const request = {
+  action: 'send',
+  quoteId,
+  confirmation: 'SEND 10 CHARM',
+  reviewed: true,
+} as const;
 const fetcher = vi.fn<typeof fetch>();
 const env = { ...process.env };
 
@@ -49,44 +76,106 @@ beforeEach(() => {
   m.binding.mockResolvedValue(undefined);
   m.alignment.mockReturnValue({ verified: true });
   const quote: EconomyTestQuote = {
-    leg: 'out', ownerDiscord: owner.discordId, ownerMember: sender,
-    recipientMember: recipient, realm, currency, commit, ownerBalance: '100',
-    recipientBalance: '20', expiresAt: new Date(Date.now() + 120000).toISOString(),
+    leg: 'out',
+    ownerDiscord: owner.discordId,
+    ownerMember: sender,
+    recipientMember: recipient,
+    realm,
+    currency,
+    commit,
+    ownerBalance: '100',
+    recipientBalance: '20',
+    expiresAt: new Date(Date.now() + 120000).toISOString(),
   };
-  rows = [{ id: quoteId, subject, actor: 'collector:' + owner.collectorId,
-    action: 'ECONOMY_TEST_QUOTE_OUT', detail: quote, createdAt: new Date() }];
-  budget = { alignmentCommit: commit, month: new Date().toISOString().slice(0, 7), monthRequests: 0, nextRequestAt: new Date(0) };
+  rows = [
+    {
+      id: quoteId,
+      subject,
+      actor: 'collector:' + owner.collectorId,
+      action: 'ECONOMY_TEST_QUOTE_OUT',
+      detail: quote,
+      createdAt: new Date(),
+    },
+  ];
+  budget = {
+    alignmentCommit: commit,
+    month: new Date().toISOString().slice(0, 7),
+    monthRequests: 0,
+    nextRequestAt: new Date(0),
+  };
   const audit = {
-    findMany: vi.fn(async ({ where }: { where: { action: { in: string[] }; subject: string } }) =>
-      rows.filter(r => r.subject === where.subject && where.action.in.includes(r.action))),
-    findUnique: vi.fn(async ({ where }: { where: { id: string } }) => rows.find(r => r.id === where.id)),
-    create: vi.fn(async ({ data }: { data: Omit<RecordRow, 'id' | 'createdAt'> }) => {
-      const row = { ...data, id: 'audit-' + rows.length, createdAt: new Date() };
-      rows.push(row); return row;
-    }),
+    findMany: vi.fn(
+      async ({
+        where,
+      }: {
+        where: { action: { in: string[] }; subject: string };
+      }) =>
+        rows.filter(
+          (r) =>
+            r.subject === where.subject && where.action.in.includes(r.action),
+        ),
+    ),
+    findUnique: vi.fn(async ({ where }: { where: { id: string } }) =>
+      rows.find((r) => r.id === where.id),
+    ),
+    create: vi.fn(
+      async ({ data }: { data: Omit<RecordRow, 'id' | 'createdAt'> }) => {
+        const row = {
+          ...data,
+          id: 'audit-' + rows.length,
+          createdAt: new Date(),
+        };
+        rows.push(row);
+        return row;
+      },
+    ),
   };
   const store = {
     operationalAudit: audit,
     collector: { findUnique: async () => ({ discordTrackingConsent: true }) },
-    dripIdentity: { findUnique: async () => ({ status: 'RESOLVED', dripMemberId: sender, source: 'EXACT_DISCORD_CREDENTIAL' }) },
+    dripIdentity: {
+      findUnique: async () => ({
+        status: 'RESOLVED',
+        dripMemberId: sender,
+        source: 'EXACT_DISCORD_CREDENTIAL',
+      }),
+    },
     dripSyncState: {
       findUnique: async () => budget,
       findUniqueOrThrow: async () => budget,
-      update: vi.fn(async ({ data }: { data: Partial<typeof budget> }) => { Object.assign(budget, data); }),
+      update: vi.fn(async ({ data }: { data: Partial<typeof budget> }) => {
+        Object.assign(budget, data);
+      }),
       updateMany: vi.fn(async () => ({ count: 0 })),
     },
     $executeRaw: async () => 0,
   };
-  m.db.mockReturnValue({ ...store, $transaction: async (fn: (tx: typeof store) => unknown) => fn(store) });
+  m.db.mockReturnValue({
+    ...store,
+    $transaction: async (fn: (tx: typeof store) => unknown) => fn(store),
+  });
   fetcher.mockImplementation(async () => {
-    expect(rows.some(r => r.action === 'ECONOMY_TEST_ARM_OUT')).toBe(true);
-    return new Response(JSON.stringify({ id: 'provider-response', senderId: sender, recipientId: recipient, currencyId: currency, balance: 90 }), { status: 200 });
+    expect(rows.some((r) => r.action === 'ECONOMY_TEST_ARM_OUT')).toBe(true);
+    return new Response(
+      JSON.stringify({
+        id: 'provider-response',
+        senderId: sender,
+        recipientId: recipient,
+        currencyId: currency,
+        balance: 90,
+      }),
+      { status: 200 },
+    );
   });
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  for (const key of ['ARCADE_ECONOMY_TEST_ENABLED', 'ARCADE_ECONOMY_TEST_WRITE_API_KEY', 'ARCADE_ECONOMY_TEST_RECIPIENT_DRIP_ID']) {
+  for (const key of [
+    'ARCADE_ECONOMY_TEST_ENABLED',
+    'ARCADE_ECONOMY_TEST_WRITE_API_KEY',
+    'ARCADE_ECONOMY_TEST_RECIPIENT_DRIP_ID',
+  ]) {
     if (env[key] === undefined) delete process.env[key];
     else process.env[key] = env[key];
   }
@@ -95,13 +184,17 @@ afterEach(() => {
 describe('standalone live-request safeguard with mocked DRIP', () => {
   it('does not send while disabled', async () => {
     process.env.ARCADE_ECONOMY_TEST_ENABLED = '0';
-    await expect(runEconomyTest(owner, request)).rejects.toThrow('TEST_DISABLED');
+    await expect(runEconomyTest(owner, request)).rejects.toThrow(
+      'TEST_DISABLED',
+    );
     expect(fetcher).not.toHaveBeenCalled();
     expect(rows).toHaveLength(1);
   });
   it('does not arm or send while shared budget is unavailable', async () => {
     budget.nextRequestAt = new Date(Date.now() + 60000);
-    await expect(runEconomyTest(owner, request)).rejects.toThrow('DRIP_BUDGET_WAIT');
+    await expect(runEconomyTest(owner, request)).rejects.toThrow(
+      'DRIP_BUDGET_WAIT',
+    );
     expect(fetcher).not.toHaveBeenCalled();
     expect(rows).toHaveLength(1);
   });
@@ -109,16 +202,38 @@ describe('standalone live-request safeguard with mocked DRIP', () => {
     const result = await runEconomyTest(owner, request);
     expect(result.status).toBe('outstanding');
     expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(fetcher.mock.calls[0][0]).toBe('https://api.drip.re/api/v1/realms/' + realm + '/members/' + sender + '/transfer');
-    expect(fetcher.mock.calls[0][1]).toMatchObject({ method: 'PATCH', redirect: 'error', body: JSON.stringify({ amount: 10, recipientId: recipient, currencyId: currency }) });
-    await expect(runEconomyTest(owner, request)).rejects.toThrow('QUOTE_INVALID_OR_ALREADY_USED');
+    expect(fetcher.mock.calls[0][0]).toBe(
+      'https://api.drip.re/api/v1/realms/' +
+        realm +
+        '/members/' +
+        sender +
+        '/transfer',
+    );
+    expect(fetcher.mock.calls[0][1]).toMatchObject({
+      method: 'PATCH',
+      redirect: 'error',
+      body: JSON.stringify({
+        amount: 10,
+        recipientId: recipient,
+        currencyId: currency,
+      }),
+    });
+    await expect(runEconomyTest(owner, request)).rejects.toThrow(
+      'QUOTE_INVALID_OR_ALREADY_USED',
+    );
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
   it('never retries a request with unknown outcome', async () => {
     fetcher.mockRejectedValueOnce(Error('connection interrupted'));
-    await expect(runEconomyTest(owner, request)).rejects.toThrow('TRANSFER_OUTCOME_REVIEW_REQUIRED');
-    expect((await runEconomyTest(owner, { action: 'inspect' })).status).toBe('review_required');
-    await expect(runEconomyTest(owner, request)).rejects.toThrow('QUOTE_INVALID_OR_ALREADY_USED');
+    await expect(runEconomyTest(owner, request)).rejects.toThrow(
+      'TRANSFER_OUTCOME_REVIEW_REQUIRED',
+    );
+    expect((await runEconomyTest(owner, { action: 'inspect' })).status).toBe(
+      'review_required',
+    );
+    await expect(runEconomyTest(owner, request)).rejects.toThrow(
+      'QUOTE_INVALID_OR_ALREADY_USED',
+    );
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });

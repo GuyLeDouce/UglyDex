@@ -93,8 +93,10 @@ export function validateTestReceipt(raw: unknown, quote: EconomyTestQuote) {
     .safeParse(raw);
   if (!parsed.success) return null;
   const data = parsed.data;
-  const sender = quote.leg === 'out' ? quote.ownerMember : quote.recipientMember;
-  const recipient = quote.leg === 'out' ? quote.recipientMember : quote.ownerMember;
+  const sender =
+    quote.leg === 'out' ? quote.ownerMember : quote.recipientMember;
+  const recipient =
+    quote.leg === 'out' ? quote.recipientMember : quote.ownerMember;
   if (
     data.success === false ||
     (data.error !== undefined && data.error !== null) ||
@@ -102,22 +104,30 @@ export function validateTestReceipt(raw: unknown, quote: EconomyTestQuote) {
     data.senderId !== sender ||
     data.recipientId !== recipient ||
     data.currencyId !== quote.currency
-  ) return null;
+  )
+    return null;
   // The documented response does not establish that id is a transaction ID.
   return { responseId: data.id, reportedBalance: data.balance };
 }
 
 export type EconomyTestStatus =
-  | 'not_started'
-  | 'outstanding'
-  | 'complete'
-  | 'review_required';
+  'not_started' | 'outstanding' | 'complete' | 'review_required';
 
 export function economyTestStatus(actions: string[]): EconomyTestStatus {
   if (actions.length === 0) return 'not_started';
-  const expected = ['ECONOMY_TEST_ARM_OUT', 'ECONOMY_TEST_ACK_OUT', 'ECONOMY_TEST_ARM_RETURN', 'ECONOMY_TEST_ACK_RETURN'];
-  if (actions.length > expected.length || new Set(actions).size !== actions.length ||
-      expected.slice(0, actions.length).some(action => !actions.includes(action)))
+  const expected = [
+    'ECONOMY_TEST_ARM_OUT',
+    'ECONOMY_TEST_ACK_OUT',
+    'ECONOMY_TEST_ARM_RETURN',
+    'ECONOMY_TEST_ACK_RETURN',
+  ];
+  if (
+    actions.length > expected.length ||
+    new Set(actions).size !== actions.length ||
+    expected
+      .slice(0, actions.length)
+      .some((action) => !actions.includes(action))
+  )
     return 'review_required';
   if (actions.length === 2) return 'outstanding';
   if (actions.length === 4) return 'complete';

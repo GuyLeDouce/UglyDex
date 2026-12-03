@@ -29,7 +29,12 @@ const after = {
 };
 describe('isolated account transfer diagnostic', () => {
   it('has no variable amount, destination, game, or credit operation', () => {
-    const send = { action: 'send', quoteId: '11111111-1111-4111-8111-111111111111', confirmation: 'SEND 10 CHARM', reviewed: true };
+    const send = {
+      action: 'send',
+      quoteId: '11111111-1111-4111-8111-111111111111',
+      confirmation: 'SEND 10 CHARM',
+      reviewed: true,
+    };
     expect(economyTestCommand.safeParse(send).success).toBe(true);
     for (const body of [
       { ...send, amount: 100 },
@@ -38,28 +43,54 @@ describe('isolated account transfer diagnostic', () => {
       { ...send, confirmation: 'SEND 100 CHARM' },
       { action: 'EXCHANGE', amount: 10 },
       { action: 'SPIN', amount: 10 },
-    ]) expect(economyTestCommand.safeParse(body).success).toBe(false);
+    ])
+      expect(economyTestCommand.safeParse(body).success).toBe(false);
   });
   it('requires sufficient exact balance and distinct parties', () => {
     expect(canSendTest(quote)).toBe(true);
-    expect(canSendTest({ ...quote, ownerBalance: '9.999999999999999999' })).toBe(false);
-    expect(canSendTest({ ...quote, recipientMember: quote.ownerMember })).toBe(false);
+    expect(
+      canSendTest({ ...quote, ownerBalance: '9.999999999999999999' }),
+    ).toBe(false);
+    expect(canSendTest({ ...quote, recipientMember: quote.ownerMember })).toBe(
+      false,
+    );
     expect(canSendTest(after)).toBe(true);
   });
   it('checks both account observations exactly and refuses changes', () => {
     expect(matchesOutgoingObservation(quote, after)).toBe(true);
-    expect(matchesOutgoingObservation(quote, { ...after, ownerBalance: '90.126' })).toBe(false);
-    expect(matchesOutgoingObservation(quote, { ...after, recipientMember: 'f'.repeat(24) })).toBe(false);
-    expect(matchesRestoredObservation(quote, { ...quote, leg: 'return' })).toBe(true);
+    expect(
+      matchesOutgoingObservation(quote, { ...after, ownerBalance: '90.126' }),
+    ).toBe(false);
+    expect(
+      matchesOutgoingObservation(quote, {
+        ...after,
+        recipientMember: 'f'.repeat(24),
+      }),
+    ).toBe(false);
+    expect(matchesRestoredObservation(quote, { ...quote, leg: 'return' })).toBe(
+      true,
+    );
     expect(matchesRestoredObservation(quote, after)).toBe(false);
   });
   it('accepts only the documented matching receipt identity', () => {
-    const receipt = { id: 'response-id', senderId: quote.ownerMember, recipientId: quote.recipientMember, currencyId: quote.currency, balance: '90.125' };
-    expect(validateTestReceipt(receipt, quote)).toEqual({ responseId: 'response-id', reportedBalance: '90.125' });
+    const receipt = {
+      id: 'response-id',
+      senderId: quote.ownerMember,
+      recipientId: quote.recipientMember,
+      currencyId: quote.currency,
+      balance: '90.125',
+    };
+    expect(validateTestReceipt(receipt, quote)).toEqual({
+      responseId: 'response-id',
+      reportedBalance: '90.125',
+    });
     for (const bad of [
-      {}, { ...receipt, senderId: quote.recipientMember },
-      { ...receipt, currencyId: 'other' }, { ...receipt, recipientId: 'other' },
-    ]) expect(validateTestReceipt(bad, quote)).toBeNull();
+      {},
+      { ...receipt, senderId: quote.recipientMember },
+      { ...receipt, currencyId: 'other' },
+      { ...receipt, recipientId: 'other' },
+    ])
+      expect(validateTestReceipt(bad, quote)).toBeNull();
     expect(validateTestReceipt(receipt, after)).toBeNull();
   });
   it('blocks repeats, ambiguous sends and inconsistent records', () => {

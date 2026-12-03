@@ -36,7 +36,9 @@ describe('owner economy diagnostic route', () => {
   it('never calls the service without the owner guard', async () => {
     m.guard.mockResolvedValue(new Response(null, { status: 404 }));
     expect((await GET(new Request(url))).status).toBe(404);
-    expect((await POST(post({ action: 'prepare', leg: 'out' }))).status).toBe(404);
+    expect((await POST(post({ action: 'prepare', leg: 'out' }))).status).toBe(
+      404,
+    );
     expect(m.view).not.toHaveBeenCalled();
     expect(m.run).not.toHaveBeenCalled();
   });
@@ -44,9 +46,15 @@ describe('owner economy diagnostic route', () => {
     for (const payload of [
       { action: 'prepare', leg: 'out', amount: 500 },
       { action: 'prepare', leg: 'out', recipient: 'other' },
-      { action: 'send', quoteId: 'fake', confirmation: 'SEND 10 CHARM', reviewed: true },
+      {
+        action: 'send',
+        quoteId: 'fake',
+        confirmation: 'SEND 10 CHARM',
+        reviewed: true,
+      },
       { action: 'SPIN', amount: 10 },
-    ]) expect((await POST(post(payload))).status).toBe(400);
+    ])
+      expect((await POST(post(payload))).status).toBe(400);
     expect(m.run).not.toHaveBeenCalled();
   });
   it('passes only the authenticated owner and validated command', async () => {
