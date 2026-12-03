@@ -14,6 +14,7 @@ export const economyTestCommand = z.discriminatedUnion('action', [
     action: z.literal('send'),
     quoteId: z.uuid(),
     confirmation: z.enum(['SEND 10 CHARM', 'RETURN 10 CHARM']),
+    reviewed: z.literal(true),
   }),
 ]);
 export type EconomyTestCommand = z.infer<typeof economyTestCommand>;
@@ -107,9 +108,12 @@ export type EconomyTestStatus =
   | 'review_required';
 
 export function economyTestStatus(actions: string[]): EconomyTestStatus {
-  if (actions.includes('ECONOMY_TEST_ARM_RETURN'))
-    return actions.includes('ECONOMY_TEST_ACK_RETURN') ? 'complete' : 'review_required';
-  if (actions.includes('ECONOMY_TEST_ARM_OUT'))
-    return actions.includes('ECONOMY_TEST_ACK_OUT') ? 'outstanding' : 'review_required';
-  return 'not_started';
+  if (actions.length === 0) return 'not_started';
+  const expected = ['ECONOMY_TEST_ARM_OUT', 'ECONOMY_TEST_ACK_OUT', 'ECONOMY_TEST_ARM_RETURN', 'ECONOMY_TEST_ACK_RETURN'];
+  if (actions.length > expected.length || new Set(actions).size !== actions.length ||
+      expected.slice(0, actions.length).some(action => !actions.includes(action)))
+    return 'review_required';
+  if (actions.length === 2) return 'outstanding';
+  if (actions.length === 4) return 'complete';
+  return 'review_required';
 }
