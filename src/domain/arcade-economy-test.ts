@@ -7,6 +7,11 @@ export const economyTestCommand = z.discriminatedUnion('action', [
     action: z.literal('inspect'),
   }),
   z.strictObject({
+    action: z.literal('record_dashboard'),
+    transactionId: z.string().regex(economyTestId),
+    reviewed: z.literal(true),
+  }),
+  z.strictObject({
     action: z.literal('prepare'),
     leg: z.enum(['out', 'return']),
   }),
