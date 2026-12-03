@@ -120,11 +120,12 @@ export function summarizeTestReceipt(raw: unknown) {
     shape: inner ? 'wrapped' : outer ? 'object' : 'other',
     fields: receiptFields.map((field) => ({
       field,
-      type: !body || !Object.hasOwn(body, field)
-        ? 'missing'
-        : body[field] === null
-          ? 'null'
-          : typeof body[field],
+      type:
+        !body || !Object.hasOwn(body, field)
+          ? 'missing'
+          : body[field] === null
+            ? 'null'
+            : typeof body[field],
     })),
     conflictingEnvelope: outer?.success === false || outer?.error != null,
   };
@@ -190,10 +191,25 @@ export const transferDiagnosticSchema = z.object({
   receiptShape: z
     .object({
       shape: z.enum(['wrapped', 'object', 'other']),
-      fields: z.array(z.object({
-        field: z.enum(receiptFields),
-        type: z.enum(['missing', 'null', 'string', 'number', 'boolean', 'object', 'undefined', 'function', 'symbol', 'bigint']),
-      })).max(receiptFields.length),
+      fields: z
+        .array(
+          z.object({
+            field: z.enum(receiptFields),
+            type: z.enum([
+              'missing',
+              'null',
+              'string',
+              'number',
+              'boolean',
+              'object',
+              'undefined',
+              'function',
+              'symbol',
+              'bigint',
+            ]),
+          }),
+        )
+        .max(receiptFields.length),
       conflictingEnvelope: z.boolean(),
     })
     .nullable(),
