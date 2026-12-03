@@ -61,3 +61,15 @@ an instantaneous cancellation of a previously armed request. No real
 transactions are exercised in CI. Mocked tests are not proof of live
 permissions, provider settlement semantics or a successful round trip.
 No gameplay connection is authorized by this diagnostic.
+
+## Dashboard-only evidence
+
+When an outbound attempt is armed but lacks a provider acknowledgment, the
+owner can record the full DRIP dashboard transaction ID after a five-minute
+review hold. The owner must personally compare the direction, amount, and
+configured treasury to the displayed transaction. This appends an immutable
+owner-reviewed evidence record. It is not independent API verification or
+an acknowledgment, and it does not unlock either transfer leg. Repeating
+the same evidence is idempotent; a different ID is rejected. The control
+works with live testing disabled. Do not delete audit history or make a
+second transfer to try to recover a lost response.
