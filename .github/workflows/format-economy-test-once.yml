@@ -1,0 +1,30 @@
+name: Format economy diagnostic
+on:
+  push:
+    branches: [maintenance/arcade-economy-test-format]
+    paths: [.github/workflows/format-economy-test-once.yml]
+permissions:
+  contents: write
+jobs:
+  format:
+    if: github.ref == 'refs/heads/maintenance/arcade-economy-test-format'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Format only diagnostic files
+        run: |
+          npx --no-install prettier --write src/domain/arcade-economy-test.ts src/server/arcade-economy-test.ts src/components/arcade-economy-test.tsx src/app/api/arcade/admin-economy-test/route.ts src/app/admin/arcade/economy-test/page.tsx src/app/admin/arcade/page.tsx tests/arcade-economy-test.test.ts tests/arcade-economy-test-route.test.ts tests/arcade-economy-test-service.test.ts docs/arcade/admin-economy-test.md
+          npx --no-install prettier --check src/domain/arcade-economy-test.ts src/server/arcade-economy-test.ts src/components/arcade-economy-test.tsx src/app/api/arcade/admin-economy-test/route.ts src/app/admin/arcade/economy-test/page.tsx src/app/admin/arcade/page.tsx tests/arcade-economy-test.test.ts tests/arcade-economy-test-route.test.ts tests/arcade-economy-test-service.test.ts docs/arcade/admin-economy-test.md
+          git add -- src/domain/arcade-economy-test.ts src/server/arcade-economy-test.ts src/components/arcade-economy-test.tsx src/app/api/arcade/admin-economy-test/route.ts src/app/admin/arcade/economy-test/page.tsx src/app/admin/arcade/page.tsx tests/arcade-economy-test.test.ts tests/arcade-economy-test-route.test.ts tests/arcade-economy-test-service.test.ts docs/arcade/admin-economy-test.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! git diff --cached --quiet; then
+            git commit -m 'Format economy diagnostic with repository Prettier'
+            git push origin HEAD:refs/heads/maintenance/arcade-economy-test-format
+          fi
