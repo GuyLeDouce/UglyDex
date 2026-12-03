@@ -105,7 +105,7 @@ export function ArcadeEconomyTest() {
             <dt>Separate write credential configured</dt>
             <dd>{view.writerConfigured ? 'Yes' : 'No'}</dd>
             <dt>Round-trip state</dt>
-            <dd>{view.status.replaceAll('_', ' ')}</dd>
+            <dd>{view.status === 'complete' ? 'Both legs acknowledged; final observation pending' : view.status.replaceAll('_', ' ')}</dd>
           </dl>
           {view.status === 'review_required' && (
             <p role="alert">
@@ -155,6 +155,7 @@ export function ArcadeEconomyTest() {
                 disabled={busy || !reviewed || confirmation !== quote.confirmation || !view.enabled || !view.writerConfigured}
                 onClick={() => void request({
                   action: 'send',
+                  reviewed: true,
                   quoteId: quote.quoteId,
                   confirmation: quote.leg === 'out' ? 'SEND 10 CHARM' : 'RETURN 10 CHARM',
                 })}
