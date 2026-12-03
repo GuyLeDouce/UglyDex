@@ -83,19 +83,61 @@ export function matchesRestoredObservation(
   );
 }
 
+const receiptSchema = z.object({
+  id: z.string().min(1).max(200),
+  senderId: z.string(),
+  recipientId: z.string(),
+  currencyId: z.string(),
+  balance: z.string().regex(/^\d{1,47}(?:\.\d{1,18})?$/),
+  success: z.boolean().optional(),
+  error: z.unknown().optional(),
+  amount: z.number().optional(),
+});
+
+function objectRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+const receiptFields = [
+  'id',
+  'senderId',
+  'recipientId',
+  'currencyId',
+  'balance',
+  'success',
+  'error',
+  'amount',
+] as const;
+
+/** Store only fixed field/type labels, never raw provider text, IDs or errors. */
+export function summarizeTestReceipt(raw: unknown) {
+  const outer = objectRecord(raw);
+  const inner = objectRecord(outer?.data);
+  const body = inner ?? outer;
+  return {
+    shape: inner ? 'wrapped' : outer ? 'object' : 'other',
+    fields: receiptFields.map((field) => ({
+      field,
+      type:
+        !body || !Object.hasOwn(body, field)
+          ? 'missing'
+          : body[field] === null
+            ? 'null'
+            : typeof body[field],
+    })),
+    conflictingEnvelope: outer?.success === false || outer?.error != null,
+  };
+}
+
 export function validateTestReceipt(raw: unknown, quote: EconomyTestQuote) {
-  const parsed = z
-    .object({
-      id: z.string().min(1).max(200),
-      senderId: z.string(),
-      recipientId: z.string(),
-      currencyId: z.string(),
-      balance: z.string().regex(/^\d{1,47}(?:\.\d{1,18})?$/),
-      success: z.boolean().optional(),
-      error: z.unknown().optional(),
-      amount: z.number().optional(),
-    })
-    .safeParse(raw);
+  const outer = objectRecord(raw);
+  if (!outer || outer.success === false || outer.error != null) return null;
+  const inner = objectRecord(outer.data);
+  // A complete documented receipt may be carried in a data envelope.
+  // Never accept a generic success flag or an empty acknowledgment.
+  const parsed = receiptSchema.safeParse(inner ?? outer);
   if (!parsed.success) return null;
   const data = parsed.data;
   const sender =
@@ -104,16 +146,76 @@ export function validateTestReceipt(raw: unknown, quote: EconomyTestQuote) {
     quote.leg === 'out' ? quote.recipientMember : quote.ownerMember;
   if (
     data.success === false ||
-    (data.error !== undefined && data.error !== null) ||
+    data.error != null ||
     (data.amount !== undefined && data.amount !== economyTestAmount) ||
     data.senderId !== sender ||
     data.recipientId !== recipient ||
     data.currencyId !== quote.currency
   )
     return null;
+  if (inner) {
+    for (const field of receiptFields) {
+      if (
+        field !== 'error' &&
+        field !== 'success' &&
+        Object.hasOwn(outer, field) &&
+        outer[field] !== inner[field]
+      )
+        return null;
+    }
+    if (outer.success !== undefined && outer.success !== true) return null;
+  }
   // The documented response does not establish that id is a transaction ID.
   return { responseId: data.id, reportedBalance: data.balance };
 }
+
+export const transferDiagnosticStages = [
+  'pre_send',
+  'network',
+  'http',
+  'response_body',
+  'response_json',
+  'receipt_validation',
+  'audit_write',
+  'acknowledged',
+] as const;
+
+export type TransferDiagnosticStage = (typeof transferDiagnosticStages)[number];
+
+export const transferDiagnosticSchema = z.object({
+  leg: z.enum(['out', 'return']),
+  stage: z.enum(transferDiagnosticStages),
+  httpStatus: z.number().int().min(100).max(599).nullable(),
+  responseBytes: z.number().int().min(0).max(65536).nullable(),
+  contentType: z.enum(['json', 'other', 'missing']),
+  receiptShape: z
+    .object({
+      shape: z.enum(['wrapped', 'object', 'other']),
+      fields: z
+        .array(
+          z.object({
+            field: z.enum(receiptFields),
+            type: z.enum([
+              'missing',
+              'null',
+              'string',
+              'number',
+              'boolean',
+              'object',
+              'undefined',
+              'function',
+              'symbol',
+              'bigint',
+            ]),
+          }),
+        )
+        .max(receiptFields.length),
+      conflictingEnvelope: z.boolean(),
+    })
+    .nullable(),
+});
+
+export type TransferDiagnostic = z.infer<typeof transferDiagnosticSchema>;
 
 export type EconomyTestStatus =
   'not_started' | 'outstanding' | 'complete' | 'review_required';

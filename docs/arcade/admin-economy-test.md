@@ -73,3 +73,24 @@ an acknowledgment, and it does not unlock either transfer leg. Repeating
 the same evidence is idempotent; a different ID is rejected. The control
 works with live testing disabled. Do not delete audit history or make a
 second transfer to try to recover a lost response.
+
+## Response observability
+
+A matching HTTP 200 receipt is still required. A complete matching receipt
+inside a data envelope is also recognized, provided outer fields do not
+contradict it. A generic success response, asynchronous acknowledgment,
+empty body, conflicting identity or amount, or malformed response remains
+blocked for review. The original production response was not retained; the
+new parser is not proof that its format caused that incident.
+
+New attempts retain only sanitized diagnostic metadata: stage, HTTP status,
+bounded response size, content-type category, and presence/type of known
+receipt fields. Raw response bodies, error messages, headers and credentials
+are not retained. A diagnostic does not change the transfer state. The
+status view displays a snapshot of the shared budget and earliest next
+request time; this is not a reservation. A failed write is never retried by
+the browser. The original owner-reviewed evidence remains separate from
+automatic acknowledgments, and neither leg is unlocked by this update.
+
+Run the mocked provider tests before considering any new live diagnostic.
+Keep the existing transfer switch disabled. No gameplay access is added.

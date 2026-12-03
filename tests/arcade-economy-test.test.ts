@@ -7,6 +7,7 @@ import {
   matchesOutgoingObservation,
   matchesRestoredObservation,
   validateTestReceipt,
+  summarizeTestReceipt,
 } from '@/domain/arcade-economy-test';
 
 const quote = economyTestQuote.parse({
@@ -92,6 +93,45 @@ describe('isolated account transfer diagnostic', () => {
     ])
       expect(validateTestReceipt(bad, quote)).toBeNull();
     expect(validateTestReceipt(receipt, after)).toBeNull();
+  });
+  it('accepts complete matching wrapped receipts and rejects ambiguous envelopes', () => {
+    const receipt = {
+      id: 'response-id',
+      senderId: quote.ownerMember,
+      recipientId: quote.recipientMember,
+      currencyId: quote.currency,
+      balance: '90.125',
+    };
+    expect(
+      validateTestReceipt({ success: true, data: receipt }, quote),
+    ).toEqual(validateTestReceipt(receipt, quote));
+    for (const value of [
+      { success: true },
+      { success: false, data: receipt },
+      { error: 'conflict', data: receipt },
+      { amount: 11, data: receipt },
+      { senderId: quote.recipientMember, data: receipt },
+      { data: { ...receipt, currencyId: 'wrong' } },
+      { data: { ...receipt, error: 'conflict' } },
+      { data: { ...receipt, balance: 'invalid' } },
+    ])
+      expect(validateTestReceipt(value, quote)).toBeNull();
+  });
+  it('summarizes only known field names and types, not untrusted data', () => {
+    const safe = summarizeTestReceipt({
+      data: {
+        id: 'private-provider-value',
+        balance: '90.125',
+        token: 'private-token',
+      },
+      error: 'private-message',
+    });
+    expect(safe.shape).toBe('wrapped');
+    expect(safe.conflictingEnvelope).toBe(true);
+    expect(safe.fields).toContainEqual({ field: 'balance', type: 'string' });
+    expect(safe.fields).toContainEqual({ field: 'senderId', type: 'missing' });
+    expect(JSON.stringify(safe)).not.toContain('private');
+    expect(JSON.stringify(safe)).not.toContain('token');
   });
   it('blocks repeats, ambiguous sends and inconsistent records', () => {
     const out = 'ECONOMY_TEST_ARM_OUT';
