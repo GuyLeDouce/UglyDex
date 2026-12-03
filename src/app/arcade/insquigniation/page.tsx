@@ -21,20 +21,19 @@ export default async function Page() {
       ]
     : [];
   return (
-    <>
-      <section className="page-heading">
+    <div className="arcade-world">
+      <section className="arcade-hero">
         <p className="eyebrow">UGLY ARCADE</p>
         <h1>InSquigniation</h1>
         <p>
-          Play a native practice interview below. Your existing results are read
-          from the Arcade service. The standalone reward game and leaderboard
-          are unchanged.
+          Enter InSquignito’s office. Survive the questions and keep your dignity.
+          Practice only, using your existing UglyDex sign-in.
         </p>
       </section>
       <InsquigniationPractice available={arcadeConfigured()} />
       {!d ? (
         <section className="panel" role="status">
-          <h2>Unavailable</h2>
+          <h2>Historical game records unavailable</h2>
           <p>
             The Arcade service is not connected, so nothing is shown. No data is
             cached.
@@ -42,6 +41,8 @@ export default async function Page() {
         </section>
       ) : (
         <section className="panel">
+          <h2>Original game records</h2>
+          <p className="arcade-muted">Read-only historical results, separate from this practice interview.</p>
           <dl>
             {rows.map(([k, v]) => (
               <div key={k}>
@@ -52,6 +53,6 @@ export default async function Page() {
           </dl>
         </section>
       )}
-    </>
+    </div>
   );
 }
