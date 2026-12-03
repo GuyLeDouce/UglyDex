@@ -44,7 +44,9 @@ export function InsquigniationPractice({ available }: { available: boolean }) {
 
   const apply = useCallback((next: PracticeDto) => {
     setData(next);
-    setClock(next.run?.question ? interviewClock(next.run.question, Date.now()) : null);
+    setClock(
+      next.run?.question ? interviewClock(next.run.question, Date.now()) : null,
+    );
     setPhase(interviewPhase(next));
   }, []);
 
@@ -100,7 +102,9 @@ export function InsquigniationPractice({ available }: { available: boolean }) {
           );
         } catch {
           setPhase('unavailable');
-          setError('Could not confirm the last action. Reconnect before continuing.');
+          setError(
+            'Could not confirm the last action. Reconnect before continuing.',
+          );
         }
       } finally {
         lock.current = false;
@@ -206,12 +210,15 @@ export function InsquigniationPractice({ available }: { available: boolean }) {
               {Math.min(
                 run.currentIndex + (phase === 'question' ? 1 : 0),
                 run.interviewLength,
-              )}/{run.interviewLength}
+              )}
+              /{run.interviewLength}
             </strong>
           </div>
           <div>
             <small>Dignity</small>
-            <strong>{run.dignityRemaining}/{run.dignityStart}</strong>
+            <strong>
+              {run.dignityRemaining}/{run.dignityStart}
+            </strong>
           </div>
           <div>
             <small>Practice score</small>
@@ -219,7 +226,9 @@ export function InsquigniationPractice({ available }: { available: boolean }) {
           </div>
           <div>
             <small>Timer</small>
-            <strong className={clock && clock.seconds <= 5 ? 'interview-low' : ''}>
+            <strong
+              className={clock && clock.seconds <= 5 ? 'interview-low' : ''}
+            >
               {phase === 'question' && clock ? clock.seconds + 's' : '—'}
             </strong>
           </div>
@@ -232,8 +241,14 @@ export function InsquigniationPractice({ available }: { available: boolean }) {
         {phase === 'unavailable' && (
           <>
             <h2>Interview unavailable</h2>
-            <p>Reconnect to check your current interview before starting again.</p>
-            <button className="interview-primary" disabled={busy || !available} onClick={reload}>
+            <p>
+              Reconnect to check your current interview before starting again.
+            </p>
+            <button
+              className="interview-primary"
+              disabled={busy || !available}
+              onClick={reload}
+            >
               Reconnect
             </button>
           </>
@@ -244,11 +259,24 @@ export function InsquigniationPractice({ available }: { available: boolean }) {
             <h2>InSquignito&apos;s Ugly Interview</h2>
             <p>Prove that you&apos;re ugly enough to survive the interview.</p>
             <dl className="interview-brief">
-              <div><dt>Difficulty</dt><dd>Five escalating tiers</dd></div>
-              <div><dt>Score</dt><dd>Practice points only</dd></div>
-              <div><dt>Identity</dt><dd>Verified UglyDex owner</dd></div>
+              <div>
+                <dt>Difficulty</dt>
+                <dd>Five escalating tiers</dd>
+              </div>
+              <div>
+                <dt>Score</dt>
+                <dd>Practice points only</dd>
+              </div>
+              <div>
+                <dt>Identity</dt>
+                <dd>Verified UglyDex owner</dd>
+              </div>
             </dl>
-            <button className="interview-primary" disabled={busy} onClick={start}>
+            <button
+              className="interview-primary"
+              disabled={busy}
+              onClick={start}
+            >
               {busy ? 'Opening file…' : 'Start practice interview'}
             </button>
           </>
@@ -258,11 +286,16 @@ export function InsquigniationPractice({ available }: { available: boolean }) {
             <div className="interview-question-meta">
               <span>{question.tierLabel}</span>
               <span>{question.category}</span>
-              <strong>+{fmt(clock?.points ?? question.rewardPoints)} pts</strong>
+              <strong>
+                +{fmt(clock?.points ?? question.rewardPoints)} pts
+              </strong>
             </div>
             {clock && (
               <div className="interview-timer-track" aria-hidden="true">
-                <div className={clock.seconds <= 5 ? 'interview-timer-low' : ''} style={{ width: clock.percent + '%' }} />
+                <div
+                  className={clock.seconds <= 5 ? 'interview-timer-low' : ''}
+                  style={{ width: clock.percent + '%' }}
+                />
               </div>
             )}
             <h2>{question.prompt}</h2>
@@ -280,7 +313,11 @@ export function InsquigniationPractice({ available }: { available: boolean }) {
               ))}
             </div>
             {clock?.expired && (
-              <button className="interview-primary" disabled={busy} onClick={() => answer(null)}>
+              <button
+                className="interview-primary"
+                disabled={busy}
+                onClick={() => answer(null)}
+              >
                 Resolve expired question
               </button>
             )}
@@ -290,32 +327,62 @@ export function InsquigniationPractice({ available }: { available: boolean }) {
           <>
             {fb ? (
               <>
-                <p className={'interview-stamp ' + (fb.wasCorrect ? 'interview-good' : 'interview-bad')}>
-                  {fb.wasCorrect ? 'CORRECT' : fb.timedOut ? 'TIME EXPIRED' : 'INCORRECT'}
+                <p
+                  className={
+                    'interview-stamp ' +
+                    (fb.wasCorrect ? 'interview-good' : 'interview-bad')
+                  }
+                >
+                  {fb.wasCorrect
+                    ? 'CORRECT'
+                    : fb.timedOut
+                      ? 'TIME EXPIRED'
+                      : 'INCORRECT'}
                 </p>
                 <h2>{fb.roast}</h2>
                 <p>{fb.explanation}</p>
-                <p>Correct answer: <strong>{fb.correctAnswerText}</strong></p>
+                <p>
+                  Correct answer: <strong>{fb.correctAnswerText}</strong>
+                </p>
                 <p className="interview-delta">
-                  {fb.pointsAdded > 0 && <strong>+{fmt(fb.pointsAdded)} practice points</strong>}
-                  {fb.dignityLost > 0 && <strong className="interview-bad">−{fb.dignityLost} dignity</strong>}
+                  {fb.pointsAdded > 0 && (
+                    <strong>+{fmt(fb.pointsAdded)} practice points</strong>
+                  )}
+                  {fb.dignityLost > 0 && (
+                    <strong className="interview-bad">
+                      −{fb.dignityLost} dignity
+                    </strong>
+                  )}
                 </p>
               </>
             ) : (
               <>
                 <h2>Interview checkpoint recovered</h2>
-                <p>Your previous answer has already been processed. Continue from your saved in-session checkpoint.</p>
+                <p>
+                  Your previous answer has already been processed. Continue from
+                  your saved in-session checkpoint.
+                </p>
               </>
             )}
             <button
               className="interview-primary"
               disabled={busy}
-              onClick={() => data?.final || run?.status !== 'active' ? showFinal() : advance('continue')}
+              onClick={() =>
+                data?.final || run?.status !== 'active'
+                  ? showFinal()
+                  : advance('continue')
+              }
             >
-              {data?.final || run?.status !== 'active' ? 'View stamped file' : 'Next question'}
+              {data?.final || run?.status !== 'active'
+                ? 'View stamped file'
+                : 'Next question'}
             </button>
             {data?.cashoutAvailable && run?.status === 'active' && (
-              <button className="interview-secondary" disabled={busy} onClick={() => advance('cashout')}>
+              <button
+                className="interview-secondary"
+                disabled={busy}
+                onClick={() => advance('cashout')}
+              >
                 End interview with {fmt(run.score)} practice points
               </button>
             )}
@@ -323,27 +390,64 @@ export function InsquigniationPractice({ available }: { available: boolean }) {
         )}
         {phase === 'ended' && run && (
           <>
-            <p className="interview-stamp">{run.resultType || 'INTERVIEW COMPLETE'}</p>
+            <p className="interview-stamp">
+              {run.resultType || 'INTERVIEW COMPLETE'}
+            </p>
             <h2>{run.rankTitle || 'Interview over'}</h2>
             {data?.endCopy && <p>{data.endCopy}</p>}
             <dl className="interview-brief">
-              <div><dt>Final practice score</dt><dd>{fmt(run.finalScore)}</dd></div>
-              <div><dt>Correct</dt><dd>{run.correctCount}</dd></div>
-              <div><dt>Incorrect</dt><dd>{run.wrongCount}</dd></div>
+              <div>
+                <dt>Final practice score</dt>
+                <dd>{fmt(run.finalScore)}</dd>
+              </div>
+              <div>
+                <dt>Correct</dt>
+                <dd>{run.correctCount}</dd>
+              </div>
+              <div>
+                <dt>Incorrect</dt>
+                <dd>{run.wrongCount}</dd>
+              </div>
             </dl>
-            <button className="interview-primary" disabled={busy} onClick={start}>Practice again</button>
-            <button className="interview-secondary" onClick={() => { setData(null); setClock(null); setPhase('idle'); setError(''); }}>Return to menu</button>
+            <button
+              className="interview-primary"
+              disabled={busy}
+              onClick={start}
+            >
+              Practice again
+            </button>
+            <button
+              className="interview-secondary"
+              onClick={() => {
+                setData(null);
+                setClock(null);
+                setPhase('idle');
+                setError('');
+              }}
+            >
+              Return to menu
+            </button>
           </>
         )}
-        {(phase === 'question' || phase === 'feedback') && run?.status === 'active' && (
-          <button className="interview-secondary" disabled={busy} onClick={() => advance('abandon')}>
-            Leave interview
-          </button>
+        {(phase === 'question' || phase === 'feedback') &&
+          run?.status === 'active' && (
+            <button
+              className="interview-secondary"
+              disabled={busy}
+              onClick={() => advance('abandon')}
+            >
+              Leave interview
+            </button>
+          )}
+        {error && (
+          <p role="alert" className="interview-error">
+            {error}
+          </p>
         )}
-        {error && <p role="alert" className="interview-error">{error}</p>}
         {busy && <p role="status">Processing applicant file…</p>}
         <p className="interview-note">
-          Practice scores have no value. No CHARM, prizes or payouts. Active interviews are held in the Arcade service and may be lost on restart.
+          Practice scores have no value. No CHARM, prizes or payouts. Active
+          interviews are held in the Arcade service and may be lost on restart.
         </p>
       </div>
     </section>

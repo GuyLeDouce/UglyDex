@@ -26,8 +26,8 @@ export default async function Page() {
         <p className="eyebrow">UGLY ARCADE</p>
         <h1>InSquigniation</h1>
         <p>
-          Enter InSquignito’s office. Survive the questions and keep your dignity.
-          Practice only, using your existing UglyDex sign-in.
+          Enter InSquignito’s office. Survive the questions and keep your
+          dignity. Practice only, using your existing UglyDex sign-in.
         </p>
       </section>
       <InsquigniationPractice available={arcadeConfigured()} />
@@ -42,7 +42,9 @@ export default async function Page() {
       ) : (
         <section className="panel">
           <h2>Original game records</h2>
-          <p className="arcade-muted">Read-only historical results, separate from this practice interview.</p>
+          <p className="arcade-muted">
+            Read-only historical results, separate from this practice interview.
+          </p>
           <dl>
             {rows.map(([k, v]) => (
               <div key={k}>
