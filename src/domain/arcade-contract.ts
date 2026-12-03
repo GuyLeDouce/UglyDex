@@ -230,6 +230,7 @@ export type PracticeQuestion = {
   prompt: string;
   options: { id: string; text: string }[];
   rewardPoints: number;
+  rewardGraceSeconds?: number;
   timerSeconds: number | null;
   startedAt: string | null;
   expiresAt: string | null;
@@ -326,6 +327,7 @@ function question(v: unknown): PracticeQuestion | null | undefined {
     prompt: localized(q.prompt, 1200) as string,
     options: options as { id: string; text: string }[],
     rewardPoints: num(q.reward) ?? 0,
+    rewardGraceSeconds: num(q.rewardGraceSeconds, 3600) ?? undefined,
     timerSeconds: timer,
     startedAt,
     expiresAt,
