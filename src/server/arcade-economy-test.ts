@@ -9,6 +9,9 @@ import {
   matchesOutgoingObservation,
   matchesRestoredObservation,
   validateTestReceipt,
+  summarizeTestReceipt,
+  transferDiagnosticSchema,
+  type TransferDiagnostic,
   type EconomyTestQuote,
   type EconomyTestCommand,
   type TestLeg,
@@ -260,7 +263,40 @@ export async function economyTestView(access: ArcadeAccess) {
         })
       : [];
   const review = dashboardSchema.safeParse(reviewRows[0]?.detail);
+  const state = await db().dripSyncState.findUnique({
+    where: { realmId: c.realm },
+    select: { month: true, monthRequests: true, nextRequestAt: true },
+  });
+  const budgetAvailable = state
+    ? dripBudget(state, new Date(), c.rpm).allowed
+    : false;
+  const failureRows = sameOwner && initial
+    ? await db().operationalAudit.findMany({
+        where: {
+          subject: c.subject,
+          action: { in: ['ECONOMY_TEST_DIAGNOSTIC_OUT', 'ECONOMY_TEST_DIAGNOSTIC_RETURN'] },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 2,
+        select: { detail: true, createdAt: true },
+      })
+    : [];
+  const diagnosticRows = [
+    ...failureRows,
+    ...rows.filter((row) => row.action.startsWith('ECONOMY_TEST_ACK_')).map((row) => ({
+      createdAt: row.createdAt,
+      detail: row.detail && typeof row.detail === 'object' && !Array.isArray(row.detail)
+        ? row.detail.diagnostic
+        : null,
+    })),
+  ].sort((a, b) => +b.createdAt - +a.createdAt);
+  const diagnostic = sameOwner
+    ? transferDiagnosticSchema.safeParse(diagnosticRows[0]?.detail)
+    : null;
   return {
+    nextRequestAt: state?.nextRequestAt.toISOString() ?? null,
+    budgetAvailable,
+    lastDiagnostic: diagnostic?.success ? diagnostic.data : null,
     dashboardReview: review.success ? review.data : null,
     enabled: c.enabled,
     recipientConfigured: economyTestId.test(c.recipient),
@@ -383,6 +419,14 @@ async function send(
   // outcome leaves the leg blocked; no retry, alternate route or auto-return.
   const sender = q.leg === 'out' ? q.ownerMember : q.recipientMember;
   const recipient = q.leg === 'out' ? q.recipientMember : q.ownerMember;
+  const diagnostic: TransferDiagnostic = {
+    leg: q.leg,
+    stage: 'pre_send',
+    httpStatus: null,
+    responseBytes: null,
+    contentType: 'missing',
+    receiptShape: null,
+  };
   try {
     const current = config();
     const checked = await verifiedOwner(access, current);
@@ -396,6 +440,7 @@ async function send(
       Date.parse(q.expiresAt) <= Date.now()
     )
       fail('TEST_CHANGED_AFTER_ARM');
+    diagnostic.stage = 'network';
     const response = await fetch(
       DRIP_BASE + '/realms/' + c.realm + '/members/' + sender + '/transfer',
       {
@@ -415,6 +460,14 @@ async function send(
         }),
       },
     );
+    diagnostic.stage = 'http';
+    diagnostic.httpStatus = response.status;
+    const contentType = response.headers.get('content-type');
+    diagnostic.contentType = !contentType
+      ? 'missing'
+      : contentType.toLowerCase().includes('json')
+        ? 'json'
+        : 'other';
     const rate = rateHeaders(response.headers);
     const backoff = Math.max(
       rate.retryAt ?? 0,
@@ -428,22 +481,53 @@ async function send(
         where: { realmId: c.realm, nextRequestAt: { lt: new Date(backoff) } },
         data: { nextRequestAt: new Date(backoff) },
       });
-    const raw =
-      response.status === 200 ? await readCapped(response, 65536) : null;
+    if (response.status !== 200) {
+      await response.body?.cancel().catch(() => {});
+      fail('PROVIDER_ACK_REQUIRED');
+    }
+    diagnostic.stage = 'response_body';
+    const raw = await readCapped(response, 65536);
+    if (raw === null) fail('PROVIDER_ACK_REQUIRED');
+    diagnostic.responseBytes = Buffer.byteLength(raw, 'utf8');
     if (!raw) fail('PROVIDER_ACK_REQUIRED');
-    const receipt = validateTestReceipt(parseDripJson(raw), q);
+    diagnostic.stage = 'response_json';
+    const parsed = parseDripJson(raw);
+    diagnostic.stage = 'receipt_validation';
+    diagnostic.receiptShape = transferDiagnosticSchema.shape.receiptShape.parse(
+      summarizeTestReceipt(parsed),
+    );
+    const receipt = validateTestReceipt(parsed, q);
     if (!receipt) fail('PROVIDER_RECEIPT_MISMATCH');
+    diagnostic.stage = 'audit_write';
     await db().operationalAudit.create({
       data: {
         actor: 'collector:' + access.collectorId,
         subject: c.subject,
         action: actionFor('ACK', q.leg),
-        detail: { ...receipt, amount: economyTestAmount },
+        detail: {
+          ...receipt,
+          amount: economyTestAmount,
+          diagnostic: { ...diagnostic, stage: 'acknowledged' },
+        },
       },
     });
   } catch {
-    // Do not record a false failure or retry even on HTTP rejection: the
-    // conservative one-shot diagnostic requires human review after arming.
+    // Never save raw bodies, provider error messages, credentials or headers.
+    // This audit record is not an acknowledgment and cannot unlock a leg.
+    const safe = transferDiagnosticSchema.parse(diagnostic);
+    try {
+      await db().operationalAudit.create({
+        data: {
+          actor: 'collector:' + access.collectorId,
+          subject: c.subject,
+          action: actionFor('DIAGNOSTIC', q.leg),
+          detail: safe,
+        },
+      });
+    } catch {
+      // If the database is unavailable, the durable arm still blocks replay.
+      console.warn(JSON.stringify({ event: 'arcade.transfer_review', ...safe }));
+    }
     fail('TRANSFER_OUTCOME_REVIEW_REQUIRED');
   }
   return economyTestView(access);
