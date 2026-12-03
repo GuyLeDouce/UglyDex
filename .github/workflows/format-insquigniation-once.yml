@@ -1,0 +1,30 @@
+name: Format InSquigniation repair
+on:
+  push:
+    branches: [maintenance/insquigniation-format]
+    paths: [.github/workflows/format-insquigniation-once.yml]
+permissions:
+  contents: write
+jobs:
+  format:
+    if: github.ref == 'refs/heads/maintenance/insquigniation-format'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Format only changed interview files
+        run: |
+          npx --no-install prettier --write src/components/insquigniation-practice.tsx src/domain/insquigniation-view.ts src/domain/arcade-contract.ts src/app/arcade/arcade.css src/app/arcade/insquigniation/page.tsx tests/arcade-insquigniation-view.test.ts
+          npx --no-install prettier --check src/components/insquigniation-practice.tsx src/domain/insquigniation-view.ts src/domain/arcade-contract.ts src/app/arcade/arcade.css src/app/arcade/insquigniation/page.tsx tests/arcade-insquigniation-view.test.ts
+          git add -- src/components/insquigniation-practice.tsx src/domain/insquigniation-view.ts src/domain/arcade-contract.ts src/app/arcade/arcade.css src/app/arcade/insquigniation/page.tsx tests/arcade-insquigniation-view.test.ts
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! git diff --cached --quiet; then
+            git commit -m 'Format InSquigniation repair with repository Prettier'
+            git push origin HEAD:refs/heads/maintenance/insquigniation-format
+          fi
