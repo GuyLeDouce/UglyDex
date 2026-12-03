@@ -53,7 +53,7 @@ jobs:
       - run: node --check public/arcade/maw/client.js
       - run: npm run lint
       - run: npm run typecheck
-      - run: npx vitest run tests/arcade-bridge.test.ts tests/arcade-practice.test.ts tests/arcade-wallet.test.ts tests/arcade-wallet-refresh.test.ts tests/arcade-charm-live.test.ts tests/drip-reviewed-bootstrap.test.ts tests/drip-alignment.test.ts tests/arcade-practice-ledger.test.ts tests/arcade-practice-wallet-route.test.ts tests/arcade-insquigniation-view.test.ts tests/arcade-economy-test.test.ts
+      - run: npx vitest run tests/arcade-bridge.test.ts tests/arcade-practice.test.ts tests/arcade-wallet.test.ts tests/arcade-wallet-refresh.test.ts tests/arcade-charm-live.test.ts tests/drip-reviewed-bootstrap.test.ts tests/drip-alignment.test.ts tests/arcade-practice-ledger.test.ts tests/arcade-practice-wallet-route.test.ts tests/arcade-insquigniation-view.test.ts tests/arcade-economy-test.test.ts tests/arcade-economy-test-route.test.ts
       - run: npx tsx --conditions=react-server scripts/test-arcade-ledger-db.ts
       - run: npx playwright install --with-deps chromium
       - run: node scripts/test-arcade-maw-ui.mjs
