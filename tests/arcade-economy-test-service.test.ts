@@ -291,3 +291,64 @@ describe('owner-reviewed dashboard evidence is not a transfer acknowledgment', (
     expect(rows.some((r) => r.action === 'ECONOMY_TEST_ACK_OUT')).toBe(false);
   });
 });
+
+describe('sanitized provider response diagnostics', () => {
+  it('records a matching complete wrapped response with exact numeric balance', async () => {
+    fetcher.mockResolvedValueOnce(new Response(JSON.stringify({
+      success: true,
+      data: { id: 'provider-response', senderId: sender, recipientId: recipient, currencyId: currency, balance: 90 },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    const result = await runEconomyTest(owner, request);
+    expect(result).toMatchObject({
+      status: 'outstanding',
+      lastDiagnostic: { stage: 'acknowledged', httpStatus: 200, receiptShape: { shape: 'wrapped' } },
+    });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [202, '{"success":true}', 'http'],
+    [403, '{"error":"private-provider-message"}', 'http'],
+    [200, '', 'response_body'],
+    [200, 'not-json', 'response_json'],
+    [200, '{"success":true,"secret":"private-provider-message"}', 'receipt_validation'],
+  ])('keeps HTTP %s ambiguous outcomes locked (%s)', async (status, body, stage) => {
+    fetcher.mockResolvedValueOnce(new Response(body, { status }));
+    await expect(runEconomyTest(owner, request)).rejects.toThrow(
+      'TRANSFER_OUTCOME_REVIEW_REQUIRED',
+    );
+    const result = await runEconomyTest(owner, { action: 'inspect' });
+    expect(result).toMatchObject({
+      status: 'review_required',
+      lastDiagnostic: { stage, httpStatus: status },
+    });
+    expect(JSON.stringify(rows)).not.toContain('private-provider-message');
+    expect(JSON.stringify(rows)).not.toContain('fixture-not-a-real-key');
+    await expect(runEconomyTest(owner, request)).rejects.toThrow(
+      'QUOTE_INVALID_OR_ALREADY_USED',
+    );
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(rows.some((row) => row.action === 'ECONOMY_TEST_ACK_OUT')).toBe(false);
+  });
+
+  it('records a network error without storing its raw message', async () => {
+    fetcher.mockRejectedValueOnce(Error('private-provider-message'));
+    await expect(runEconomyTest(owner, request)).rejects.toThrow(
+      'TRANSFER_OUTCOME_REVIEW_REQUIRED',
+    );
+    expect(await runEconomyTest(owner, { action: 'inspect' })).toMatchObject({
+      status: 'review_required',
+      lastDiagnostic: { stage: 'network', httpStatus: null },
+    });
+    expect(JSON.stringify(rows)).not.toContain('private-provider-message');
+  });
+
+  it('reports the current shared budget without touching the provider', async () => {
+    budget.nextRequestAt = new Date(Date.now() + 60000);
+    expect(await runEconomyTest(owner, { action: 'inspect' })).toMatchObject({
+      budgetAvailable: false,
+      nextRequestAt: budget.nextRequestAt.toISOString(),
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});

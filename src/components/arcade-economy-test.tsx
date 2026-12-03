@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import type {
   EconomyTestCommand,
   EconomyTestStatus,
+  TransferDiagnostic,
 } from '@/domain/arcade-economy-test';
 
 type Quote = {
@@ -24,6 +25,9 @@ type View = {
   status: EconomyTestStatus;
   records: { action: string; time: string }[];
   quote?: Quote;
+  nextRequestAt?: string | null;
+  budgetAvailable?: boolean;
+  lastDiagnostic?: TransferDiagnostic | null;
   dashboardReview?: { transactionId: string; armedAt: string } | null;
   restored?: boolean;
   ownerBalance?: string;
@@ -84,8 +88,22 @@ export function ArcadeEconomyTest() {
         errors[code] ??
           'Diagnostic unavailable. Refresh status before taking another action.',
       );
-      // Never retry a write after a failed or lost response.
+      // Only refresh the read-only status, never repeat a failed write.
       setView(null);
+      if (
+        code === 'DRIP_BUDGET_WAIT' ||
+        code === 'TRANSFER_OUTCOME_REVIEW_REQUIRED'
+      ) {
+        try {
+          const status = await fetch(endpoint, {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          });
+          if (status.ok) setView((await status.json()) as View);
+        } catch {
+          // The original error remains visible.
+        }
+      }
     } finally {
       lock.current = false;
       setBusy(false);
@@ -124,6 +142,46 @@ export function ArcadeEconomyTest() {
                 : view.status.replaceAll('_', ' ')}
             </dd>
           </dl>
+          <p>
+            DRIP request budget at last observation:{' '}
+            {view.budgetAvailable ? 'Available' : 'Unavailable'}.
+            {view.nextRequestAt && (
+              <> Earliest next request: {new Date(view.nextRequestAt).toLocaleString()}.</>
+            )}
+            {' '}Background synchronization may change availability.
+            Refresh status to update this observation.
+          </p>
+          {view.lastDiagnostic ? (
+            <div>
+              <h3>Last provider response diagnostic</h3>
+              <dl>
+                <dt>Leg</dt>
+                <dd>{view.lastDiagnostic.leg}</dd>
+                <dt>Stage</dt>
+                <dd>{view.lastDiagnostic.stage.replaceAll('_', ' ')}</dd>
+                <dt>HTTP status</dt>
+                <dd>{view.lastDiagnostic.httpStatus ?? 'Not observed'}</dd>
+                <dt>Response size</dt>
+                <dd>{view.lastDiagnostic.responseBytes ?? 'Not observed'}</dd>
+                <dt>Content type</dt>
+                <dd>{view.lastDiagnostic.contentType}</dd>
+              </dl>
+              {view.lastDiagnostic.receiptShape && (
+                <p>
+                  Receipt shape: {view.lastDiagnostic.receiptShape.shape}.
+                  {' '}{view.lastDiagnostic.receiptShape.fields.map((field) =>
+                    field.field + ': ' + field.type
+                  ).join('; ')}
+                </p>
+              )}
+              <p>Only sanitized metadata is shown, never provider secrets.</p>
+            </div>
+          ) : view.status === 'review_required' ? (
+            <p>
+              No detailed provider response was retained for the original
+              attempt. The recorded dashboard evidence remains available.
+            </p>
+          ) : null}
           {view.status === 'review_required' && (
             <p role="alert">
               An attempt is blocked for review. No further transfer is allowed.
