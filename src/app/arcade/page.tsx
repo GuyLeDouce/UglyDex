@@ -127,8 +127,8 @@ export default async function ArcadePage() {
               </div>
               <h3>Enter the Maw</h3>
               <p>
-                Descend beneath Ugly City. Discover portals, mutation wilds
-                and recovered portraits in non-redeemable practice mode.
+                Descend beneath Ugly City. Discover portals, mutation wilds and
+                recovered portraits in non-redeemable practice mode.
               </p>
               <Link className="lobby-play" href="/arcade/enter-the-maw">
                 Open the Maw <span aria-hidden="true">→</span>
