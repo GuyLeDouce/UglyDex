@@ -237,3 +237,57 @@ describe('standalone live-request safeguard with mocked DRIP', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('owner-reviewed dashboard evidence is not a transfer acknowledgment', () => {
+  const evidence = {
+    action: 'record_dashboard',
+    reviewed: true,
+    transactionId: 'f'.repeat(24),
+  } as const;
+
+  it('rejects evidence before an attempt and during the review hold', async () => {
+    await expect(runEconomyTest(owner, evidence)).rejects.toThrow(
+      'TEST_STATE_BLOCKED',
+    );
+    fetcher.mockRejectedValueOnce(Error('connection interrupted'));
+    await expect(runEconomyTest(owner, request)).rejects.toThrow(
+      'TRANSFER_OUTCOME_REVIEW_REQUIRED',
+    );
+    await expect(runEconomyTest(owner, evidence)).rejects.toThrow(
+      'DASHBOARD_REVIEW_BLOCKED',
+    );
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('records evidence once while keeping outbound and return locked', async () => {
+    fetcher.mockRejectedValueOnce(Error('connection interrupted'));
+    await expect(runEconomyTest(owner, request)).rejects.toThrow(
+      'TRANSFER_OUTCOME_REVIEW_REQUIRED',
+    );
+    const arm = rows.find((r) => r.action === 'ECONOMY_TEST_ARM_OUT')!;
+    arm.createdAt = new Date(Date.now() - 6 * 60000);
+    process.env.ARCADE_ECONOMY_TEST_ENABLED = '0';
+    const result = await runEconomyTest(owner, evidence);
+    expect(result).toMatchObject({
+      status: 'review_required',
+      dashboardReview: { transactionId: evidence.transactionId },
+    });
+    await runEconomyTest(owner, evidence);
+    expect(
+      rows.filter((r) => r.action === 'ECONOMY_TEST_DASHBOARD_REVIEW_OUT'),
+    ).toHaveLength(1);
+    await expect(
+      runEconomyTest(owner, { ...evidence, transactionId: '1'.repeat(24) }),
+    ).rejects.toThrow('DASHBOARD_REVIEW_BLOCKED');
+    process.env.ARCADE_ECONOMY_TEST_ENABLED = '1';
+    await expect(runEconomyTest(owner, request)).rejects.toThrow(
+      'QUOTE_INVALID_OR_ALREADY_USED',
+    );
+    await expect(
+      runEconomyTest(owner, { action: 'prepare', leg: 'return' }),
+    ).rejects.toThrow('TEST_STATE_BLOCKED');
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(m.read).not.toHaveBeenCalled();
+    expect(rows.some((r) => r.action === 'ECONOMY_TEST_ACK_OUT')).toBe(false);
+  });
+});

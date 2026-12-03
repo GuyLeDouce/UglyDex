@@ -24,6 +24,7 @@ type View = {
   status: EconomyTestStatus;
   records: { action: string; time: string }[];
   quote?: Quote;
+  dashboardReview?: { transactionId: string; armedAt: string } | null;
   restored?: boolean;
   ownerBalance?: string;
   recipientBalance?: string;
@@ -44,6 +45,8 @@ const errors: Record<string, string> = {
     'The observed balances do not match the expected change. Review the original transaction in DRIP.',
   QUOTE_INVALID_OR_ALREADY_USED:
     'The quote has expired or the test state has changed. Refresh status.',
+  DASHBOARD_REVIEW_BLOCKED:
+    'The saved attempt does not qualify for this review or already has different evidence.',
   INSUFFICIENT_TEST_BALANCE:
     'The sending account does not have the required balance.',
 };
@@ -54,6 +57,7 @@ export function ArcadeEconomyTest() {
   const [error, setError] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [reviewed, setReviewed] = useState(false);
+  const [transactionId, setTransactionId] = useState('');
   const lock = useRef(false);
 
   const request = useCallback(async (command?: EconomyTestCommand) => {
@@ -126,6 +130,59 @@ export function ArcadeEconomyTest() {
               Inspect the authoritative DRIP records before taking any action.
             </p>
           )}
+          {view.status === 'review_required' && view.dashboardReview && (
+            <p>
+              Owner-reviewed outbound DRIP record:{' '}
+              <code>{view.dashboardReview.transactionId}</code>. This is not an
+              API acknowledgment. The transfer lock remains in place.
+            </p>
+          )}
+          {view.status === 'review_required' &&
+            !view.dashboardReview &&
+            view.records.length === 1 &&
+            view.records[0].action === 'ECONOMY_TEST_ARM_OUT' && (
+              <div>
+                <h3>Record dashboard evidence</h3>
+                <label>
+                  DRIP transaction ID
+                  <input
+                    type="text"
+                    value={transactionId}
+                    onChange={(e) => {
+                      setTransactionId(e.target.value.trim());
+                      setReviewed(false);
+                    }}
+                    maxLength={24}
+                    autoComplete="off"
+                  />
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={reviewed}
+                    onChange={(e) => setReviewed(e.target.checked)}
+                  />{' '}
+                  I reviewed the 10 CHARM outbound transfer from my account to
+                  the configured treasury in DRIP.
+                </label>
+                <button
+                  className="button"
+                  disabled={
+                    busy || !reviewed || !/^[a-f0-9]{24}$/i.test(transactionId)
+                  }
+                  onClick={() =>
+                    void request({
+                      action: 'record_dashboard',
+                      transactionId,
+                      reviewed: true,
+                    })
+                  }
+                >
+                  Record evidence only
+                </button>
+                <p>No transfer will be sent or unlocked.</p>
+              </div>
+            )}
           {!quote &&
             view.recipientConfigured &&
             view.status === 'not_started' && (

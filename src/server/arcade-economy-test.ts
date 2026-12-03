@@ -158,6 +158,78 @@ async function records(c: Config) {
   });
 }
 
+const dashboardAction = 'ECONOMY_TEST_DASHBOARD_REVIEW_OUT';
+const dashboardSchema = z.object({
+  transactionId: z.string().regex(economyTestId),
+  source: z.literal('OWNER_REVIEWED_DRIP_DASHBOARD'),
+  armedAt: z.string().datetime(),
+});
+
+async function recordDashboardReview(
+  access: ArcadeAccess,
+  c: Config,
+  cmd: Extract<EconomyTestCommand, { action: 'record_dashboard' }>,
+) {
+  await assertDeploymentBinding();
+  const current = await arcadeAccess();
+  if (
+    current?.collectorId !== access.collectorId ||
+    current.discordId !== access.discordId
+  )
+    fail('OWNER_SESSION_REQUIRED');
+  await db().$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${c.subject},0))`;
+    const rows = await tx.operationalAudit.findMany({
+      where: {
+        subject: c.subject,
+        action: { in: [...armActions, dashboardAction] },
+      },
+    });
+    const arms = rows.filter((r) => armActions.includes(r.action));
+    if (arms.length !== 1 || arms[0].action !== 'ECONOMY_TEST_ARM_OUT')
+      fail('TEST_STATE_BLOCKED');
+    const arm = arms[0];
+    const prior = economyTestQuote.parse(arm.detail);
+    if (
+      prior.ownerDiscord !== access.discordId ||
+      prior.realm !== c.realm ||
+      prior.currency !== c.currency ||
+      prior.recipientMember !== c.recipient ||
+      Date.now() - +arm.createdAt < 5 * 60000
+    )
+      fail('DASHBOARD_REVIEW_BLOCKED');
+    const existing = rows.find((r) => r.action === dashboardAction);
+    const transactionId = cmd.transactionId.toLowerCase();
+    if (existing) {
+      if (
+        dashboardSchema.parse(existing.detail).transactionId !== transactionId
+      )
+        fail('DASHBOARD_REVIEW_BLOCKED');
+      return;
+    }
+    await tx.operationalAudit.create({
+      data: {
+        actor: 'collector:' + access.collectorId,
+        subject: c.subject,
+        action: dashboardAction,
+        detail: {
+          transactionId,
+          source: 'OWNER_REVIEWED_DRIP_DASHBOARD',
+          armedAt: arm.createdAt.toISOString(),
+          amount: economyTestAmount,
+          direction: 'OWNER_TO_TREASURY',
+          senderMember: prior.ownerMember,
+          recipientMember: prior.recipientMember,
+          currency: prior.currency,
+          realm: prior.realm,
+        },
+      },
+    });
+  });
+  // This is evidence, not an API acknowledgment. It must never unlock a send.
+  return economyTestView(access);
+}
+
 function safeQuote(q: EconomyTestQuote, quoteId: string) {
   return {
     quoteId,
@@ -180,7 +252,16 @@ export async function economyTestView(access: ArcadeAccess) {
   const prior = economyTestQuote.safeParse(initial?.detail);
   const sameOwner =
     !initial || (prior.success && prior.data.ownerDiscord === access.discordId);
+  const reviewRows =
+    sameOwner && initial
+      ? await db().operationalAudit.findMany({
+          where: { subject: c.subject, action: { in: [dashboardAction] } },
+          select: { action: true, detail: true, createdAt: true },
+        })
+      : [];
+  const review = dashboardSchema.safeParse(reviewRows[0]?.detail);
   return {
+    dashboardReview: review.success ? review.data : null,
     enabled: c.enabled,
     recipientConfigured: economyTestId.test(c.recipient),
     writerConfigured: !!c.key,
@@ -189,7 +270,10 @@ export async function economyTestView(access: ArcadeAccess) {
       ? economyTestStatus(rows.map((r) => r.action))
       : 'review_required',
     records: sameOwner
-      ? rows.map((r) => ({ action: r.action, time: r.createdAt.toISOString() }))
+      ? [...rows, ...reviewRows].map((r) => ({
+          action: r.action,
+          time: r.createdAt.toISOString(),
+        }))
       : [],
   };
 }
@@ -398,6 +482,8 @@ export async function runEconomyTest(
       recipientBalance: current.recipientBalance,
     };
   }
+  if (cmd.action === 'record_dashboard')
+    return recordDashboardReview(access, c, cmd);
   if (cmd.action === 'prepare') return prepare(access, c, cmd.leg);
   return send(access, c, cmd);
 }
