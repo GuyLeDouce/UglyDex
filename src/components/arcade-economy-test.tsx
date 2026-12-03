@@ -27,6 +27,7 @@ type View = {
   quote?: Quote;
   nextRequestAt?: string | null;
   budgetAvailable?: boolean;
+  monthlyBudgetExhausted?: boolean;
   lastDiagnostic?: TransferDiagnostic | null;
   dashboardReview?: { transactionId: string; armedAt: string } | null;
   restored?: boolean;
@@ -145,7 +146,8 @@ export function ArcadeEconomyTest() {
           <p>
             DRIP request budget at last observation:{' '}
             {view.budgetAvailable ? 'Available' : 'Unavailable'}.
-            {view.nextRequestAt && (
+            {view.monthlyBudgetExhausted && ' Monthly request limit reached.'}
+            {!view.monthlyBudgetExhausted && view.nextRequestAt && (
               <> Earliest next request: {new Date(view.nextRequestAt).toLocaleString()}.</>
             )}
             {' '}Background synchronization may change availability.

@@ -16,7 +16,7 @@ import {
   type EconomyTestCommand,
   type TestLeg,
 } from '@/domain/arcade-economy-test';
-import { dripBudget } from '@/domain/charm';
+import { DRIP_MONTHLY_BUDGET, dripBudget } from '@/domain/charm';
 import {
   DRIP_BASE,
   exactDripMembers,
@@ -267,9 +267,9 @@ export async function economyTestView(access: ArcadeAccess) {
     where: { realmId: c.realm },
     select: { month: true, monthRequests: true, nextRequestAt: true },
   });
-  const budgetAvailable = state
-    ? dripBudget(state, new Date(), c.rpm).allowed
-    : false;
+  const now = new Date();
+  const budgetAvailable = state ? dripBudget(state, now, c.rpm).allowed : false;
+  const monthlyBudgetExhausted = !!state && state.month === now.toISOString().slice(0, 7) && state.monthRequests >= DRIP_MONTHLY_BUDGET;
   const failureRows = sameOwner && initial
     ? await db().operationalAudit.findMany({
         where: {
@@ -296,6 +296,7 @@ export async function economyTestView(access: ArcadeAccess) {
   return {
     nextRequestAt: state?.nextRequestAt.toISOString() ?? null,
     budgetAvailable,
+    monthlyBudgetExhausted,
     lastDiagnostic: diagnostic?.success ? diagnostic.data : null,
     dashboardReview: review.success ? review.data : null,
     enabled: c.enabled,
