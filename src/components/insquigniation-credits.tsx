@@ -89,7 +89,10 @@ export function InsquigniationCredits({
     if (!deadline || !run || run.phase !== 'question') return;
     const key = run.id + ':' + run.index;
     if (clock.current.serverTime !== view.serverTime) {
-      clock.current = { serverTime: view.serverTime, receivedAt: performance.now() };
+      clock.current = {
+        serverTime: view.serverTime,
+        receivedAt: performance.now(),
+      };
     }
     const tick = () => {
       const { serverTime, receivedAt } = clock.current;
