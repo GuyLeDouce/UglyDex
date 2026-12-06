@@ -27,9 +27,19 @@ export type MawExchangeReceipt = {
   status: 'QUOTED' | 'ARMED' | 'CONFIRMED' | 'REVIEW' | 'REJECTED';
 };
 
+export type ArcadeRealActivity = {
+  id: string;
+  action: string;
+  debitUnits: number;
+  creditUnits: number;
+  startedAt: string;
+  inProgress?: boolean;
+};
+
 export type MawExchangeView = {
   balanceUnits: number;
   available: boolean;
   pending: MawExchangeReceipt | null;
   latest: MawExchangeReceipt | null;
+  activity: ArcadeRealActivity[];
 };

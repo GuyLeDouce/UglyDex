@@ -3,6 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { validateDripTransferReceipt } from '@/domain/arcade-economy-test';
 import { dripBudget, dripHeaderSpacing } from '@/domain/charm';
 import {
+  type ArcadeRealActivity,
   type MawExchangeCommand,
   type MawExchangeReceipt,
   type MawExchangeView,
@@ -55,30 +56,141 @@ function receipt(operation: ArcadeMawExchange): MawExchangeReceipt {
   };
 }
 
+const activityLimit = 20;
+
+async function recentRealActivity(
+  tx: Prisma.TransactionClient,
+  access: ArcadeAccess,
+  wallet: ArcadeMawPilotWallet,
+): Promise<ArcadeRealActivity[]> {
+  const { ownerId } = wallet;
+  const [rounds, quizzes, exchanges, deposit] = await Promise.all([
+    tx.arcadeMawPilotRound.findMany({
+      where: { ownerId },
+      orderBy: [{ createdAt: 'desc' }, { requestId: 'desc' }],
+      take: activityLimit,
+      select: {
+        requestId: true,
+        request: true,
+        stakeUnits: true,
+        awardUnits: true,
+        createdAt: true,
+      },
+    }),
+    tx.arcadeQuizRun.findMany({
+      where: { ownerId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: activityLimit,
+      select: {
+        id: true,
+        stakeUnits: true,
+        awardUnits: true,
+        createdAt: true,
+        closedAt: true,
+      },
+    }),
+    tx.arcadeMawExchange.findMany({
+      where: {
+        ownerId,
+        status: 'CONFIRMED',
+        direction: { in: ['BUY', 'SELL'] },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: activityLimit,
+      select: { id: true, direction: true, amount: true, createdAt: true },
+    }),
+    tx.operationalAudit.findFirst({
+      where: {
+        actor: 'collector:' + access.collectorId,
+        action: 'MAW_PILOT_DEPOSIT_RECONCILED',
+        detail: { path: ['fundingReference'], equals: wallet.fundingReference },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true, detail: true },
+    }),
+  ]);
+  const activity: ArcadeRealActivity[] = [
+    ...rounds.map((round) => ({
+      id: 'maw-' + round.requestId,
+      action:
+        (round.request as { buyBonus?: boolean } | null)?.buyBonus === true
+          ? 'Enter the Maw · Bonus buy'
+          : 'Enter the Maw · Spin',
+      debitUnits: Number(round.stakeUnits),
+      creditUnits: Number(round.awardUnits),
+      startedAt: round.createdAt.toISOString(),
+    })),
+    ...quizzes.map((round) => ({
+      id: 'quiz-' + round.id,
+      action: 'InSquigniation',
+      debitUnits: Number(round.stakeUnits),
+      creditUnits: Number(round.awardUnits),
+      startedAt: round.createdAt.toISOString(),
+      inProgress: round.closedAt === null,
+    })),
+    ...exchanges.map((exchange) => ({
+      id: 'exchange-' + exchange.id,
+      action: exchange.direction === 'BUY' ? 'Bought credits' : 'Sold credits',
+      debitUnits: exchange.direction === 'SELL' ? exchange.amount * 100 : 0,
+      creditUnits: exchange.direction === 'BUY' ? exchange.amount * 100 : 0,
+      startedAt: exchange.createdAt.toISOString(),
+    })),
+  ];
+  if (deposit) {
+    const creditedUnits = (deposit.detail as { creditedUnits?: unknown } | null)
+      ?.creditedUnits;
+    if (
+      typeof creditedUnits === 'number' &&
+      Number.isSafeInteger(creditedUnits) &&
+      creditedUnits > 0
+    )
+      activity.push({
+        id: 'initial-deposit',
+        action: 'Initial CHARM deposit',
+        debitUnits: 0,
+        creditUnits: creditedUnits,
+        startedAt: deposit.createdAt.toISOString(),
+      });
+  }
+  return activity
+    .sort(
+      (left, right) =>
+        right.startedAt.localeCompare(left.startedAt) ||
+        right.id.localeCompare(left.id),
+    )
+    .slice(0, activityLimit);
+}
+
 export async function mawExchangeView(
   access: ArcadeAccess,
 ): Promise<MawExchangeView | null> {
   const config = pilotConfig();
   if (!config) return null;
-  const store = db();
-  const wallet = await boundWallet(store, access, config);
-  if (!wallet) return null;
-  const [pending, latest] = await Promise.all([
-    pendingMawExchange(store, access.discordId),
-    store.arcadeMawExchange.findFirst({
-      where: {
-        ownerId: access.discordId,
-        status: { in: ['CONFIRMED', 'REJECTED'] },
-      },
-      orderBy: { createdAt: 'desc' },
-    }),
-  ]);
-  return {
-    balanceUnits: Number(wallet.units),
-    available: !!exchangeKey(),
-    pending: pending ? receipt(pending) : null,
-    latest: latest ? receipt(latest) : null,
-  };
+  return db().$transaction(
+    async (tx) => {
+      const wallet = await boundWallet(tx, access, config);
+      if (!wallet) return null;
+      const [pending, latest, activity] = await Promise.all([
+        pendingMawExchange(tx, access.discordId),
+        tx.arcadeMawExchange.findFirst({
+          where: {
+            ownerId: access.discordId,
+            status: { in: ['CONFIRMED', 'REJECTED'] },
+          },
+          orderBy: { createdAt: 'desc' },
+        }),
+        recentRealActivity(tx, access, wallet),
+      ]);
+      return {
+        balanceUnits: Number(wallet.units),
+        available: !!exchangeKey(),
+        pending: pending ? receipt(pending) : null,
+        latest: latest ? receipt(latest) : null,
+        activity,
+      };
+    },
+    { isolationLevel: 'RepeatableRead' },
+  );
 }
 
 async function boundExchangeWallet(
