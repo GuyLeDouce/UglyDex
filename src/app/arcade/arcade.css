@@ -437,6 +437,10 @@
   }
 }
 
+.arcade-real-activity-panel {
+  min-width: 0;
+}
+
 .arcade-real-activity tbody th {
   font-weight: 600;
 }

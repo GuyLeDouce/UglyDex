@@ -212,12 +212,20 @@ export function ArcadeMawExchange({ initial }: { initial: MawExchangeView }) {
           </p>
         )}
       </section>
-      <section className="panel" aria-labelledby="real-activity-title">
+      <section
+        className="panel arcade-real-activity-panel"
+        aria-labelledby="real-activity-title"
+      >
         <h2 id="real-activity-title">Recent Real Credits activity</h2>
         {!view.activity?.length ? (
           <p>No Real Credits activity yet.</p>
         ) : (
-          <div className="arcade-history arcade-real-activity">
+          <div
+            className="arcade-history arcade-real-activity"
+            tabIndex={0}
+            role="region"
+            aria-labelledby="real-activity-title"
+          >
             <table>
               <thead>
                 <tr>
