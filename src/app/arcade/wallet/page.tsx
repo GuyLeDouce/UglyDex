@@ -20,9 +20,7 @@ export default async function Page() {
       <section className="arcade-hero">
         <p className="eyebrow">UGLY ARCADE</p>
         <h1>Wallet</h1>
-        <p>
-          Manage your CHARM-backed credits and your separate practice balance.
-        </p>
+        <p>Manage your Real Credits and your separate Practice balance.</p>
       </section>
       {exchange && (
         <>

@@ -21,7 +21,7 @@ export default async function ArcadeLayout({
         <Link href="/arcade/wallet">Wallet</Link>
       </nav>
       <p className="arcade-banner" role="note">
-        Arcade admin only. Live CHARM and Practice use separate balances.
+        Arcade admin only. Real Credits and Practice use separate balances.
       </p>
       {children}
     </>

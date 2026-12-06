@@ -334,12 +334,12 @@ export async function settleMawPilotRound(
   input: MawPilotRoundInput,
 ) {
   const config = pilotConfig();
-  if (!config) throw new MawPilotError(404, 'Live CHARM is unavailable.');
+  if (!config) throw new MawPilotError(404, 'Real Credits are unavailable.');
   await assertDeploymentBinding();
   return db().$transaction(async (tx) => {
     await lockMawWallet(tx, access.discordId);
     const wallet = await boundWallet(tx, access, config);
-    if (!wallet) throw new MawPilotError(404, 'Live CHARM is unavailable.');
+    if (!wallet) throw new MawPilotError(404, 'Real Credits are unavailable.');
 
     const previous = await tx.arcadeMawPilotRound.findUnique({
       where: {

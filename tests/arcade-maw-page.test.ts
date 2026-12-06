@@ -50,10 +50,11 @@ describe('Enter the Maw admin modes', () => {
   it('opens the canonical page with the verified CHARM wallet', async () => {
     const html = await render();
     expect(html).toContain('data-cabinet="live" data-balance="580"');
+    expect(html).toContain('Real Credits');
     expect(html).toContain('href="/arcade/enter-the-maw?practice=1"');
   });
 
-  it('uses Practice for explicit requests and when live CHARM is disabled', async () => {
+  it('uses Practice for explicit requests and when Real Credits are disabled', async () => {
     expect(await render({ practice: '1' })).toContain(
       'data-cabinet="practice"',
     );
@@ -65,7 +66,7 @@ describe('Enter the Maw admin modes', () => {
   it('withholds play when the live wallet is unavailable', async () => {
     mocks.wallet.mockRejectedValueOnce(new Error('No wallet connection'));
     const html = await render();
-    expect(html).toContain('Live CHARM is temporarily unavailable.');
+    expect(html).toContain('Real Credits are temporarily unavailable.');
     expect(html).not.toContain('data-cabinet=');
   });
 

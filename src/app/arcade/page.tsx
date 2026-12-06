@@ -50,12 +50,14 @@ export default async function ArcadePage() {
       <section
         className="lobby-wallet"
         aria-label={
-          liveEnabled ? 'Live CHARM wallet summary' : 'Practice wallet summary'
+          liveEnabled
+            ? 'Real Credits wallet summary'
+            : 'Practice wallet summary'
         }
       >
         <div>
           <p className="lobby-eyebrow">
-            {liveEnabled ? 'LIVE CHARM WALLET' : 'PRACTICE WALLET'}
+            {liveEnabled ? 'Real Credits Wallet' : 'PRACTICE WALLET'}
           </p>
           <strong>
             {liveEnabled
@@ -142,7 +144,7 @@ export default async function ArcadePage() {
             <div className="lobby-game-copy">
               <div className="lobby-game-tags">
                 <span>ARCADE</span>
-                <span>{liveEnabled ? 'LIVE CHARM' : 'FREE PRACTICE'}</span>
+                <span>{liveEnabled ? 'Real Credits' : 'FREE PRACTICE'}</span>
               </div>
               <h3>Enter the Maw</h3>
               <p>

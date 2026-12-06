@@ -40,7 +40,7 @@
         <div class="scene" aria-label="Ugly City skyline">
           <div class="sceneart"></div>
           <div class="scenecontent">
-            <div class="eyebrow peach">${pilot ? 'LIVE CHARM' : 'PRACTICE'}</div>
+            <div class="eyebrow peach">${pilot ? 'Real Credits' : 'PRACTICE'}</div>
             <h1>ENTER THE <em>MAW</em></h1>
             <p>Cascades · Maw Wilds · Feeding Frenzy</p>
           </div>

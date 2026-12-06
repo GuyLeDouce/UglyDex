@@ -53,7 +53,7 @@ export default async function Page({
             href={cabinet}
             aria-current={!practiceMode ? 'page' : undefined}
           >
-            Live CHARM
+            Real Credits
           </Link>
           <Link
             className="button"
@@ -72,7 +72,7 @@ export default async function Page({
       {canReconcile && <ArcadeMawReconcile />}
       {!practiceMode && !pilot && !canReconcile && (
         <p role="status">
-          Live CHARM is temporarily unavailable. Reload to check again, or
+          Real Credits are temporarily unavailable. Reload to check again, or
           choose Practice.
         </p>
       )}

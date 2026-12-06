@@ -94,7 +94,7 @@ export function ArcadeMawExchange({ initial }: { initial: MawExchangeView }) {
       className="panel"
       aria-labelledby="charm-exchange-title"
     >
-      <h2 id="charm-exchange-title">CHARM-backed Arcade credits</h2>
+      <h2 id="charm-exchange-title">Real Credits</h2>
       <p>
         <strong>{format.format(view.balanceUnits / 100)}</strong> credits
         available

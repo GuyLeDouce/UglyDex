@@ -17,9 +17,9 @@ export async function GET(request: Request) {
     const wallet = await mawPilotView(access);
     return wallet
       ? arcadeJson(wallet)
-      : arcadeJson({ error: 'Live CHARM is unavailable.' }, 404);
+      : arcadeJson({ error: 'Real Credits are unavailable.' }, 404);
   } catch {
-    return arcadeJson({ error: 'Live CHARM is unavailable.' }, 503);
+    return arcadeJson({ error: 'Real Credits are unavailable.' }, 503);
   }
 }
 
