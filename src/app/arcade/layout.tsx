@@ -18,6 +18,7 @@ export default async function ArcadeLayout({
         <Link href="/arcade">Lobby</Link>
         <Link href="/arcade/insquigniation">InSquigniation</Link>
         <Link href="/arcade/enter-the-maw">Enter the Maw</Link>
+        <Link href="/arcade/malformed-minefield">Minefield</Link>
         <Link href="/arcade/wallet">Wallet</Link>
       </nav>
       <p className="arcade-banner" role="note">

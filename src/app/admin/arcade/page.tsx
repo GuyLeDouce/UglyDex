@@ -43,6 +43,9 @@ export default async function Page() {
       {access && (
         <section className="panel">
           <h2>Persistent practice</h2>
+          <Link className="button" href="/admin/arcade/minefield">
+            Malformed Minefield settings
+          </Link>
           <p>
             {persistentPracticeEnabled()
               ? 'Enabled — non-redeemable only'

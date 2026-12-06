@@ -6,6 +6,7 @@ import { requireArcade } from '@/server/arcade-page';
 import { arcadeConfigured, callArcade } from '@/server/arcade-bridge';
 import { mawCharmEnabled, mawPilotView } from '@/server/arcade-maw-pilot';
 import { quizCreditsReserve } from '@/server/insquigniation-credits';
+import { readMinefieldSettings } from '@/server/arcade-minefield';
 import { practiceWalletView } from '@/server/arcade-practice-ledger';
 
 export const dynamic = 'force-dynamic';
@@ -13,10 +14,11 @@ export const dynamic = 'force-dynamic';
 export default async function ArcadePage() {
   const access = await requireArcade();
   const liveEnabled = mawCharmEnabled();
-  const [status, wallet, liveWallet] = await Promise.all([
+  const [status, wallet, liveWallet, minefield] = await Promise.all([
     arcadeConfigured() ? callArcade(access, 'status') : null,
     practiceWalletView(access).catch(() => null),
     liveEnabled ? mawPilotView(access).catch(() => null) : null,
+    readMinefieldSettings().catch(() => null),
   ]);
   const connected = !!liveWallet || status?.ok === true;
 
@@ -94,7 +96,7 @@ export default async function ArcadePage() {
             <p className="lobby-eyebrow">CHOOSE YOUR CABINET</p>
             <h2 id="lobby-games">The games</h2>
           </div>
-          <span>02 / Available</span>
+          <span>{minefield?.enabled ? '03' : '02'} / Available</span>
         </div>
         <div className="lobby-game-grid">
           <article className="lobby-game lobby-interview">
@@ -161,6 +163,45 @@ export default async function ArcadePage() {
               </Link>
             </div>
           </article>
+          {minefield && (
+            <article className="lobby-game lobby-minefield">
+              <Link
+                href="/arcade/malformed-minefield"
+                className="lobby-game-art"
+                aria-label="Open Malformed Minefield"
+              >
+                <Image
+                  src="/arcade/minefield/lobby.webp"
+                  alt="Radioactive crystals and a ruined portal in tunnels under Ugly City"
+                  width={684}
+                  height={300}
+                  unoptimized
+                />
+                <span className="lobby-game-number">03 / THE EXCAVATION</span>
+              </Link>
+              <div className="lobby-game-copy">
+                <div className="lobby-game-tags">
+                  <span>Risk &amp; Reward</span>
+                  <span>Excavation</span>
+                  <span>
+                    {!minefield.enabled
+                      ? 'Entries paused'
+                      : minefield.real && liveWallet
+                        ? 'Real Credits'
+                        : 'Practice'}
+                  </span>
+                </div>
+                <h3>Malformed Minefield</h3>
+                <p>
+                  Dig beneath Ugly City, uncover hidden treasures and escape
+                  before something ugly finds you first.
+                </p>
+                <Link className="lobby-play" href="/arcade/malformed-minefield">
+                  Play Minefield <span aria-hidden="true">→</span>
+                </Link>
+              </div>
+            </article>
+          )}
         </div>
       </section>
     </div>

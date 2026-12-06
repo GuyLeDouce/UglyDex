@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { build } from 'esbuild';
+import { chromium } from 'playwright';
+
+const origin = 'https://minefield-fixture.local';
+const fixture = `
+  import { createRoot } from 'react-dom/client';
+  import { ArcadeMinefield } from './src/components/arcade-minefield';
+  import { defaultSettings } from './src/domain/arcade-minefield';
+  const initial = {
+    settings: defaultSettings, blocked: null, available: true, balance: 600, revision: 1,
+    remainingEntry: 2000, round: null, history: [],
+    stats: { played: 0, escapes: 0, hits: 0, bestMultiplier: 0, mostSafe: 0, entered: 0, returned: 0 },
+  };
+  createRoot(document.getElementById('root')).render(
+    <main className="minefield arcade-world">
+      <header className="mine-header"><div className="mine-header-title"><img src="/arcade/minefield/mark.svg" width="58" height="58" alt="" /><div><h1>Malformed Minefield</h1><p>Dig deeper. Get uglier. Don’t get obliterated.</p></div></div></header>
+      <ArcadeMinefield mode="practice" initial={initial} />
+    </main>
+  );
+`;
+const bundled = await build({
+  stdin: { contents: fixture, resolveDir: process.cwd(), loader: 'tsx' },
+  platform: 'browser',
+  bundle: true,
+  write: false,
+  jsx: 'automatic',
+});
+const browser = await chromium.launch({
+  ...(process.env.ARCADE_TEST_CHROMIUM && {
+    executablePath: process.env.ARCADE_TEST_CHROMIUM,
+  }),
+});
+const settings = {
+  enabled: true,
+  real: true,
+  practice: true,
+  entries: [10, 25, 50, 100],
+  hazards: [3, 5, 8, 10],
+  entryLimit: 100,
+  payoutLimit: 85_000_000,
+  targetBps: 9500,
+  dailyEntryLimit: 2000,
+};
+const stats = {
+  played: 0,
+  escapes: 0,
+  hits: 0,
+  bestMultiplier: 0,
+  mostSafe: 0,
+  entered: 0,
+  returned: 0,
+};
+let balance = 600;
+let round = null;
+let closedBoard = null;
+let mode = 'practice';
+const actions = [];
+const viewport = { width: 320, height: 800 };
+const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+const errors = [];
+page.on('pageerror', (error) => errors.push(error));
+await page.route(origin + '/**', async (route) => {
+  const { pathname } = new URL(route.request().url());
+  if (pathname === '/')
+    return route.fulfill({
+      contentType: 'text/html',
+      body: '<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/arcade.css"><link rel="stylesheet" href="/minefield.css"><div id="root"></div><script src="/fixture.js"></script>',
+    });
+  if (pathname === '/fixture.js')
+    return route.fulfill({
+      contentType: 'application/javascript',
+      body: bundled.outputFiles[0].text,
+    });
+  if (pathname === '/arcade.css')
+    return route.fulfill({ path: 'src/app/arcade/arcade.css' });
+  if (pathname === '/minefield.css')
+    return route.fulfill({
+      path: 'src/app/arcade/malformed-minefield/minefield.css',
+    });
+  if (pathname.startsWith('/arcade/minefield/'))
+    return route.fulfill({ path: 'public' + pathname });
+  if (pathname === '/api/arcade/minefield') {
+    if (route.request().method() === 'POST') {
+      const command = route.request().postDataJSON();
+      actions.push(command.action);
+      if (command.action === 'start') {
+        mode = command.mode;
+        closedBoard = { nonce: '02'.repeat(32), hazards: [0, 1, 2, 3, 4] };
+        round = {
+          id: command.id,
+          mode,
+          status: 'ACTIVE',
+          entry: command.entry,
+          hazards: command.hazards,
+          targetBps: 9500,
+          opened: [],
+          proof: null,
+          payout: 0,
+          next: 29.625,
+          award: 0,
+          commitment: createHash('sha256')
+            .update(
+              'minefield-v1|' +
+                command.id +
+                '|' +
+                closedBoard.nonce +
+                '|0,1,2,3,4',
+            )
+            .digest('hex'),
+          startedAt: '2026-12-06T22:00:00.000Z',
+        };
+        balance -= round.entry;
+      } else if (command.action === 'dig') {
+        round.opened.push(command.index);
+        if (closedBoard.hazards.includes(command.index)) {
+          round = {
+            ...round,
+            status: 'HAZARD',
+            proof: closedBoard,
+            payout: 0,
+            next: null,
+          };
+        } else round = { ...round, payout: 29.625, next: 37.5 };
+      } else if (command.action === 'cashout') {
+        round = {
+          ...round,
+          status: 'CASHED_OUT',
+          proof: closedBoard,
+          award: 29.625,
+          next: null,
+        };
+        balance += round.award;
+        // The response is lost after the simulated server commits. The browser
+        // must recover through GET and show the settled round without a resend.
+        return route.abort();
+      }
+    }
+    return route.fulfill({
+      json: {
+        settings,
+        available: true,
+        balance,
+        remainingEntry: 2000,
+        blocked: null,
+        revision: 2,
+        round,
+        history: round ? [round] : [],
+        stats,
+      },
+    });
+  }
+  return route.fulfill({ status: 404 });
+});
+
+try {
+  await page.goto(origin);
+  await page.getByRole('button', { name: '25', exact: true }).click();
+  await page.getByRole('button', { name: '5 Medium' }).click();
+  await page.getByRole('button', { name: 'Start dig · 25 Credits' }).click();
+  await page.getByRole('button', { name: 'Tile 6: unexcavated' }).click();
+  await page.getByRole('button', { name: 'Secure 29.625 Credits' }).click();
+  await page.getByRole('button', { name: 'Reconnect and check round' }).click();
+  await page.getByRole('heading', { name: 'Secured', exact: true }).waitFor();
+  assert.deepEqual(actions, ['start', 'dig', 'cashout']);
+  assert.equal(mode, 'practice');
+  assert.equal(await page.locator('[data-tile="hazard"]').count(), 5);
+  await page.getByText('Excavation rules and payouts').click();
+  await page.getByRole('button', { name: 'Verify revealed board' }).click();
+  await page.getByText('Board matches its published commitment.').waitFor();
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+    viewport.width,
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole('button', { name: 'Start dig · 25 Credits' }).click();
+  await page.getByRole('button', { name: 'Tile 1: unexcavated' }).click();
+  await page
+    .getByRole('heading', { name: 'Hazard hit', exact: true })
+    .waitFor();
+  await page.getByRole('button', { name: 'Sound FX' }).click();
+  await page.getByRole('button', { name: 'Music' }).click();
+  assert.equal(
+    await page
+      .getByRole('button', { name: 'Sound FX' })
+      .getAttribute('aria-pressed'),
+    'true',
+  );
+  assert.equal(
+    await page
+      .getByRole('button', { name: 'Music' })
+      .getAttribute('aria-pressed'),
+    'true',
+  );
+  if (process.env.ARCADE_TEST_SCREENSHOT)
+    await page.screenshot({ path: process.env.ARCADE_TEST_SCREENSHOT });
+  assert.deepEqual(errors, []);
+  console.log(
+    'Minefield browser fixture: mobile, desktop, reconnect without replay, cash out, hazard, proof and audio controls passed.',
+  );
+} finally {
+  await browser.close();
+}

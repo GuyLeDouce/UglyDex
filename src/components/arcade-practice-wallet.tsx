@@ -233,7 +233,11 @@ export function ArcadePracticeWallet({ initial }: { initial: View | null }) {
                         ? 'Test funding'
                         : e.kind === 'BUY_BONUS'
                           ? 'Feeding Frenzy'
-                          : 'Maw spin'}
+                          : e.kind === 'MINE_ENTRY'
+                            ? 'Minefield bet'
+                            : e.kind === 'MINE_PAY'
+                              ? 'Minefield payout'
+                              : 'Maw spin'}
                     </td>
                     <td>{fmt(e.stake)}</td>
                     <td>{fmt(e.award)}</td>

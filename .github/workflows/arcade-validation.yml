@@ -9,6 +9,8 @@ on:
       - 'src/app/api/arcade/**'
       - 'src/app/admin/arcade/**'
       - 'src/components/maw-cabinet.tsx'
+      - 'src/components/arcade-minefield*.tsx'
+      - 'src/domain/arcade-minefield.ts'
       - 'src/components/arcade-economy-test.tsx'
       - 'src/domain/arcade-economy-test.ts'
       - 'src/components/insquigniation-practice.tsx'
@@ -30,6 +32,7 @@ on:
       - 'tests/drip-*.test.ts'
       - 'tests/arcade-*.test.ts'
       - 'scripts/test-arcade-maw-ui.mjs'
+      - 'scripts/test-arcade-minefield-ui.mjs'
       - '.github/workflows/arcade-validation.yml'
   workflow_dispatch:
 
@@ -53,8 +56,9 @@ jobs:
       - run: node --check public/arcade/maw/client.js
       - run: npm run lint
       - run: npm run typecheck
-      - run: npx vitest run tests/arcade-bridge.test.ts tests/arcade-maw-page.test.ts tests/arcade-practice.test.ts tests/arcade-wallet.test.ts tests/arcade-wallet-refresh.test.ts tests/arcade-charm-live.test.ts tests/drip-reviewed-bootstrap.test.ts tests/drip-alignment.test.ts tests/arcade-practice-ledger.test.ts tests/arcade-practice-wallet-route.test.ts tests/arcade-insquigniation-view.test.ts tests/arcade-economy-test.test.ts tests/arcade-economy-test-route.test.ts tests/arcade-economy-test-service.test.ts
+      - run: npx vitest run tests/arcade-bridge.test.ts tests/arcade-maw-page.test.ts tests/arcade-practice.test.ts tests/arcade-wallet.test.ts tests/arcade-wallet-refresh.test.ts tests/arcade-charm-live.test.ts tests/drip-reviewed-bootstrap.test.ts tests/drip-alignment.test.ts tests/arcade-practice-ledger.test.ts tests/arcade-practice-wallet-route.test.ts tests/arcade-insquigniation-view.test.ts tests/arcade-economy-test.test.ts tests/arcade-economy-test-route.test.ts tests/arcade-economy-test-service.test.ts tests/arcade-minefield.test.ts
       - run: npx tsx --conditions=react-server scripts/test-arcade-ledger-db.ts
       - run: npx playwright install --with-deps chromium
       - run: node scripts/test-arcade-maw-ui.mjs
+      - run: node scripts/test-arcade-minefield-ui.mjs
       - run: npm run build
