@@ -436,7 +436,7 @@
       const overdrive = $('overdrive');
       const reduced = reducedMotion.matches;
       $('spin').disabled = overdrive.disabled = true;
-      cabinet.setAttribute('aria-busy', 'true');
+      $('board').setAttribute('aria-busy', 'true');
       $('spinText').textContent = 'SPINNING';
       message('Reels in motion…');
       $('total').textContent = '0';
@@ -487,7 +487,7 @@
         if (!disposed) {
           reels.forEach((reel) => reel.classList.remove('rolling'));
           cabinet.classList.remove('nudge-active');
-          cabinet.removeAttribute('aria-busy');
+          $('board').removeAttribute('aria-busy');
           $('spin').disabled = overdrive.disabled = false;
           $('spinText').textContent = 'SPIN';
         }

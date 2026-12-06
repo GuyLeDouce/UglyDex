@@ -3,6 +3,11 @@
   min-width: 0;
 }
 
+.maw-root.nudge {
+  max-width: 900px;
+  margin-inline: auto;
+}
+
 .nudge .mawtools {
   flex-wrap: wrap;
 }
@@ -22,7 +27,7 @@
 }
 
 .nudge .scene {
-  min-height: clamp(142px, 22vw, 250px);
+  min-height: clamp(142px, 19vw, 180px);
 }
 
 .nudge .sceneart {
@@ -65,7 +70,7 @@
 }
 
 .nudge .tile {
-  aspect-ratio: 1.55;
+  aspect-ratio: 1.75;
 }
 
 .nudge .tile:not(.special) img {
