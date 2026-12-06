@@ -123,11 +123,14 @@ adjust the cabinet balance and backing by the same amount after confirmation,
 so the initial payout allocation is kept distinct from purchases.
 
 Enable the owner exchange with `ARCADE_MAW_CHARM_EXCHANGE_ENABLED=1`.
-It uses the existing tightly scoped DRIP transfer configuration and requires the
-legacy transfer diagnostic to stay disabled. It issues one transfer per quote
-after explicit confirmation. If DRIP may have applied the transfer but its
-receipt is incomplete, the operation pauses play and additional exchanges.
-Use the original matching dashboard receipt and check the direction, accounts
-and amount before reconciling. UglyDex also checks both DRIP balance deltas.
-A pending operation is never automatically resent. When the evidence conflicts,
-keep the operation pending and review it with the treasury operator.
+It uses the existing DRIP transfer configuration and requires the legacy
+transfer diagnostic to stay disabled. Selecting Buy Credits or Sell Credits
+authorizes the displayed amount. UglyDex reads both DRIP balances, sends one
+transfer after the shared request budget allows it, then checks that both
+balances moved by exactly the expected amounts before settling the wallet. It
+does this also when the provider's acknowledgment is incomplete. Once armed,
+an exchange can be checked again but can never send a second transfer.
+
+An exchange with inconsistent provider balances is held for treasury review.
+An operator can reconcile it with the original dashboard receipt and exact
+balance deltas. Maintain the hold if those checks disagree.

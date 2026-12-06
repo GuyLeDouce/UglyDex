@@ -118,5 +118,10 @@
     "source": "a665aad6ac117ff198c6a16d3d1a2acc6022f0ecc724f1fb57d35e3d2d93853b",
     "production": "a665aad6ac117ff198c6a16d3d1a2acc6022f0ecc724f1fb57d35e3d2d93853b",
     "staging": "a665aad6ac117ff198c6a16d3d1a2acc6022f0ecc724f1fb57d35e3d2d93853b"
+  },
+  "202612060003_automatic_maw_exchange": {
+    "source": "7d7dc181fb3f6a5108fbebca3a6c627e502aa785bc1ee68a41b385aa872c77be",
+    "production": "7d7dc181fb3f6a5108fbebca3a6c627e502aa785bc1ee68a41b385aa872c77be",
+    "staging": "7d7dc181fb3f6a5108fbebca3a6c627e502aa785bc1ee68a41b385aa872c77be"
   }
 }

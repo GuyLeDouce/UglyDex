@@ -4,11 +4,11 @@ export const mawExchangeAmount = z.number().int().min(1).max(99_999_999);
 export const mawExchangeDirection = z.enum(['BUY', 'SELL']);
 export const mawExchangeCommand = z.discriminatedUnion('action', [
   z.strictObject({
-    action: z.literal('quote'),
+    action: z.literal('start'),
+    id: z.uuid(),
     direction: mawExchangeDirection,
     amount: mawExchangeAmount,
   }),
-  z.strictObject({ action: z.literal('confirm'), id: z.uuid() }),
   z.strictObject({
     action: z.literal('reconcile'),
     id: z.uuid(),
@@ -25,8 +25,6 @@ export type MawExchangeReceipt = {
   direction: string;
   amount: number;
   status: 'QUOTED' | 'ARMED' | 'CONFIRMED' | 'REVIEW' | 'REJECTED';
-  expiresAt: string;
-  reviewAt: string | null;
 };
 
 export type MawExchangeView = {

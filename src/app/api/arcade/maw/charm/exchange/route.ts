@@ -1,6 +1,8 @@
+import { after } from 'next/server';
 import { mawExchangeCommand } from '@/domain/arcade-maw-exchange';
 import { arcadeApiGuard, arcadeJson } from '@/server/arcade-http';
 import {
+  advanceMawExchange,
   applyMawExchange,
   mawExchangeView,
 } from '@/server/arcade-maw-exchange';
@@ -9,12 +11,15 @@ import { jsonBody } from '@/server/http';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+export const maxDuration = 120;
 
 export async function GET(request: Request) {
   const access = await arcadeApiGuard(request, false);
   if (access instanceof Response) return access;
   try {
     const view = await mawExchangeView(access);
+    if (view?.pending && view.pending.status !== 'REVIEW')
+      after(() => advanceMawExchange(access));
     return view
       ? arcadeJson(view)
       : arcadeJson({ error: 'CHARM exchange unavailable.' }, 404);
@@ -33,7 +38,9 @@ export async function POST(request: Request) {
     return arcadeJson({ error: 'Invalid CHARM exchange request.' }, 400);
   }
   try {
-    return arcadeJson(await applyMawExchange(access, input));
+    const result = await applyMawExchange(access, input);
+    if (input.action === 'start') after(() => advanceMawExchange(access));
+    return arcadeJson(result);
   } catch (error) {
     if (error instanceof MawPilotError)
       return arcadeJson({ error: error.message }, error.status);

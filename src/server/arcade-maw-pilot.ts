@@ -315,7 +315,13 @@ export function pendingMawExchange(
   ownerId: string,
 ) {
   return store.arcadeMawExchange.findFirst({
-    where: { ownerId, status: { in: ['ARMED', 'REVIEW'] } },
+    where: {
+      ownerId,
+      OR: [
+        { status: { in: ['ARMED', 'REVIEW'] } },
+        { status: 'QUOTED', authorizedAt: { not: null } },
+      ],
+    },
   });
 }
 

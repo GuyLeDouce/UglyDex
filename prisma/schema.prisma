@@ -1421,6 +1421,7 @@ model ArcadeMawExchange {
   treasuryBefore String @db.VarChar(66)
   expiresAt DateTime
   armedAt DateTime?
+  authorizedAt DateTime?
   status MawExchangeStatus @default(QUOTED)
   providerStatus Int?
   responseId String? @db.VarChar(200)
