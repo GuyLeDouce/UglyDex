@@ -171,10 +171,10 @@ export default async function ArcadePage() {
                 aria-label="Open Squig Portal Hunt"
               >
                 <Image
-                  src="/arcade/minefield/lobby.webp"
-                  alt="Radioactive crystals and a ruined portal in tunnels under Ugly City"
-                  width={684}
-                  height={300}
+                  src="/arcade/minefield/portal-hunt-lobby.webp"
+                  alt="Two Squigs peek through glowing portals as the Mysterious One watches from the tunnels under Ugly City"
+                  width={1368}
+                  height={684}
                   unoptimized
                 />
                 <span className="lobby-game-number">03 / PORTAL HUNT</span>
