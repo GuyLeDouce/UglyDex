@@ -51,7 +51,7 @@
             <strong id="marquee">THE MAW MACHINE</strong>
             <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
           </div>
-          <div class="stats nudge-meters" aria-label="Session practice credits">
+          <div class="stats nudge-meters" aria-label="${pilot ? 'CHARM-backed credits' : 'Session practice credits'}">
             <div><span>Balance</span><strong id="balance">1,000</strong></div>
             <div><span>Bet</span><strong id="stake">25</strong></div>
             <div class="win-meter"><span>Round win</span><strong id="total">0</strong></div>

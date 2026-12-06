@@ -138,8 +138,8 @@ export default async function ArcadePage() {
         </div>
       </section>
       <p className="lobby-footnote">
-        Owner preview · Real CHARM is read-only. Practice scores and credits
-        have no value and cannot be redeemed.
+        Owner preview. CHARM-backed credits and practice credits use separate
+        balances.
       </p>
     </div>
   );

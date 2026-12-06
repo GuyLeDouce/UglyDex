@@ -21,8 +21,7 @@ export default async function ArcadeLayout({
         <Link href="/arcade/wallet">Wallet</Link>
       </nav>
       <p className="arcade-banner" role="note">
-        Admin preview. Not public. Non-redeemable practice only. CHARM is
-        read-only.
+        Owner preview. CHARM-backed and practice credits have separate balances.
       </p>
       {children}
     </>

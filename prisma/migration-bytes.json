@@ -113,5 +113,10 @@
     "source": "f1e4f2b8a5633bdabb490f3cee719e16b7fec5e680c07130af7b21fe47ac2c31",
     "production": "f1e4f2b8a5633bdabb490f3cee719e16b7fec5e680c07130af7b21fe47ac2c31",
     "staging": "f1e4f2b8a5633bdabb490f3cee719e16b7fec5e680c07130af7b21fe47ac2c31"
+  },
+  "202612060002_maw_charm_exchange": {
+    "source": "a665aad6ac117ff198c6a16d3d1a2acc6022f0ecc724f1fb57d35e3d2d93853b",
+    "production": "a665aad6ac117ff198c6a16d3d1a2acc6022f0ecc724f1fb57d35e3d2d93853b",
+    "staging": "a665aad6ac117ff198c6a16d3d1a2acc6022f0ecc724f1fb57d35e3d2d93853b"
   }
 }

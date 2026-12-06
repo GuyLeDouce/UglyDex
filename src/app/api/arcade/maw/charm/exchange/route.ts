@@ -1,0 +1,53 @@
+import { mawExchangeCommand } from '@/domain/arcade-maw-exchange';
+import { arcadeApiGuard, arcadeJson } from '@/server/arcade-http';
+import {
+  applyMawExchange,
+  mawExchangeView,
+} from '@/server/arcade-maw-exchange';
+import { MawPilotError } from '@/server/arcade-maw-pilot';
+import { jsonBody } from '@/server/http';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+export async function GET(request: Request) {
+  const access = await arcadeApiGuard(request, false);
+  if (access instanceof Response) return access;
+  try {
+    const view = await mawExchangeView(access);
+    return view
+      ? arcadeJson(view)
+      : arcadeJson({ error: 'CHARM exchange unavailable.' }, 404);
+  } catch {
+    return arcadeJson({ error: 'Wallet could not be loaded.' }, 503);
+  }
+}
+
+export async function POST(request: Request) {
+  const access = await arcadeApiGuard(request, true);
+  if (access instanceof Response) return access;
+  let input;
+  try {
+    input = mawExchangeCommand.parse(await jsonBody(request, 512));
+  } catch {
+    return arcadeJson({ error: 'Invalid CHARM exchange request.' }, 400);
+  }
+  try {
+    return arcadeJson(await applyMawExchange(access, input));
+  } catch (error) {
+    if (error instanceof MawPilotError)
+      return arcadeJson({ error: error.message }, error.status);
+    if (error instanceof Error && error.message === 'DRIP_BUDGET_WAIT')
+      return arcadeJson(
+        { error: 'DRIP is busy. Wait a few seconds and try again.' },
+        429,
+      );
+    return arcadeJson(
+      {
+        error:
+          'Exchange confirmation is unavailable. Check the wallet before trying again.',
+      },
+      503,
+    );
+  }
+}
