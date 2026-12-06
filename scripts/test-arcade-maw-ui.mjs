@@ -552,25 +552,57 @@ try {
     .filter({ hasText: 'Ready to spin' })
     .waitFor();
   await cascade.getByLabel('Bet size').selectOption('10');
+  // Read short-lived animation states in the page so a busy runner cannot
+  // miss them between Playwright calls.
+  await cascade.evaluate(() => {
+    const root = document.getElementById('host').shadowRoot;
+    const trace = (window.cascadeTrace = {});
+    const observer = new MutationObserver(() => {
+      const group = root.querySelectorAll('.tile.group-win');
+      if (group.length && !trace.firstGroup) {
+        trace.firstGroup = group.length;
+        trace.firstHit = root.getElementById('last').textContent;
+      }
+      const clearing = root.querySelectorAll('.tile.clearing');
+      if (clearing.length && !trace.firstClear) {
+        trace.firstClear = clearing.length;
+        trace.portalsCleared = root.querySelectorAll(
+          '.portal-scatter.clearing',
+        ).length;
+      }
+      if (root.querySelector('.tile.falling')) trace.fell = true;
+      if (root.querySelector('.tile.landing')) trace.landed = true;
+      const effect = root.getElementById('effect');
+      if (
+        !effect.hidden &&
+        root.getElementById('effectText').textContent === 'PORTAL FREE SPINS'
+      ) {
+        trace.portalSpins = root.getElementById('freeLeft').textContent;
+        observer.disconnect();
+      }
+    });
+    observer.observe(root, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
+  });
   await cascade.locator('#spin').click();
   assert.equal(await cascade.locator('#balance').innerText(), '990');
-  await cascade.locator('.tile.group-win').first().waitFor();
-  assert.equal(await cascade.locator('.tile.group-win').count(), 7);
-  assert.equal(await cascade.locator('#last').innerText(), '2');
-  assert(await cascade.locator('#payline').isHidden());
-  await cascade.locator('.tile.clearing').first().waitFor();
-  assert.equal(await cascade.locator('.tile.clearing').count(), 7);
-  assert.equal(await cascade.locator('.portal-scatter.clearing').count(), 0);
-  await cascade.locator('.tile.falling').first().waitFor();
-  await cascade.locator('.tile.landing').first().waitFor();
-  await cascade
-    .getByText('PORTAL FREE SPINS', { exact: true })
-    .waitFor({ state: 'visible' });
-  assert.equal(await cascade.locator('#freeLeft').innerText(), '5');
   await cascade
     .getByRole('status')
     .filter({ hasText: 'Portal free spins complete' })
     .waitFor();
+  assert.deepEqual(await cascade.evaluate(() => window.cascadeTrace), {
+    firstGroup: 7,
+    firstHit: '2',
+    firstClear: 7,
+    portalsCleared: 0,
+    fell: true,
+    landed: true,
+    portalSpins: '5',
+  });
+  assert(await cascade.locator('#payline').isHidden());
   assert.equal(await cascade.locator('#freeLeft').innerText(), '0');
   assert.equal(await cascade.locator('#cascadeMultiplier').innerText(), '6×');
   assert.equal(await cascade.locator('#total').innerText(), '32');
