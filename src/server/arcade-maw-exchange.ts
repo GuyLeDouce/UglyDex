@@ -47,12 +47,20 @@ function exchangeKey() {
     : null;
 }
 
+function isLegacyReview(operation: ArcadeMawExchange) {
+  return (
+    operation.status === 'REVIEW' &&
+    !operation.authorizedAt &&
+    !!operation.armedAt
+  );
+}
+
 function receipt(operation: ArcadeMawExchange): MawExchangeReceipt {
   return {
     id: operation.id,
     direction: operation.direction,
     amount: operation.amount,
-    status: operation.status,
+    status: isLegacyReview(operation) ? 'ARMED' : operation.status,
   };
 }
 
@@ -442,13 +450,25 @@ async function verifyExchange(
   const store = db();
   const wallet = await boundExchangeWallet(store, access);
   const balances = await readBalances(wallet);
-  if (!matchesBalanceChange(operation, balances)) return false;
+  const matches = matchesBalanceChange(operation, balances);
+  const legacy = isLegacyReview(operation);
+  if (!matches && !legacy) return false;
   return store.$transaction(async (tx) => {
     await lockMawWallet(tx, access.discordId);
     const saved = await tx.arcadeMawExchange.findUniqueOrThrow({
       where: { id: operation.id },
     });
-    if (saved.status !== 'ARMED') return true;
+    const legacyReview = isLegacyReview(saved);
+    if (saved.status !== 'ARMED' && !legacyReview) return true;
+    if (!matches) {
+      // The earlier checkout already armed this transfer. Record that original
+      // authorization after the migration's recheck, even if it still needs review.
+      await tx.arcadeMawExchange.update({
+        where: { id: saved.id },
+        data: { authorizedAt: saved.armedAt },
+      });
+      return true;
+    }
     const current = await boundExchangeWallet(tx, access);
     await commitExchange(tx, current, saved);
     return true;
@@ -476,7 +496,8 @@ export async function advanceMawExchange(access: ArcadeAccess) {
     let mismatches = 0;
     while (Date.now() < deadline) {
       const pending = await pendingMawExchange(db(), access.discordId);
-      if (!pending || pending.status === 'REVIEW') return;
+      if (!pending || (pending.status === 'REVIEW' && !isLegacyReview(pending)))
+        return;
       if (pending.status === 'QUOTED') {
         const key = exchangeKey();
         if (!key) return;
