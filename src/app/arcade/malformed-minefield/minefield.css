@@ -386,3 +386,16 @@
     transition: none;
   }
 }
+
+.mine-paytable {
+  margin-block: 0.7rem;
+}
+.mine-paytable .arcade-history {
+  max-height: 18rem;
+  overflow: auto;
+}
+.mine-paytable thead {
+  position: sticky;
+  top: 0;
+  background: #22192b;
+}

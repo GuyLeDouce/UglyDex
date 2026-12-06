@@ -639,6 +639,77 @@ export function ArcadeMinefield({
           Discovery artwork is cosmetic. Practice Credits are non-redeemable. An
           open round can be resumed on the same account.
         </p>
+        {(active || allowed) && (
+          <details className="mine-paytable">
+            <summary>
+              {active
+                ? 'This round’s payout table'
+                : 'Payout table for this selection'}
+            </summary>
+            <div
+              className="arcade-history"
+              role="region"
+              aria-label="Minefield payout table"
+              tabIndex={0}
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Safe digs</th>
+                    <th scope="col">Survival</th>
+                    <th scope="col">Gross</th>
+                    <th scope="col">Net</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from(
+                    {
+                      length:
+                        minefieldSize - (active ? round.hazards : hazards),
+                    },
+                    (_, offset) => {
+                      const digs = offset + 1;
+                      const quotedHazards = active ? round.hazards : hazards;
+                      const quotedEntry = active ? round.entry : entry;
+                      const target = active
+                        ? round.targetBps
+                        : settings.targetBps;
+                      const { surviving, total } = minefieldOdds(
+                        quotedHazards,
+                        digs,
+                      );
+                      const award =
+                        Number(
+                          minefieldPayout(
+                            BigInt(quotedEntry * modeScale),
+                            quotedHazards,
+                            digs,
+                            target,
+                          ),
+                        ) / modeScale;
+                      return (
+                        <tr key={digs}>
+                          <th scope="row">{digs}</th>
+                          <td>
+                            {Number(
+                              (
+                                (100 * Number(surviving)) /
+                                Number(total)
+                              ).toPrecision(3),
+                            )}
+                            %
+                          </td>
+                          <td>{number.format(award)} Credits</td>
+                          <td>{signed.format(award - quotedEntry)}</td>
+                        </tr>
+                      );
+                    },
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        )}
         {round && (
           <div className="mine-proof">
             <h3>Board commitment</h3>

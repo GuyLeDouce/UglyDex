@@ -1085,6 +1085,7 @@ try {
       );
       await saveMinefieldSettings(pilotAccess, defaultSettings);
 
+      process.env.ARCADE_PERSISTENT_PRACTICE_ENABLED = '1';
       const practiceBefore = await minefieldView(pilotAccess, 'practice');
       await applyPracticeOperation(pilotAccess, {
         kind: 'FUND',
