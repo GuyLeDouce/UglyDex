@@ -166,9 +166,9 @@ export default async function ArcadePage() {
           {minefield && (
             <article className="lobby-game lobby-minefield">
               <Link
-                href="/arcade/malformed-minefield"
+                href="/arcade/squig-portal-hunt"
                 className="lobby-game-art"
-                aria-label="Open Malformed Minefield"
+                aria-label="Open Squig Portal Hunt"
               >
                 <Image
                   src="/arcade/minefield/lobby.webp"
@@ -177,27 +177,27 @@ export default async function ArcadePage() {
                   height={300}
                   unoptimized
                 />
-                <span className="lobby-game-number">03 / THE EXCAVATION</span>
+                <span className="lobby-game-number">03 / PORTAL HUNT</span>
               </Link>
               <div className="lobby-game-copy">
                 <div className="lobby-game-tags">
                   <span>Risk &amp; Reward</span>
-                  <span>Excavation</span>
+                  <span>Portal Hunt</span>
                   <span>
                     {!minefield.enabled
                       ? 'Entries paused'
                       : minefield.real && liveWallet
-                        ? 'Real Credits'
+                        ? 'Real Credits · Admin'
                         : 'Practice'}
                   </span>
                 </div>
-                <h3>Malformed Minefield</h3>
+                <h3>Squig Portal Hunt</h3>
                 <p>
-                  Dig beneath Ugly City, uncover hidden treasures and escape
-                  before something ugly finds you first.
+                  Find Squigs behind hidden portals. Cash out when you’re ready
+                  or keep looking and risk meeting the Mysterious One.
                 </p>
-                <Link className="lobby-play" href="/arcade/malformed-minefield">
-                  Play Minefield <span aria-hidden="true">→</span>
+                <Link className="lobby-play" href="/arcade/squig-portal-hunt">
+                  Enter Portal Hunt <span aria-hidden="true">→</span>
                 </Link>
               </div>
             </article>

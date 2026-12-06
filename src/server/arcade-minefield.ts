@@ -243,7 +243,7 @@ async function competingRound(
 ) {
   if (practice) return null;
   if (await activeQuizRun(tx, ownerId))
-    return 'Finish InSquigniation before starting Minefield.';
+    return 'Finish InSquigniation before starting Portal Hunt.';
   if (await pendingMawExchange(tx, ownerId))
     return 'Wait for the CHARM exchange to finish.';
   return null;
@@ -269,7 +269,9 @@ async function view(
       balance: 0,
       revision: 0,
       remainingEntry: 0,
-      blocked: null,
+      blocked: practice
+        ? 'Open the Arcade Wallet to fund your Practice balance.'
+        : 'Open the Arcade Wallet to check your admin Real Credits access and balance.',
       round: null,
       history: [],
       stats: {
@@ -469,7 +471,7 @@ async function enter(
   )
     throw new MawPilotError(
       409,
-      'The daily Minefield entry limit has been reached.',
+      'The daily Portal Hunt entry limit has been reached.',
     );
   const maxAwardUnits = minefieldPayout(
     entryUnits,
@@ -549,11 +551,7 @@ async function play(
     if (board.hazards.includes(command.index)) status = 'HAZARD';
     else if (++safe === minefieldSize - row.hazards) status = 'CLEARED';
   } else if (command.action === 'cashout') {
-    if (!safe)
-      throw new MawPilotError(
-        409,
-        'Make a safe excavation before cashing out.',
-      );
+    if (!safe) throw new MawPilotError(409, 'Find a Squig before cashing out.');
     status = 'CASHED_OUT';
   } else {
     status = 'LEFT';

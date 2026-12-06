@@ -1004,7 +1004,7 @@ try {
       );
       await assert.rejects(
         applyMawExchange(pilotAccess, request('SELL')),
-        /Minefield/,
+        /Portal Hunt/,
       );
       await assert.rejects(
         settleMawPilotRound(pilotAccess, {
@@ -1014,7 +1014,7 @@ try {
           portalBoost: false,
           buyBonus: false,
         }),
-        /Minefield/,
+        /Portal Hunt/,
       );
       await assert.rejects(
         applyQuizCredits(pilotAccess, {
@@ -1023,7 +1023,7 @@ try {
           revision: enteredMine.revision,
           bet: 10,
         }),
-        /Minefield/,
+        /Portal Hunt/,
       );
 
       const record = await db().arcadeMinefieldRound.findUniqueOrThrow({
@@ -1147,7 +1147,7 @@ try {
           id: practiceMine.id,
           step: 0,
         }),
-        /safe excavation/,
+        /Find a Squig/,
       );
       const hit = await applyMinefield(pilotAccess, {
         action: 'dig',

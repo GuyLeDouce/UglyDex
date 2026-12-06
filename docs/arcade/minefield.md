@@ -1,6 +1,6 @@
-# Malformed Minefield
+# Squig Portal Hunt
 
-The Arcade owner can play Real Credits or Practice. Both modes use their
+Squigs are hidden behind safe portals. A trap reveals the Mysterious One (Squigs Custom #2) and ends the hunt. The Arcade owner can play Real Credits or Practice. Both modes use their
 existing wallet. The Real Credits wallet can request additional verified
 backing from the bound UglyBot treasury before accepting a bet. No game
 action transfers CHARM in DRIP. Real and Practice rounds and histories

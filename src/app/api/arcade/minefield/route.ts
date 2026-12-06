@@ -18,7 +18,10 @@ export async function GET(request: Request) {
   try {
     return arcadeJson(await minefieldView(access, mode.data));
   } catch {
-    return arcadeJson({ error: 'Minefield is temporarily unavailable.' }, 503);
+    return arcadeJson(
+      { error: 'Portal Hunt is temporarily unavailable.' },
+      503,
+    );
   }
 }
 
@@ -29,7 +32,7 @@ export async function POST(request: Request) {
   try {
     action = minefieldCommand.parse(await jsonBody(request, 768));
   } catch {
-    return arcadeJson({ error: 'Invalid Minefield action.' }, 400);
+    return arcadeJson({ error: 'Invalid Portal Hunt action.' }, 400);
   }
   try {
     return arcadeJson(await applyMinefield(access, action));

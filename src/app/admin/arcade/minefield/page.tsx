@@ -1,5 +1,5 @@
 import '../../../arcade/arcade.css';
-import '../../../arcade/malformed-minefield/minefield.css';
+import '../../../arcade/squig-portal-hunt/portal-hunt.css';
 import Link from 'next/link';
 import { requireArcade } from '@/server/arcade-page';
 import {
@@ -32,7 +32,7 @@ export default async function MinefieldAdmin() {
   return (
     <div className="arcade-world">
       <section className="page-heading">
-        <h1>Malformed Minefield settings</h1>
+        <h1>Squig Portal Hunt settings</h1>
         <p>
           Pause new rounds and review the owner’s activity. Open rounds can
           still settle while entries are paused.

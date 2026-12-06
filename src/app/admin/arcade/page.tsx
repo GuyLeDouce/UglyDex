@@ -44,7 +44,7 @@ export default async function Page() {
         <section className="panel">
           <h2>Persistent practice</h2>
           <Link className="button" href="/admin/arcade/minefield">
-            Malformed Minefield settings
+            Squig Portal Hunt settings
           </Link>
           <p>
             {persistentPracticeEnabled()

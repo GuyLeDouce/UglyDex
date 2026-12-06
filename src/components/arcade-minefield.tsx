@@ -7,7 +7,6 @@ import { squigArtwork } from '@/domain/assets';
 import {
   boardMessage,
   maximumPayout,
-  minefieldOdds,
   minefieldPayout,
   minefieldRewards,
   minefieldTiers,
@@ -60,16 +59,20 @@ const signed = new Intl.NumberFormat('en-CA', {
   maximumFractionDigits: 3,
   signDisplay: 'exceptZero',
 });
+const percent = new Intl.NumberFormat('en-CA', {
+  style: 'percent',
+  maximumFractionDigits: 1,
+});
 const time = new Intl.DateTimeFormat('en-CA', {
   dateStyle: 'medium',
   timeStyle: 'short',
   timeZone: 'America/Toronto',
 });
 const labels = {
-  ACTIVE: 'Excavating',
-  HAZARD: 'Hazard hit',
-  CASHED_OUT: 'Secured',
-  CLEARED: 'Site cleared',
+  ACTIVE: 'Hunting',
+  HAZARD: 'Caught by the Mysterious One',
+  CASHED_OUT: 'Cashed out',
+  CLEARED: 'All Squigs found',
   LEFT: 'Round ended',
 };
 type Sound = 'start' | 'dig' | 'hazard' | 'secured' | 'click';
@@ -203,18 +206,18 @@ export function MinefieldRecords({ view }: { view: MinefieldView }) {
   const stats = view.stats;
   return (
     <section className="mine-records">
-      <h2>Excavation records</h2>
+      <h2>Hunt records</h2>
       <dl className="mine-stats">
         <div>
           <dt>Rounds</dt>
           <dd>{number.format(stats.played)}</dd>
         </div>
         <div>
-          <dt>Secured</dt>
+          <dt>Escapes</dt>
           <dd>{number.format(stats.escapes)}</dd>
         </div>
         <div>
-          <dt>Hazards hit</dt>
+          <dt>Times caught</dt>
           <dd>{number.format(stats.hits)}</dd>
         </div>
         <div>
@@ -222,7 +225,7 @@ export function MinefieldRecords({ view }: { view: MinefieldView }) {
           <dd>{number.format(stats.bestMultiplier)}×</dd>
         </div>
         <div>
-          <dt>Best dig streak</dt>
+          <dt>Most Squigs in one hunt</dt>
           <dd>{number.format(stats.mostSafe)}</dd>
         </div>
         <div>
@@ -243,17 +246,17 @@ export function MinefieldRecords({ view }: { view: MinefieldView }) {
           className="arcade-history"
           tabIndex={0}
           role="region"
-          aria-label="Recent Minefield rounds"
+          aria-label="Recent Portal Hunt rounds"
         >
           <table>
             <thead>
               <tr>
                 <th scope="col">Started</th>
-                <th scope="col">Hazards</th>
-                <th scope="col">Digs</th>
+                <th scope="col">Trap portals</th>
+                <th scope="col">Squigs found</th>
                 <th scope="col">Result</th>
-                <th scope="col">Bet</th>
-                <th scope="col">Gross</th>
+                <th scope="col">Entry</th>
+                <th scope="col">Returned</th>
                 <th scope="col">Multiplier</th>
                 <th scope="col">Net</th>
               </tr>
@@ -308,35 +311,50 @@ export function ArcadeMinefield({
   const active = round?.status === 'ACTIVE';
   const settled = round && !active ? round : null;
   const step = round?.opened.length ?? 0;
-  const firstQuote = (adjustment: number) =>
+  const activeEntry = active ? round.entry : entry;
+  const trapPortals = active ? round.hazards : hazards;
+  const safeOpened = active ? round.opened.length : 0;
+  const currentAdjustment = active
+    ? round.discoveries.reduce(
+        (sum, squig) => sum + minefieldRewards[squig.tier].adjustment,
+        0,
+      )
+    : 0;
+  const nextQuote = (adjustment: number) =>
     Number(
       minefieldPayout(
-        BigInt(entry * modeScale),
-        hazards,
-        1,
-        settings.targetBps,
-        adjustment,
+        BigInt(activeEntry * modeScale),
+        trapPortals,
+        safeOpened + 1,
+        active ? round.targetBps : settings.targetBps,
+        currentAdjustment + adjustment,
       ),
     ) / modeScale;
-  const nextPayout: [number, number] | null = active
-    ? round.next
-    : [
-        firstQuote(minefieldRewards.common.adjustment),
-        firstQuote(minefieldRewards.legendary.adjustment),
-      ];
+  const usesRarity = !active || round.rarity;
+  const quotes = usesRarity
+    ? minefieldTiers.map((tier) => ({
+        name: tierLabel(tier),
+        chance: minefieldRewards[tier].chance,
+        gross: nextQuote(minefieldRewards[tier].adjustment),
+      }))
+    : [{ name: 'Any Squig', chance: 100, gross: nextQuote(0) }];
+  const nextPayout: [number, number] = [quotes[0].gross, quotes.at(-1)!.gross];
+  const unopened = minefieldSize - safeOpened;
+  const safePercent = percent.format((unopened - trapPortals) / unopened);
+  const trapPercent = percent.format(trapPortals / unopened);
   const allowed =
     maximumPayout(entry, hazards, settings.targetBps, true) <=
     BigInt(settings.payoutLimit) * 100n;
   const blocked =
     view.blocked ||
     (!view.available
-      ? 'New rounds in this mode are unavailable. Check settings or fund the wallet.'
+      ? 'New hunts in this mode are paused in settings.'
       : !allowed
-        ? 'That bet exceeds the full-clear payout cap at this difficulty.'
+        ? 'That entry could pay more than the full-board limit. Choose a smaller entry or fewer traps.'
         : entry > settings.entryLimit || entry > view.remainingEntry
-          ? 'This bet exceeds the current entry limit.'
+          ? 'This entry exceeds your current Credit limit.'
           : entry > view.balance
-            ? 'Insufficient Credits for this bet.'
+            ? 'Insufficient Credits for this entry.'
             : '');
   const last = round?.opened.at(-1);
   const latestDiscovery = round?.discoveries.at(-1);
@@ -429,19 +447,19 @@ export function ArcadeMinefield({
             <strong>{number.format(view.balance)}</strong>
           </div>
           <div>
-            <small>Safe excavations</small>
+            <small>Squigs found</small>
             <strong>
               {step - (lost ? 1 : 0)} / {25 - (round?.hazards ?? hazards)}
             </strong>
           </div>
           <div>
-            <small>{settled ? 'Gross payout' : 'Secure now'}</small>
+            <small>{settled ? 'Credits returned' : 'Cash out now'}</small>
             <strong>{number.format(gross)}</strong>
           </div>
         </div>
         <div
           className="mine-board"
-          aria-label="Five by five excavation board"
+          aria-label="Five by five portal board"
           key={round?.id ?? 'ready'}
         >
           {Array.from({ length: minefieldSize }, (_, index) => {
@@ -463,7 +481,7 @@ export function ArcadeMinefield({
                 data-latest={index === last && opened ? 'true' : undefined}
                 data-inspected={settled && !opened ? 'true' : undefined}
                 data-rarity={squig?.tier}
-                aria-label={`Tile ${index + 1}${squig ? `: ${tierLabel(squig.tier)} Squig #${squig.tokenId}` : disclosed ? (hazard ? ': mine, Squigs Custom #2' : ': ' + item) : ': unexcavated'}`}
+                aria-label={`Portal ${index + 1}: ${hazard ? 'the Mysterious One' : squig ? `${tierLabel(squig.tier)} Squig #${squig.tokenId}` : disclosed ? 'safe' : 'closed'}`}
                 disabled={!active || opened || boardLocked}
                 onClick={() =>
                   round &&
@@ -474,29 +492,21 @@ export function ArcadeMinefield({
                   <>
                     {mineArtwork}
                     <span className="mine-token" aria-hidden="true">
-                      Mine
+                      {opened ? 'Caught' : 'Trap'}
                     </span>
                   </>
                 ) : squig ? (
-                  <>
-                    <Artwork
-                      src={squigArtwork(squig.tokenId)}
-                      alt=""
-                      sizes="(max-width: 520px) 16vw, 96px"
-                    />
-                    <span className="mine-token" aria-hidden="true">
-                      #{squig.tokenId}
-                    </span>
-                  </>
-                ) : (
+                  <Artwork
+                    src={squigArtwork(squig.tokenId)}
+                    alt=""
+                    sizes="(max-width: 520px) 16vw, 96px"
+                  />
+                ) : disclosed ? (
                   <svg viewBox="0 0 96 96" aria-hidden="true">
-                    <use href={symbols + (disclosed ? item : 'stone')} />
+                    <use href={symbols + item} />
                   </svg>
-                )}
-                {!disclosed && (
-                  <small aria-hidden="true">
-                    {String(index + 1).padStart(2, '0')}
-                  </small>
+                ) : (
+                  <span className="hunt-portal" aria-hidden="true" />
                 )}
               </button>
             );
@@ -511,28 +521,32 @@ export function ArcadeMinefield({
             >
               {tierLabel(latestDiscovery.tier)} Squig #{latestDiscovery.tokenId}
               <strong>
-                {signed.format(latestDiscovery.added)} Credits on that dig
+                {signed.format(latestDiscovery.added)} Credits added to the
+                cashout
               </strong>
             </p>
           )}
           {active && round ? (
             <>
               <p className="mine-kicker">
-                Bet {number.format(round.entry)} · {round.hazards} hazards
+                Entry {number.format(round.entry)} Credits · {round.hazards}{' '}
+                trap portals
               </p>
               <div className="mine-quote">
                 <div>
-                  <small>Gross multiplier</small>
-                  <strong>{number.format(gross / round.entry)}×</strong>
+                  <small>Next portal is safe</small>
+                  <strong>{safePercent}</strong>
                 </div>
                 <div>
-                  <small>Next safe dig</small>
+                  <small>If you find a Squig</small>
                   <strong>{quoteRange(nextPayout)}</strong>
-                  <small>Credits gross</small>
+                  <small>Credits returned</small>
                 </div>
                 <div>
-                  <small>Net if secured</small>
-                  <strong>{signed.format(gross - round.entry)}</strong>
+                  <small>Net if you cash out</small>
+                  <strong>
+                    {safeOpened ? signed.format(gross - round.entry) : '—'}
+                  </strong>
                 </div>
               </div>
               <button
@@ -543,7 +557,7 @@ export function ArcadeMinefield({
                   void request({ action: 'cashout', id: round.id, step })
                 }
               >
-                Secure {number.format(gross)} Credits
+                Cash out {number.format(gross)} Credits
               </button>
               {!step && (
                 <button
@@ -554,7 +568,7 @@ export function ArcadeMinefield({
                     void request({ action: 'leave', id: round.id, step: 0 })
                   }
                 >
-                  Leave site · forfeits bet
+                  Leave hunt · entry is lost
                 </button>
               )}
             </>
@@ -576,7 +590,9 @@ export function ArcadeMinefield({
                   )}
                   <div>
                     <h2>{labels[settled.status]}</h2>
-                    {lost && <p>Squigs Custom #2 ended the round.</p>}
+                    {lost && (
+                      <p>The entry and any unclaimed payout are lost.</p>
+                    )}
                     <p>
                       {number.format(settled.award)} Credits returned ·{' '}
                       {signed.format(settled.award - settled.entry)} net
@@ -585,7 +601,7 @@ export function ArcadeMinefield({
                 </div>
               )}
               <fieldset disabled={boardLocked}>
-                <legend>Bet</legend>
+                <legend>Entry Credits</legend>
                 <div className="mine-options">
                   {settings.entries.map((amount) => (
                     <button
@@ -604,7 +620,7 @@ export function ArcadeMinefield({
                 </div>
               </fieldset>
               <fieldset disabled={boardLocked}>
-                <legend>Hazards</legend>
+                <legend>Trap portals</legend>
                 <div className="mine-options">
                   {settings.hazards.map((count) => (
                     <button
@@ -618,18 +634,14 @@ export function ArcadeMinefield({
                       }}
                     >
                       {count}
-                      <small>{difficulty[count] ?? 'hazards'}</small>
+                      <small>{difficulty[count] ?? 'traps'}</small>
                     </button>
                   ))}
                 </div>
               </fieldset>
               <p className="mine-entry-quote">
-                {(
-                  (100 * Number(minefieldOdds(hazards, 1).surviving)) /
-                  25
-                ).toFixed(0)}
-                % first-dig survival · {quoteRange(nextPayout)} Credits gross on
-                first safe dig
+                {safePercent} chance the first portal is safe. Finding a Squig
+                returns {quoteRange(nextPayout)} Credits if you cash out then.
               </p>
               {blocked && <p role="status">{blocked}</p>}
               <button
@@ -647,7 +659,7 @@ export function ArcadeMinefield({
                   })
                 }
               >
-                Start dig · {entry} Credits
+                Start hunt · {entry} Credits
               </button>
             </>
           )}
@@ -682,115 +694,94 @@ export function ArcadeMinefield({
         </div>
       </div>
       <details className="mine-rules">
-        <summary>Excavation rules and payouts</summary>
+        <summary>How to play and what pays</summary>
+        <ol>
+          <li>
+            Choose your entry and the number of trap portals. A hunt has 25
+            portals.
+          </li>
+          <li>
+            Open any portal. Finding a Squig increases your available cashout.
+            Rarer Squigs add more at the same point in a hunt.
+          </li>
+          <li>
+            Cash out after any safe reveal, or keep opening portals. Find every
+            Squig and your payout is credited automatically.
+          </li>
+          <li>
+            Open a trap portal and the Mysterious One catches you. You receive 0
+            Credits and lose your entry.
+          </li>
+        </ol>
         <p>
-          Pick a bet and hazard count. Dig any tile. Safe discoveries raise the
-          gross payout. Hitting a Squigs Custom #2 mine ends the round and costs
-          the bet. Secure your payout after any safe dig, or clear all safe
-          tiles for automatic settlement.
+          <strong>Credits returned</strong> is what goes into your wallet,
+          including any part of your entry you recover. <strong>Net</strong> is
+          what you gain or lose after subtracting the entry. For example, a
+          35-Credit cashout after a 25-Credit entry is a 10-Credit gain.
         </p>
         <p>
-          The payout starts with the bet, target return, and survival odds. Each
-          Squig’s rarity changes the value of that safe dig. Results round down
-          to the nearest {mode === 'practice' ? 'eighth' : 'hundredth'} of a
-          Credit. Current target return {(settings.targetBps / 100).toFixed(2)}
-          %. New rounds use a full-board payout cap of{' '}
-          {number.format(settings.payoutLimit)} Credits and a daily entry limit
-          of {number.format(settings.dailyEntryLimit)} Credits per mode,
-          resetting at 00:00 UTC.
-        </p>
-        <p>
-          Practice Credits are non-redeemable. You can resume an open round on
-          the same account. Squig tiles use artwork from the Reloaded
-          collection.
-        </p>
-        <p>
-          Rarity odds on a safe dig{' '}
-          {minefieldTiers
-            .map(
-              (tier) =>
-                tierLabel(tier) + ' ' + minefieldRewards[tier].chance + '%',
-            )
-            .join(' · ')}
+          {mode === 'real'
+            ? 'Real Credits are available only to the verified Arcade admin.'
+            : 'Practice uses its own Credits balance.'}{' '}
+          The target return for this {active ? 'hunt' : 'selection'} is{' '}
+          {((active ? round.targetBps : settings.targetBps) / 100).toFixed(2)}%
+          before rounding. This is a long-run average, and each hunt pays based
+          on its outcomes. Payouts round down to the nearest{' '}
+          {mode === 'real' ? 'hundredth' : 'eighth'} of a Credit.
         </p>
         {(active || allowed) && (
-          <details className="mine-paytable">
-            <summary>
+          <div className="mine-paytable">
+            <h3>
               {active
-                ? round.rarity
-                  ? 'This round’s base payout table'
-                  : 'This round’s payout table'
-                : 'Base payout table for this selection'}
-            </summary>
-            {(!active || round.rarity) && (
-              <p>
-                Base payouts use the survival odds before rarity adjustments.
-              </p>
-            )}
+                ? 'What the next portal could pay'
+                : 'What your first portal could pay'}
+            </h3>
+            <p>
+              {safePercent} chance to find a Squig. Rarity odds below apply
+              after a safe reveal. Amounts show your total if you cash out
+              immediately after that reveal.
+            </p>
             <div
               className="arcade-history"
               role="region"
-              aria-label="Minefield payout table"
+              aria-label="Portal Hunt payout table"
               tabIndex={0}
             >
               <table>
                 <thead>
                   <tr>
-                    <th scope="col">Safe digs</th>
-                    <th scope="col">Survival</th>
-                    <th scope="col">Gross</th>
-                    <th scope="col">Net</th>
+                    <th scope="col">Outcome</th>
+                    <th scope="col">Rarity if safe</th>
+                    <th scope="col">Credits returned</th>
+                    <th scope="col">Net Credits</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {Array.from(
-                    {
-                      length:
-                        minefieldSize - (active ? round.hazards : hazards),
-                    },
-                    (_, offset) => {
-                      const digs = offset + 1;
-                      const quotedHazards = active ? round.hazards : hazards;
-                      const quotedEntry = active ? round.entry : entry;
-                      const target = active
-                        ? round.targetBps
-                        : settings.targetBps;
-                      const { surviving, total } = minefieldOdds(
-                        quotedHazards,
-                        digs,
-                      );
-                      const award =
-                        Number(
-                          minefieldPayout(
-                            BigInt(quotedEntry * modeScale),
-                            quotedHazards,
-                            digs,
-                            target,
-                          ),
-                        ) / modeScale;
-                      return (
-                        <tr key={digs}>
-                          <th scope="row">{digs}</th>
-                          <td>
-                            {Number(
-                              (
-                                (100 * Number(surviving)) /
-                                Number(total)
-                              ).toPrecision(3),
-                            )}
-                            %
-                          </td>
-                          <td>{number.format(award)} Credits</td>
-                          <td>{signed.format(award - quotedEntry)}</td>
-                        </tr>
-                      );
-                    },
-                  )}
+                  {quotes.map((quote) => (
+                    <tr key={quote.name}>
+                      <th scope="row">{quote.name}</th>
+                      <td>{quote.chance}%</td>
+                      <td>{number.format(quote.gross)}</td>
+                      <td>{signed.format(quote.gross - activeEntry)}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <th scope="row">Mysterious One</th>
+                    <td>{trapPercent} to get caught</td>
+                    <td>0</td>
+                    <td>{signed.format(-activeEntry)}</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
-          </details>
+          </div>
         )}
+        <p>
+          New hunts have a {number.format(settings.payoutLimit)}-Credit
+          full-board payout limit and a{' '}
+          {number.format(settings.dailyEntryLimit)}-Credit daily entry limit per
+          mode. Daily limits reset at 00:00 UTC.
+        </p>
         {round && (
           <div className="mine-proof">
             <h3>Board commitment</h3>
@@ -804,7 +795,7 @@ export function ArcadeMinefield({
                   Nonce <code>{round.proof.nonce}</code>
                 </p>
                 <p>
-                  Hazard indices (starting at 0){' '}
+                  Trap portal indices (starting at 0){' '}
                   <code>{round.proof.hazards.join(', ')}</code>
                 </p>
                 <button

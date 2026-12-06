@@ -143,7 +143,7 @@ async function recentRealActivity(
     })),
     ...minefield.map((round) => ({
       id: 'mine-' + round.id,
-      action: 'Malformed Minefield',
+      action: 'Squig Portal Hunt',
       debitUnits: Number(round.entryUnits),
       creditUnits: Number(round.awardUnits),
       startedAt: round.createdAt.toISOString(),
@@ -281,7 +281,7 @@ async function queueExchange(
   if (minefield)
     throw new MawPilotError(
       409,
-      'Finish your Malformed Minefield round before exchanging credits.',
+      'Finish your Squig Portal Hunt round before exchanging credits.',
     );
   if (quiz)
     throw new MawPilotError(

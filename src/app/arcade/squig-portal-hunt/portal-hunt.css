@@ -130,13 +130,74 @@
     border-color 0.15s,
     background 0.15s;
 }
-.mine-tile small {
+/* Closed portals share the same artwork regardless of what is behind them. */
+.mine-tile[data-tile='stone'] {
+  isolation: isolate;
+  background: radial-gradient(
+    ellipse at 50% 54%,
+    #39166a,
+    #1b1230 62%,
+    #110e1f
+  );
+}
+.hunt-portal {
+  position: relative;
+  width: 78%;
+  height: 78%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse,
+    #0d0921 18%,
+    #241044 44%,
+    #812dd1a8 65%,
+    transparent 74%
+  );
+  box-shadow: 0 0 12px #a550ff6e;
+  pointer-events: none;
+  animation: hunt-portal-breathe 3.7s ease-in-out infinite;
+}
+.hunt-portal::before,
+.hunt-portal::after {
+  content: '';
   position: absolute;
-  top: 5%;
-  left: 8%;
-  font-size: clamp(0.55rem, 1.6vw, 0.75rem);
-  font-weight: 700;
-  color: #dfd0e3;
+  border-radius: inherit;
+  inset: 6%;
+  border: clamp(1px, 0.2vw, 3px) solid #b16ef8;
+  border-inline-start-color: transparent;
+  border-inline-end-color: #68edd9;
+  filter: drop-shadow(0 0 5px #b261ff);
+  animation: hunt-portal-orbit 5.4s linear infinite;
+}
+.hunt-portal::after {
+  inset: 15%;
+  border-color: #6dd7ef transparent #743ee8 #b16ef8;
+  opacity: 0.8;
+  animation-duration: 4s;
+  animation-direction: reverse;
+}
+.mine-tile:nth-child(3n + 2) .hunt-portal,
+.mine-tile:nth-child(3n + 2) .hunt-portal::before,
+.mine-tile:nth-child(3n + 2) .hunt-portal::after {
+  animation-delay: -1.2s;
+}
+.mine-tile:nth-child(3n) .hunt-portal,
+.mine-tile:nth-child(3n) .hunt-portal::before,
+.mine-tile:nth-child(3n) .hunt-portal::after {
+  animation-delay: -2.5s;
+}
+.mine-tile:not(:disabled):is(:hover, :focus-visible) .hunt-portal {
+  filter: brightness(1.33);
+}
+@keyframes hunt-portal-breathe {
+  50% {
+    transform: scale(1.075);
+    box-shadow: 0 0 18px #a550ffbb;
+  }
+}
+@keyframes hunt-portal-orbit {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .mine-tile svg {
   width: 88%;
@@ -397,6 +458,9 @@
 @media (prefers-reduced-motion: reduce) {
   .mine-tile,
   .mine-tile svg,
+  .hunt-portal,
+  .hunt-portal::before,
+  .hunt-portal::after,
   .mine-tile::after,
   .mine-result {
     animation: none !important;
