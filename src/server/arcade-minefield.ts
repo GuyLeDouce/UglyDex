@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { z } from 'zod';
+import squigCatalog from '../../data/squigs.json';
 import type {
   ArcadeMinefieldRound,
   ArcadeMawPilotWallet,
@@ -11,11 +12,16 @@ import {
   defaultSettings,
   maximumPayout,
   minefieldPayout,
+  minefieldRewards,
+  minefieldRewardTier,
+  minefieldSquig,
+  minefieldTiers,
   minefieldSettings,
   minefieldSize,
   minefieldStatuses,
   type MinefieldCommand,
   type MinefieldMode,
+  type MinefieldProof,
   type MinefieldRoundView,
   type MinefieldSettings,
   type MinefieldView,
@@ -52,7 +58,20 @@ const configKey = 'game';
 const boardSchema = z.object({
   nonce: z.string().regex(/^[a-f0-9]{64}$/),
   hazards: z.array(z.number().int().min(0).max(24)).min(1).max(12),
+  squigs: z.array(minefieldSquig).optional(),
 });
+const squigPool = new Map(
+  minefieldTiers.map((tier) => [
+    tier,
+    squigCatalog.records
+      .filter((squig) =>
+        tier === 'legendary'
+          ? squig.legendary && squig.rarityTier === tier
+          : !squig.legendary && squig.rarityTier === tier,
+      )
+      .map((squig) => squig.tokenId),
+  ]),
+);
 type Wallet = { units: bigint; revision: number; real?: ArcadeMawPilotWallet };
 type Start = Extract<MinefieldCommand, { action: 'start' }>;
 type Move = Exclude<MinefieldCommand, { action: 'start' }>;
@@ -102,15 +121,63 @@ function newBoard(size: number) {
     const draw = randomInt(index, tiles.length);
     [tiles[index], tiles[draw]] = [tiles[draw], tiles[index]];
   }
+  const hazards = tiles.slice(0, size).sort((a, b) => a - b);
+  const squigs = tiles
+    .slice(size)
+    .sort((a, b) => a - b)
+    .map((index) => {
+      const tier = minefieldRewardTier(randomInt(100));
+      const tokens = squigPool.get(tier)!;
+      return { index, tier, tokenId: tokens[randomInt(tokens.length)] };
+    });
   return {
     nonce: randomBytes(32).toString('hex'),
-    hazards: tiles.slice(0, size).sort((a, b) => a - b),
+    hazards,
+    squigs,
   };
+}
+
+function payout(row: ArcadeMinefieldRound, safe: number, adjustment: number) {
+  return minefieldPayout(
+    row.entryUnits,
+    row.hazards,
+    safe,
+    row.targetBps,
+    adjustment,
+  );
+}
+
+function roundDiscoveries(
+  row: ArcadeMinefieldRound,
+  board: MinefieldProof,
+  hits: number[],
+) {
+  let adjustment = 0;
+  let previous = 0n;
+  const discoveries: MinefieldRoundView['discoveries'] = [];
+  const byTile = new Map(board.squigs?.map((squig) => [squig.index, squig]));
+  for (const index of hits) {
+    const squig = byTile.get(index);
+    if (!squig) continue;
+    adjustment += minefieldRewards[squig.tier].adjustment;
+    const gross = payout(row, discoveries.length + 1, adjustment);
+    discoveries.push({
+      ...squig,
+      added: credits(gross - previous, row.practice),
+    });
+    previous = gross;
+  }
+  return { adjustment, discoveries };
 }
 
 function visible(row: ArcadeMinefieldRound): MinefieldRoundView {
   const status = z.enum(minefieldStatuses).parse(row.status);
   const open = status === 'ACTIVE';
+  const board = boardSchema.parse(row.board);
+  const rarity = !!board.squigs;
+  const { adjustment, discoveries } = roundDiscoveries(row, board, row.hits);
+  const next = (bonus: number) =>
+    credits(payout(row, row.safe + 1, adjustment + bonus), row.practice);
   return {
     id: row.id,
     mode: row.practice ? 'practice' : 'real',
@@ -120,23 +187,18 @@ function visible(row: ArcadeMinefieldRound): MinefieldRoundView {
     targetBps: row.targetBps,
     opened: row.hits,
     commitment: row.commitment,
-    proof: open ? null : boardSchema.parse(row.board),
-    payout: open
-      ? credits(
-          minefieldPayout(row.entryUnits, row.hazards, row.safe, row.targetBps),
-          row.practice,
-        )
-      : credits(row.awardUnits, row.practice),
+    proof: open ? null : board,
+    rarity,
+    discoveries,
+    payout: credits(
+      open ? payout(row, row.safe, adjustment) : row.awardUnits,
+      row.practice,
+    ),
     next: open
-      ? credits(
-          minefieldPayout(
-            row.entryUnits,
-            row.hazards,
-            row.safe + 1,
-            row.targetBps,
-          ),
-          row.practice,
-        )
+      ? [
+          next(rarity ? minefieldRewards.common.adjustment : 0),
+          next(rarity ? minefieldRewards.legendary.adjustment : 0),
+        ]
       : null,
     award: credits(row.awardUnits, row.practice),
     startedAt: row.createdAt.toISOString(),
@@ -381,7 +443,7 @@ async function enter(
   )
     throw new MawPilotError(400, 'Choose an available bet and difficulty.');
   if (
-    maximumPayout(command.entry, command.hazards, settings.targetBps) >
+    maximumPayout(command.entry, command.hazards, settings.targetBps, true) >
     BigInt(settings.payoutLimit) * 100n
   )
     throw new MawPilotError(
@@ -414,6 +476,7 @@ async function enter(
     command.hazards,
     minefieldSize - command.hazards,
     settings.targetBps,
+    (minefieldSize - command.hazards) * minefieldRewards.legendary.adjustment,
   );
   const required = wallet.units - entryUnits + maxAwardUnits;
   if (required > (practice ? BigInt(practiceMaxUnits) : realLimit))
@@ -440,7 +503,7 @@ async function enter(
   }
   const board = newBoard(command.hazards);
   const commitment = createHash('sha256')
-    .update(boardMessage(command.id, board.nonce, board.hazards))
+    .update(boardMessage(command.id, board.nonce, board.hazards, board.squigs))
     .digest('hex');
   const row = await tx.arcadeMinefieldRound.create({
     data: {
@@ -477,13 +540,13 @@ async function play(
 ) {
   if (row.closedAt || row.hits.length !== command.step) return row;
   const hits = [...row.hits];
+  const board = boardSchema.parse(row.board);
   let safe = row.safe;
   let status = 'ACTIVE';
   if (command.action === 'dig') {
     if (hits.includes(command.index)) return row;
     hits.push(command.index);
-    if (boardSchema.parse(row.board).hazards.includes(command.index))
-      status = 'HAZARD';
+    if (board.hazards.includes(command.index)) status = 'HAZARD';
     else if (++safe === minefieldSize - row.hazards) status = 'CLEARED';
   } else if (command.action === 'cashout') {
     if (!safe)
@@ -497,7 +560,7 @@ async function play(
   }
   const awardUnits =
     status === 'CASHED_OUT' || status === 'CLEARED'
-      ? minefieldPayout(row.entryUnits, row.hazards, safe, row.targetBps)
+      ? payout(row, safe, roundDiscoveries(row, board, hits).adjustment)
       : 0n;
   if (awardUnits) {
     if (awardUnits > row.maxAwardUnits)

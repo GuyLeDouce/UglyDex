@@ -9,20 +9,37 @@ remain separate. Practice uses the normal Practice Wallet funding flow.
 ## Payout and exposure
 
 For 25 tiles, H hazards, and K successful digs, the survival probability
-is C(25−H,K) / C(25,K). A cashout grosses the stake times the round's
-target return divided by this probability. Multiply by the target once,
-then round down in ledger units. Real Credits use hundredths and Practice
-uses eighths. Actual returns are a little lower after rounding. Net
-subtracts the original entry. Hitting a hazard settles at zero.
+is C(25−H,K) / C(25,K). The base gross is the stake times the round's target
+return divided by this probability. A mine settles at zero. The last safe
+dig settles automatically.
 
-The house default is 9,500 basis points. The last safe dig settles
-automatically. To preserve every advertised payout, a combination is
-unavailable when its full-clear payout exceeds the configured cap.
-The default cap is 85 million Credits. For example, 100 Credits with
-10 hazards is unavailable. Before accepting a real bet, the server verifies
-wallet capacity and secures the full possible payout using the same
-Arcade backing. The other games and the CHARM exchange wait during a real
-round. The Practice Maw wallet waits during a Practice round.
+Every safe space in a new round has a Squigs Reloaded token drawn from the
+repository's canonical collection snapshot. The server chooses a rarity
+independently for each safe space, then chooses a token uniformly within the
+tier. A token may appear again. Discoveries use the Arcade Credit wallet.
+
+| Tier      | Chance given a safe dig | Adjustment |
+| --------- | ----------------------: | ---------: |
+| Common    |                     55% |         −4 |
+| Uncommon  |                     25% |          0 |
+| Rare      |                     13% |         +5 |
+| Epic      |                      6% |        +18 |
+| Legendary |                      1% |        +47 |
+
+Multiply the base gross by (500 + sum of opened adjustments) / 500. Round
+down once in ledger units. Real Credits use hundredths and Practice uses
+eighths. The conditional expected adjustment is zero. At each safe depth the
+unrounded expected payout for one more dig, including the chance of a mine,
+equals the current unrounded payout. Thus choosing when to cash out based on
+rarity preserves the target before rounding. The displayed gain on a dig is
+the change to the gross payout, including both survival and rarity.
+
+The default target is 9,500 basis points. To preserve every advertised payout,
+a combination is unavailable if the all-Legendary full clear exceeds the
+configured cap. The default cap is 85 million Credits. At entry the server
+verifies wallet capacity and secures the maximum possible award through the
+existing Arcade backing. The other games and the CHARM exchange wait during
+a real round. The Practice Maw wallet waits during a Practice round.
 
 The owner controls availability, amounts, hazards, entry and payout caps,
 the daily entry limit per mode, and target return at
@@ -37,11 +54,16 @@ action. In-progress rounds are durable and can be resumed after a restart.
 The server picks hazard positions by a partial Fisher–Yates shuffle using
 `crypto.randomInt`, independently of player and wallet properties. Before
 any dig, it publishes SHA-256 of the UTF-8 string
-`minefield-v1|<round UUID>|<random 32-byte nonce in hex>|<ascending comma-separated zero-based indices>`.
-The nonce and board appear only after settlement. Use **Verify revealed
-board** to check that the reveal matches the previously shown commitment.
-The comparison proves consistency of the published board, while uniformity
-comes from the server's random selection.
+`minefield-v2|<round UUID>|<random 32-byte nonce in hex>|<ascending comma-separated hazard indices>|<ascending comma-separated index:tokenId:tier entries>`.
+Indices are zero-based. The nonce and full board appear after settlement.
+Use **Verify revealed board** to verify the hazards and Squig assignments
+against the published commitment. The comparison verifies that the board
+stayed consistent. The server draws hazards, tiers and tokens with
+`crypto.randomInt`.
+
+Existing rounds retain the v1 hash and the original unadjusted cashout.
+Their board message is
+`minefield-v1|<round UUID>|<nonce>|<ascending comma-separated hazard indices>`.
 
 The records retain entry units, status, hazard count, safe count, payout,
 mode, timestamps, the committed board and the saved return setting.

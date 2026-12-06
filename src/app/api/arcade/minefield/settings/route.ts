@@ -1,4 +1,4 @@
-import { minefieldSettings } from '@/domain/arcade-minefield';
+import { minefieldSettingsInput } from '@/domain/arcade-minefield';
 import { arcadeApiGuard, arcadeJson } from '@/server/arcade-http';
 import { saveMinefieldSettings } from '@/server/arcade-minefield';
 import { jsonBody } from '@/server/http';
@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   if (access instanceof Response) return access;
   let input;
   try {
-    input = minefieldSettings.safeParse(await jsonBody(request, 2048));
+    input = minefieldSettingsInput.safeParse(await jsonBody(request, 2048));
   } catch {
     return arcadeJson({ error: 'Invalid settings.' }, 400);
   }

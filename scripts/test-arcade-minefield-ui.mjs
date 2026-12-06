@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
+import { readFile } from 'node:fs/promises';
 
 const origin = 'https://minefield-fixture.local';
+const tileImage = await readFile('public/arcade/minefield/mark.svg');
 const fixture = `
   import { createRoot } from 'react-dom/client';
   import { ArcadeMinefield } from './src/components/arcade-minefield';
@@ -81,13 +83,19 @@ await page.route(origin + '/**', async (route) => {
     });
   if (pathname.startsWith('/arcade/minefield/'))
     return route.fulfill({ path: 'public' + pathname });
+  if (pathname.startsWith('/api/artwork/squigs/'))
+    return route.fulfill({ contentType: 'image/svg+xml', body: tileImage });
   if (pathname === '/api/arcade/minefield') {
     if (route.request().method() === 'POST') {
       const command = route.request().postDataJSON();
       actions.push(command.action);
       if (command.action === 'start') {
         mode = command.mode;
-        closedBoard = { nonce: '02'.repeat(32), hazards: [0, 1, 2, 3, 4] };
+        closedBoard = {
+          nonce: '02'.repeat(32),
+          hazards: [0, 1, 2, 3, 4],
+          squigs: [{ index: 5, tokenId: 1, tier: 'epic' }],
+        };
         round = {
           id: command.id,
           mode,
@@ -98,15 +106,17 @@ await page.route(origin + '/**', async (route) => {
           opened: [],
           proof: null,
           payout: 0,
-          next: 29.625,
+          next: [29.375, 32.375],
+          rarity: true,
+          discoveries: [],
           award: 0,
           commitment: createHash('sha256')
             .update(
-              'minefield-v1|' +
+              'minefield-v2|' +
                 command.id +
                 '|' +
                 closedBoard.nonce +
-                '|0,1,2,3,4',
+                '|0,1,2,3,4|5:1:epic',
             )
             .digest('hex'),
           startedAt: '2026-12-06T22:00:00.000Z',
@@ -122,13 +132,19 @@ await page.route(origin + '/**', async (route) => {
             payout: 0,
             next: null,
           };
-        } else round = { ...round, payout: 29.625, next: 37.5 };
+        } else
+          round = {
+            ...round,
+            payout: 30.75,
+            next: [37.5, 41.25],
+            discoveries: [{ ...closedBoard.squigs[0], added: 30.75 }],
+          };
       } else if (command.action === 'cashout') {
         round = {
           ...round,
           status: 'CASHED_OUT',
           proof: closedBoard,
-          award: 29.625,
+          award: 30.75,
           next: null,
         };
         balance += round.award;
@@ -160,7 +176,11 @@ try {
   await page.getByRole('button', { name: '5 Medium' }).click();
   await page.getByRole('button', { name: 'Start dig · 25 Credits' }).click();
   await page.getByRole('button', { name: 'Tile 6: unexcavated' }).click();
-  await page.getByRole('button', { name: 'Secure 29.625 Credits' }).click();
+  const squigTile = page.getByRole('button', { name: 'Tile 6: Epic Squig #1' });
+  await squigTile.waitFor();
+  await squigTile.locator('img').waitFor();
+  await page.getByText('+30.75 Credits on that dig').waitFor();
+  await page.getByRole('button', { name: 'Secure 30.75 Credits' }).click();
   await page.getByRole('button', { name: 'Reconnect and check round' }).click();
   await page.getByRole('heading', { name: 'Secured', exact: true }).waitFor();
   assert.deepEqual(actions, ['start', 'dig', 'cashout']);
