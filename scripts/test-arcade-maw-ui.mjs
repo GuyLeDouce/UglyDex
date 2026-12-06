@@ -63,10 +63,20 @@ const rules = {
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
-    if (url.pathname === '/maw') {
+    if (['/maw', '/maw-charm'].includes(url.pathname)) {
+      const pilot =
+        url.pathname === '/maw-charm'
+          ? {
+              balanceUnits: 1000,
+              availableBackingUnits: 2_222_000,
+              revision: 0,
+            }
+          : undefined;
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.end(
-        '<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="host"></div><script src="/arcade/maw/cabinet.js"></script><script>window.disposeMaw=window.UglyDexMawMountCabinet(document.getElementById("host"));</script></body></html>',
+        '<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="host"></div><script src="/arcade/maw/cabinet.js"></script><script>window.disposeMaw=window.UglyDexMawMountCabinet(document.getElementById("host"),' +
+          JSON.stringify(pilot) +
+          ');</script></body></html>',
       );
       return;
     }
@@ -528,6 +538,57 @@ try {
     () => document.getElementById('host').shadowRoot.childElementCount === 0,
   );
   assert.deepEqual(gameApiRequests, []);
+  const charm = await browser.newPage({ reducedMotion: 'reduce' });
+  const charmRequests = [];
+  await charm.route('**/api/arcade/maw/charm', async (route) => {
+    const request = route.request().postDataJSON();
+    charmRequests.push(request);
+    if (charmRequests.length === 1) {
+      await route.fulfill({ status: 503 });
+      return;
+    }
+    const round = mawRound((max) => (max === 1000 ? 500 : 99));
+    const awardUnits = Math.round(round.total * 100) * request.bet;
+    await route.fulfill({
+      json: {
+        round,
+        stakeUnits: 500,
+        awardUnits,
+        balanceUnits: 500 + awardUnits,
+        availableBackingUnits: 2_222_500 - awardUnits,
+        revision: 1,
+      },
+    });
+  });
+  await charm.goto('http://127.0.0.1:' + server.address().port + '/maw-charm');
+  const charmStatus = charm.getByRole('status');
+  await charmStatus.filter({ hasText: 'Ready to spin' }).waitFor();
+  assert.equal(await charm.locator('#balance').innerText(), '10');
+  assert.equal(await charm.getByLabel('Bet size').inputValue(), '5');
+  assert.match(
+    await charm.locator('#spinCost').innerText(),
+    /5 CHARM credits.*Max win 22,220/,
+  );
+  await charm.getByLabel('Bet size').selectOption('10');
+  assert.equal(await charm.locator('#spin').isDisabled(), true);
+  await charm.getByLabel('Bet size').selectOption('5');
+  assert.equal(await charm.locator('#buyBonus').isDisabled(), true);
+  await charm.locator('#spin').click();
+  await charmStatus.filter({ hasText: 'Round complete' }).waitFor();
+  assert.deepEqual(
+    charmRequests[0],
+    charmRequests[1],
+    'Retry reuses the exact request',
+  );
+  assert.deepEqual(Object.keys(charmRequests[0]).sort(), [
+    'bet',
+    'buyBonus',
+    'portalBoost',
+    'requestId',
+    'revision',
+  ]);
+  assert.equal(charmRequests.length, 2);
+  await charm.close();
   assert.deepEqual(gameErrors, []);
   console.log(
     'Unified Maw fixture: PASS (classic reels, gravity and ladder, Maw Wild nudges, Portal reset, Feeding Frenzy, five free spins, one bet, win review and cleanup)',

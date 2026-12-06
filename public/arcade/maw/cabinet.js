@@ -25,7 +25,8 @@
   const stakeOptions = [5, 10, 25, 50, 100, 250];
   const autoOptions = [10, 20, 50, 100];
 
-  window.UglyDexMawMountCabinet = function (host) {
+  window.UglyDexMawMountCabinet = function (host, pilot) {
+    const creditLabel = pilot ? 'CHARM credits' : 'credits';
     const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     const template = document.createElement('template');
     template.innerHTML = `
@@ -39,7 +40,7 @@
         <div class="scene" aria-label="Ugly City skyline">
           <div class="sceneart"></div>
           <div class="scenecontent">
-            <div class="eyebrow peach">UGLY ARCADE</div>
+            <div class="eyebrow peach">${pilot ? 'CHARM PILOT' : 'UGLY ARCADE'}</div>
             <h1>ENTER THE <em>MAW</em></h1>
             <p>Cascades · Maw Wilds · Feeding Frenzy</p>
           </div>
@@ -117,7 +118,7 @@
           <p id="optionRules"></p>
           <table><thead id="payHead"></thead><tbody id="pay"></tbody></table>
         </details>
-        <footer><span>Session practice credits reset when you leave the cabinet.</span></footer>
+        <footer><span>${pilot ? '1 CHARM credit = 1 CHARM. This balance is settled and saved by UglyDex.' : 'Session practice credits reset when you leave the cabinet.'}</span></footer>
         <dialog id="buyDialog" aria-labelledby="buyTitle">
           <h2 id="buyTitle">Enter Feeding Frenzy?</h2>
           <p id="buySummary"></p>
@@ -142,7 +143,9 @@
     let engine;
     let ladderNodes = [];
     let busy = false;
-    let balance = 100_000;
+    let balance = pilot?.balanceUnits ?? 100_000;
+    let wallet = pilot;
+    let roundNeedsReload = false;
     let results = [];
     let resultIndex = -1;
     let portalUnlocked = false;
@@ -150,11 +153,12 @@
     let autoActive = false;
     let autoRemaining = 0;
     let autoTimer;
+    $('balance').textContent = credits(balance);
     for (const bet of stakeOptions) {
       const option = document.createElement('option');
       option.value = bet;
       option.textContent = format(bet);
-      option.selected = bet === 25;
+      option.selected = bet === (pilot ? stakeOptions[0] : 25);
       betPicker.append(option);
     }
 
@@ -583,14 +587,24 @@
     const selectedBet = () => Number(betPicker.value);
     const spinOptions = () => ({ portalBoost: $('portalBoost').checked });
 
+    function canCover(bet, cost) {
+      return (
+        !wallet ||
+        wallet.availableBackingUnits + cost >= engine.winCap * bet * 100
+      );
+    }
+
+    const pilotCapLabel = (bet) =>
+      pilot ? ' · Max win ' + credits(engine.winCap * bet * 100) : '';
+
     function refreshBet() {
       if (!engine || disposed) return;
       const bet = selectedBet();
       const index = stakeOptions.indexOf(bet);
       const spinCost = engine.roundCost(bet, spinOptions());
       const buyCost = engine.roundCost(bet, { buyBonus: true });
-      const short = balance < spinCost;
-      const locked = busy || autoActive;
+      const short = balance < spinCost || !canCover(bet, spinCost);
+      const locked = busy || autoActive || roundNeedsReload;
       $('spin').disabled = locked || short;
       betPicker.disabled =
         $('portalBoost').disabled =
@@ -598,29 +612,41 @@
           locked;
       $('betDown').disabled = locked || index <= 0;
       $('betUp').disabled = locked || index >= stakeOptions.length - 1;
-      $('buyBonus').disabled = locked || balance < buyCost;
+      $('buyBonus').disabled =
+        locked || balance < buyCost || !canCover(bet, buyCost);
       $('autoSpin').disabled =
-        !autoActive && (busy || short || document.hidden);
+        !autoActive && (busy || short || document.hidden || roundNeedsReload);
       $('autoSpin').textContent = autoActive
         ? 'Stop · ' + autoRemaining + ' left'
         : 'Start';
       refreshReview();
       if (!busy) {
         $('stake').textContent = format(bet);
-        $('spinCost').textContent = credits(spinCost) + ' credits';
+        $('spinCost').textContent =
+          credits(spinCost) + ' ' + creditLabel + pilotCapLabel(bet);
       }
       $('boostPrice').textContent =
         '+' +
         credits(bet * engine.portalBoostPercent) +
         ' credits · More Portals';
       $('buyPrice').textContent =
-        credits(buyCost) + ' credits · ' + engine.bonusSpins + ' free spins';
-      if (!busy && balance < stakeOptions[0] * 100)
+        credits(buyCost) +
+        ' ' +
+        creditLabel +
+        ' · ' +
+        engine.bonusSpins +
+        ' free spins' +
+        pilotCapLabel(bet);
+      if (busy || roundNeedsReload) return;
+      if (balance < stakeOptions[0] * 100)
         message(
-          'Out of practice credits. Reopen the cabinet to start a new session.',
+          pilot
+            ? 'No playable CHARM credits in this pilot.'
+            : 'Out of practice credits. Reopen the cabinet to start a new session.',
         );
-      else if (!busy && short)
+      else if (balance < spinCost)
         message('Lower the bet or turn off Portal Boost to fit your balance.');
+      else if (short) message('The CHARM pilot reserve cannot cover this bet.');
     }
 
     function stepBet(direction) {
@@ -686,8 +712,10 @@
         engine.bonusSpins +
         ' Feeding Frenzy spins at a ' +
         format(bet) +
-        '-credit bet.';
-      $('confirmBonus').textContent = 'Buy for ' + credits(price) + ' credits';
+        '-credit bet.' +
+        pilotCapLabel(bet);
+      $('confirmBonus').textContent =
+        'Buy for ' + credits(price) + ' ' + creditLabel;
       buyDialog.showModal();
     };
     $('cancelBonus').onclick = () => buyDialog.close();
@@ -706,7 +734,9 @@
       $('bigWinTitle').textContent = title;
       $('bigWinAmount').textContent = credits(win);
       $('bigWinMultiple').textContent =
-        format(multiple) + '× your bet · Practice credits';
+        format(multiple) +
+        '× your bet · ' +
+        (pilot ? 'CHARM credits' : 'Practice credits');
       layer.hidden = false;
       tone(330, 0.3, 'triangle', 660);
       tone(660, 0.38, 'triangle', 880, 0.09);
@@ -715,13 +745,72 @@
       layer.hidden = true;
     }
 
+    async function requestServerRound(bet, options, cost) {
+      const body = JSON.stringify({
+        requestId: crypto.randomUUID(),
+        revision: wallet.revision,
+        bet,
+        portalBoost: options.portalBoost === true,
+        buyBonus: options.buyBonus === true,
+      });
+      // A lost response can replay this request ID. A new ID would be a new
+      // stake and must only come from the next explicit round.
+      for (let attempt = 0; attempt < 2 && !disposed; attempt++) {
+        try {
+          const res = await fetch('/api/arcade/maw/charm', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body,
+            signal: AbortSignal.any([
+              lifetime.signal,
+              AbortSignal.timeout(8000),
+            ]),
+          });
+          if (res.status >= 400 && res.status < 500) {
+            const payload = await res.json().catch(() => null);
+            throw Object.assign(
+              Error(
+                payload?.error || 'The server could not accept this round.',
+              ),
+              { rejected: true },
+            );
+          }
+          if (!res.ok) continue;
+          const result = await res.json();
+          if (
+            result.revision !== wallet.revision + 1 ||
+            result.stakeUnits !== cost ||
+            !Number.isSafeInteger(result.balanceUnits) ||
+            !Number.isSafeInteger(result.awardUnits) ||
+            !Number.isSafeInteger(result.availableBackingUnits) ||
+            result.balanceUnits !== balance + result.awardUnits ||
+            !Array.isArray(result.round?.frames) ||
+            result.round.frames.length === 0
+          )
+            break;
+          return result;
+        } catch (error) {
+          if (error?.rejected) throw error;
+        }
+      }
+      throw Error(
+        'Round confirmation was lost. Reload the cabinet to read the saved CHARM balance.',
+      );
+    }
+
     async function playBet(buyBonus) {
       const bet = selectedBet();
-      if (busy || disposed || !engine || !stakeOptions.includes(bet))
+      if (
+        busy ||
+        disposed ||
+        roundNeedsReload ||
+        !engine ||
+        !stakeOptions.includes(bet)
+      )
         return false;
       const options = buyBonus ? { buyBonus: true } : spinOptions();
       const cost = engine.roundCost(bet, options);
-      if (balance < cost) return false;
+      if (balance < cost || !canCover(bet, cost)) return false;
       busy = true;
       const before = balance;
       balance -= cost;
@@ -745,12 +834,19 @@
       $('board').setAttribute('aria-busy', 'true');
       $('spinText').textContent = buyBonus ? 'BONUS' : 'SPINNING';
       $('spinCost').textContent = 'Spent ' + credits(cost);
+      let settled;
       try {
         const reduced = reducedMotion.matches;
-        const round = engine.mawRound(undefined, options);
+        if (pilot) {
+          message('Settling the CHARM round…');
+          settled = await requestServerRound(bet, options, cost);
+          if (disposed) return false;
+          wallet = settled;
+        }
+        const round = settled?.round ?? engine.mawRound(undefined, options);
         if (!(await playRound(round, bet, reduced))) return false;
-        const win = Math.round(round.total * 100) * bet;
-        balance += win;
+        const win = settled?.awardUnits ?? Math.round(round.total * 100) * bet;
+        balance = settled?.balanceUnits ?? balance + win;
         $('balance').textContent = credits(balance);
         const complete = round.capped
           ? 'Round cap reached'
@@ -770,13 +866,22 @@
           tone(784, 0.22, 'triangle', 784, 0.09);
         }
         return !disposed;
-      } catch {
-        balance = before;
+      } catch (error) {
+        if (disposed) return false;
+        balance = settled?.balanceUnits ?? before;
         $('balance').textContent = credits(balance);
         $('total').textContent = $('last').textContent = '0';
         results = [];
         showGroup(-1);
-        message('The spin could not finish. Your practice bet was returned.');
+        if (pilot) {
+          roundNeedsReload = true;
+          message(
+            settled
+              ? 'The round is saved. The animation stopped before it finished.'
+              : error.message,
+          );
+        } else
+          message('The spin could not finish. Your practice bet was returned.');
         return false;
       } finally {
         for (const id of intervals) window.clearInterval(id);

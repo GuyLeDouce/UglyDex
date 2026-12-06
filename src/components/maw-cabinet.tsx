@@ -1,12 +1,16 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import type { MawPilotSnapshot } from '@/domain/arcade-maw-pilot';
 
 type MawWindow = Window & {
-  UglyDexMawMountCabinet?: (host: HTMLDivElement) => () => void;
+  UglyDexMawMountCabinet?: (
+    host: HTMLDivElement,
+    pilot?: MawPilotSnapshot,
+  ) => () => void;
 };
 
-export function MawCabinet() {
+export function MawCabinet({ pilot }: { pilot?: MawPilotSnapshot }) {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -22,7 +26,7 @@ export function MawCabinet() {
       try {
         if (!browser.UglyDexMawMountCabinet)
           throw Error('Maw client unavailable');
-        unmount = browser.UglyDexMawMountCabinet(target);
+        unmount = browser.UglyDexMawMountCabinet(target, pilot);
       } catch {
         setFailed(true);
       }
@@ -45,13 +49,20 @@ export function MawCabinet() {
       script.remove();
       unmount?.();
     };
-  }, []);
+  }, [pilot]);
   return (
     <>
       {failed && (
         <p role="alert">Enter the Maw could not load. Reload to try again.</p>
       )}
-      <div ref={host} aria-label="Enter the Maw practice cabinet" />
+      <div
+        ref={host}
+        aria-label={
+          pilot
+            ? 'Enter the Maw CHARM pilot cabinet'
+            : 'Enter the Maw practice cabinet'
+        }
+      />
     </>
   );
 }

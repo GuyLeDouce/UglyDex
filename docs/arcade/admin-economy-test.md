@@ -94,3 +94,22 @@ automatic acknowledgments, and neither leg is unlocked by this update.
 
 Run the mocked provider tests before considering any new live diagnostic.
 Keep the existing transfer switch disabled. No gameplay access is added.
+
+## Enter the Maw CHARM pilot
+
+The pilot reads the existing reviewed 10 CHARM outbound receipt and checks the
+current treasury balance before crediting the owner. Leave the legacy transfer
+switch disabled. Set `ARCADE_MAW_PILOT_RESERVE_CHARM` to the approved allocation and
+`ARCADE_MAW_CHARM_PILOT_ENABLED=1` when ready to test. The deposit and reserve are
+held by `ARCADE_ECONOMY_TEST_RECIPIENT_DRIP_ID`. Reserve these points for the
+pilot before enabling it, including outside UglyDex. The initial 22,220 CHARM
+reserve plus the 10 CHARM deposit requires a verified balance of at least
+22,230 CHARM in that account.
+
+After the current deployment has a verified DRIP alignment, sign in as the
+Arcade owner and select **Apply existing 10 CHARM** in Enter the Maw. A repeated
+request returns the existing wallet. The receipt remains an owner-reviewed
+dashboard record and the pilot issues no DRIP transfers. A 5 CHARM bet can pay
+up to 22,220 CHARM. Each round checks the reserve against the full paytable and
+commits its stake, payout and replay receipt together. Payouts accumulate as
+CHARM-backed credits in UglyDex. Cash-out through UglyBot is pending.

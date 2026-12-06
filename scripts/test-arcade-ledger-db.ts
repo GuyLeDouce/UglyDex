@@ -274,6 +274,195 @@ try {
       0,
       'No CHARM projection changed',
     );
+    const { hash } = await import('../src/domain/events');
+    const {
+      canReconcileMawDeposit,
+      mawPilotView,
+      reconcileMawDeposit,
+      settleMawPilotRound,
+    } = await import('../src/server/arcade-maw-pilot');
+    const realm = 'a'.repeat(24);
+    const currency = 'b'.repeat(24);
+    const member = 'c'.repeat(24);
+    const treasury = 'd'.repeat(24);
+    const commit = 'f'.repeat(40);
+    const transactionId = 'e'.repeat(24);
+    Object.assign(process.env, {
+      APP_COMMIT: commit,
+      DRIP_REALM_ID: realm,
+      DRIP_REALM_POINT_ID: currency,
+      DRIP_READ_API_KEY: 'fixture-read-key',
+      ARCADE_ECONOMY_TEST_RECIPIENT_DRIP_ID: treasury,
+      ARCADE_MAW_CHARM_PILOT_ENABLED: '0',
+      ARCADE_MAW_PILOT_RESERVE_CHARM: '22220',
+    });
+    const pilotOwner = await db().collector.create({
+      data: { slug: 'maw-pilot-owner', discordTrackingConsent: true },
+    });
+    const pilotAccess = { ...owner, collectorId: pilotOwner.id };
+    const roundInput = {
+      requestId: randomUUID(),
+      revision: 0,
+      bet: 5,
+      portalBoost: false,
+      buyBonus: false,
+    } as const;
+
+    assert.equal(await mawPilotView(pilotAccess), null);
+    await assert.rejects(
+      settleMawPilotRound(pilotAccess, roundInput),
+      /unavailable/,
+    );
+    process.env.ARCADE_MAW_CHARM_PILOT_ENABLED = '1';
+    await db().dripIdentity.create({
+      data: {
+        collectorId: pilotOwner.id,
+        realmId: realm,
+        dripMemberId: member,
+        status: 'RESOLVED',
+      },
+    });
+    const alignment = {
+      realmHash: hash(realm),
+      currencyHash: hash(currency),
+      uglyBotRealm: true,
+      uglyBotCurrency: true,
+      gauntletRealm: true,
+      gauntletCurrency: true,
+      readOnly: true,
+      currencyActive: true,
+    };
+    await db().dripSyncState.create({
+      data: {
+        realmId: realm,
+        currencyId: currency,
+        alignment,
+        alignmentHash: hash(alignment),
+        alignmentCommit: commit,
+        month: new Date().toISOString().slice(0, 7),
+      },
+    });
+    assert.equal(await canReconcileMawDeposit(pilotAccess), false);
+    await assert.rejects(reconcileMawDeposit(pilotAccess), /receipt/);
+    const subject = 'arcade-economy-test-v1:' + realm + ':' + currency;
+    const actor = 'collector:' + pilotOwner.id;
+    const arm = await db().operationalAudit.create({
+      data: {
+        subject,
+        actor,
+        action: 'ECONOMY_TEST_ARM_OUT',
+        detail: {
+          leg: 'out',
+          ownerDiscord: owner.discordId,
+          ownerMember: member,
+          recipientMember: treasury,
+          realm,
+          currency,
+          commit: '1'.repeat(40),
+          ownerBalance: '100',
+          recipientBalance: '0',
+          expiresAt: new Date().toISOString(),
+        },
+      },
+    });
+    await db().operationalAudit.create({
+      data: {
+        subject,
+        actor,
+        action: 'ECONOMY_TEST_DASHBOARD_REVIEW_OUT',
+        detail: {
+          transactionId,
+          source: 'OWNER_REVIEWED_DRIP_DASHBOARD',
+          armedAt: arm.createdAt.toISOString(),
+          amount: 10,
+          direction: 'OWNER_TO_TREASURY',
+          senderMember: member,
+          recipientMember: treasury,
+          currency,
+          realm,
+        },
+      },
+    });
+    assert.equal(await canReconcileMawDeposit(pilotAccess), true);
+    assert.equal(await canReconcileMawDeposit(owner), false);
+    let reads = 0;
+    let treasuryBalance = '22229';
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      assert.match(String(input), /members\/search/);
+      assert.ok(!init?.method || init.method === 'GET');
+      reads++;
+      return Response.json({
+        data: [
+          { id: member, balances: [{ currencyId: currency, balance: '90' }] },
+          {
+            id: treasury,
+            balances: [{ currencyId: currency, balance: treasuryBalance }],
+          },
+        ],
+      });
+    };
+    try {
+      await assert.rejects(
+        reconcileMawDeposit(pilotAccess),
+        /deposit and reserve/,
+      );
+      assert.equal(await db().arcadeMawPilotWallet.count(), 0);
+      treasuryBalance = '22230';
+      await db().dripSyncState.update({
+        where: { realmId: realm },
+        data: { nextRequestAt: new Date(0) },
+      });
+      const reconciled = await reconcileMawDeposit(pilotAccess);
+      assert.deepEqual(reconciled, {
+        balanceUnits: 1000,
+        availableBackingUnits: 2_222_000,
+        revision: 0,
+      });
+      assert.deepEqual(await reconcileMawDeposit(pilotAccess), reconciled);
+      assert.equal(reads, 2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+    assert.equal(
+      await db().operationalAudit.count({
+        where: { action: 'MAW_PILOT_DEPOSIT_RECONCILED' },
+      }),
+      1,
+    );
+    assert.equal(await mawPilotView(owner), null);
+    await assert.rejects(
+      settleMawPilotRound(pilotAccess, { ...roundInput, bet: 10 }),
+      /reserve/,
+    );
+    await assert.rejects(
+      settleMawPilotRound(pilotAccess, { ...roundInput, buyBonus: true }),
+      /Insufficient/,
+    );
+
+    const [settled, replayed] = await Promise.all([
+      settleMawPilotRound(pilotAccess, roundInput),
+      settleMawPilotRound(pilotAccess, roundInput),
+    ]);
+    assert.deepEqual(settled, replayed);
+    const saved = await db().arcadeMawPilotRound.findFirstOrThrow();
+    assert.equal(await db().arcadeMawPilotRound.count(), 1);
+    assert.equal(saved.stakeUnits, 500n);
+    assert.ok(saved.awardUnits >= 0n && saved.awardUnits <= 2_222_000n);
+    assert.equal(saved.balanceUnits, 500n + saved.awardUnits);
+    assert.equal((await mawPilotView(pilotAccess))?.revision, 1);
+    await assert.rejects(
+      settleMawPilotRound(pilotAccess, { ...roundInput, portalBoost: true }),
+      /already used/,
+    );
+    await assert.rejects(
+      settleMawPilotRound(pilotAccess, {
+        ...roundInput,
+        requestId: randomUUID(),
+      }),
+      /balance changed/,
+    );
+    console.log('Arcade CHARM pilot PostgreSQL fixture: PASS');
     console.log('Arcade practice ledger PostgreSQL fixture: PASS');
   } finally {
     await db().$disconnect();
