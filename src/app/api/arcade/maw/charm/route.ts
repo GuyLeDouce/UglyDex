@@ -1,0 +1,42 @@
+import { arcadeApiGuard, arcadeJson } from '@/server/arcade-http';
+import { jsonBody } from '@/server/http';
+import { mawPilotRoundInput } from '@/domain/arcade-maw-pilot';
+import {
+  MawPilotError,
+  mawPilotView,
+  settleMawPilotRound,
+} from '@/server/arcade-maw-pilot';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+export async function GET(request: Request) {
+  const access = await arcadeApiGuard(request, false);
+  if (access instanceof Response) return access;
+  try {
+    const wallet = await mawPilotView(access);
+    return wallet
+      ? arcadeJson(wallet)
+      : arcadeJson({ error: 'CHARM pilot unavailable.' }, 404);
+  } catch {
+    return arcadeJson({ error: 'CHARM pilot unavailable.' }, 503);
+  }
+}
+
+export async function POST(request: Request) {
+  const access = await arcadeApiGuard(request, true);
+  if (access instanceof Response) return access;
+  let input;
+  try {
+    input = mawPilotRoundInput.parse(await jsonBody(request, 512));
+  } catch {
+    return arcadeJson({ error: 'Invalid round request.' }, 400);
+  }
+  try {
+    return arcadeJson(await settleMawPilotRound(access, input));
+  } catch (error) {
+    if (error instanceof MawPilotError)
+      return arcadeJson({ error: error.message }, error.status);
+    return arcadeJson({ error: 'Round confirmation unavailable.' }, 503);
+  }
+}

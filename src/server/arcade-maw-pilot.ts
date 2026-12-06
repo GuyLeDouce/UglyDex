@@ -1,0 +1,378 @@
+import 'server-only';
+import { z } from 'zod';
+import {
+  economyTestAmount,
+  economyTestQuote,
+  economyTestId,
+} from '@/domain/arcade-economy-test';
+import { exactDripMembers } from '@/integrations/drip';
+import type { Prisma } from '@/generated/prisma/client';
+import {
+  mawRevisionLimit,
+  type MawPilotRoundInput,
+} from '@/domain/arcade-maw-pilot';
+import { mawRound, roundCost, winCap } from '../../public/arcade/maw/engine.js';
+import type { ArcadeAccess } from './arcade-bridge';
+import { db } from './db';
+import { dripRead } from './drip-sync';
+import { assertDeploymentBinding } from './deployment';
+import { priorDripBindings } from './drip-alignment-revalidation';
+import { launchContext } from './launch';
+
+const memberId = /^[a-f0-9]{24}$/i;
+const verifiedSources = new Set([
+  'VERIFIED_WALLET_LINK',
+  'EXACT_DRIP_CREDENTIAL',
+  'EXACT_DISCORD_CREDENTIAL',
+]);
+
+export class MawPilotError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function pilotConfig() {
+  const realm = process.env.DRIP_REALM_ID ?? '';
+  const currency = process.env.DRIP_REALM_POINT_ID ?? '';
+  const treasury = process.env.ARCADE_ECONOMY_TEST_RECIPIENT_DRIP_ID ?? '';
+  const reserve = process.env.ARCADE_MAW_PILOT_RESERVE_CHARM ?? '';
+  if (
+    process.env.ARCADE_MAW_CHARM_PILOT_ENABLED !== '1' ||
+    ![realm, currency, treasury].every((id) => memberId.test(id)) ||
+    !/^\d{1,8}$/.test(reserve) ||
+    Number(reserve) < winCap * 5 ||
+    Number(reserve) > 99_999_990
+  )
+    return null;
+  return { realm, currency, treasury, reserveUnits: BigInt(reserve) * 100n };
+}
+
+type WalletStore = Pick<
+  Prisma.TransactionClient,
+  'arcadeMawPilotWallet' | 'collector' | 'dripIdentity' | 'dripSyncState'
+>;
+
+type PilotConfig = NonNullable<ReturnType<typeof pilotConfig>>;
+
+async function boundMember(
+  store: WalletStore,
+  access: ArcadeAccess,
+  config: PilotConfig,
+) {
+  const [collector, identity, sync] = await Promise.all([
+    store.collector.findUnique({
+      where: { id: access.collectorId },
+      select: { discordTrackingConsent: true },
+    }),
+    store.dripIdentity.findUnique({
+      where: {
+        realmId_collectorId: {
+          realmId: config.realm,
+          collectorId: access.collectorId,
+        },
+      },
+      select: { status: true, source: true, dripMemberId: true },
+    }),
+    store.dripSyncState.findUnique({ where: { realmId: config.realm } }),
+  ]);
+  const commit = launchContext().commit;
+  if (
+    !collector?.discordTrackingConsent ||
+    identity?.status !== 'RESOLVED' ||
+    !verifiedSources.has(identity.source) ||
+    !identity.dripMemberId ||
+    !memberId.test(identity.dripMemberId) ||
+    identity.dripMemberId.toLowerCase() === config.treasury.toLowerCase() ||
+    commit === 'unknown' ||
+    sync?.alignmentCommit !== commit ||
+    !priorDripBindings(sync, config)
+  )
+    return null;
+  return identity.dripMemberId;
+}
+
+async function boundWallet(
+  store: WalletStore,
+  access: ArcadeAccess,
+  config: PilotConfig,
+) {
+  const wallet = await store.arcadeMawPilotWallet.findUnique({
+    where: { ownerId: access.discordId },
+  });
+  if (
+    !wallet ||
+    wallet.realmId !== config.realm ||
+    wallet.currencyId !== config.currency ||
+    wallet.treasuryMemberId !== config.treasury ||
+    wallet.backingUnits !==
+      config.reserveUnits + BigInt(economyTestAmount) * 100n ||
+    wallet.memberId !== (await boundMember(store, access, config))
+  )
+    return null;
+  return wallet;
+}
+
+function snapshot(wallet: {
+  units: bigint;
+  backingUnits: bigint;
+  revision: number;
+}) {
+  return {
+    balanceUnits: Number(wallet.units),
+    availableBackingUnits: Number(wallet.backingUnits - wallet.units),
+    revision: wallet.revision,
+  };
+}
+
+export async function mawPilotView(access: ArcadeAccess) {
+  const config = pilotConfig();
+  if (!config) return null;
+  const wallet = await boundWallet(db(), access, config);
+  return wallet ? snapshot(wallet) : null;
+}
+
+const reviewSchema = z.object({
+  transactionId: z.string().regex(economyTestId),
+  source: z.literal('OWNER_REVIEWED_DRIP_DASHBOARD'),
+  armedAt: z.string().datetime(),
+  amount: z.literal(economyTestAmount),
+  direction: z.literal('OWNER_TO_TREASURY'),
+  senderMember: z.string().regex(economyTestId),
+  recipientMember: z.string().regex(economyTestId),
+  realm: z.string().regex(economyTestId),
+  currency: z.string().regex(economyTestId),
+});
+
+function diagnosticSubject(config: PilotConfig) {
+  return 'arcade-economy-test-v1:' + config.realm + ':' + config.currency;
+}
+
+async function reviewedDeposit(
+  store: Pick<Prisma.TransactionClient, 'operationalAudit'>,
+  access: ArcadeAccess,
+  config: PilotConfig,
+  member: string,
+) {
+  const rows = await store.operationalAudit.findMany({
+    where: {
+      subject: diagnosticSubject(config),
+      action: {
+        in: [
+          'ECONOMY_TEST_ARM_OUT',
+          'ECONOMY_TEST_ACK_OUT',
+          'ECONOMY_TEST_ARM_RETURN',
+          'ECONOMY_TEST_ACK_RETURN',
+          'ECONOMY_TEST_DASHBOARD_REVIEW_OUT',
+        ],
+      },
+    },
+  });
+  if (
+    rows.length !== 2 ||
+    rows.some((row) => row.actor !== 'collector:' + access.collectorId)
+  )
+    return null;
+  const arm = rows.find((row) => row.action === 'ECONOMY_TEST_ARM_OUT');
+  const quote = economyTestQuote.safeParse(arm?.detail);
+  const review = reviewSchema.safeParse(
+    rows.find((row) => row.action === 'ECONOMY_TEST_DASHBOARD_REVIEW_OUT')
+      ?.detail,
+  );
+  if (!arm || !quote.success || !review.success) return null;
+  const q = quote.data;
+  const r = review.data;
+  if (
+    q.leg !== 'out' ||
+    q.ownerDiscord !== access.discordId ||
+    q.ownerMember !== member ||
+    q.recipientMember !== config.treasury ||
+    q.realm !== config.realm ||
+    q.currency !== config.currency ||
+    r.armedAt !== arm.createdAt.toISOString() ||
+    r.senderMember !== member ||
+    r.recipientMember !== config.treasury ||
+    r.realm !== config.realm ||
+    r.currency !== config.currency
+  )
+    return null;
+  return (
+    'drip:' +
+    config.realm +
+    ':' +
+    config.currency +
+    ':' +
+    r.transactionId.toLowerCase()
+  );
+}
+
+export async function canReconcileMawDeposit(access: ArcadeAccess) {
+  const config = pilotConfig();
+  if (!config) return false;
+  const store = db();
+  const member = await boundMember(store, access, config);
+  return !!member && !!(await reviewedDeposit(store, access, config, member));
+}
+
+export async function reconcileMawDeposit(access: ArcadeAccess) {
+  const config = pilotConfig();
+  if (!config)
+    throw new MawPilotError(404, 'Deposit reconciliation unavailable.');
+  await assertDeploymentBinding();
+  const store = db();
+  const existing = await boundWallet(store, access, config);
+  if (existing) return snapshot(existing);
+  const member = await boundMember(store, access, config);
+  const fundingReference =
+    member && (await reviewedDeposit(store, access, config, member));
+  if (!member || !fundingReference)
+    throw new MawPilotError(
+      409,
+      'The original 10 CHARM receipt could not be matched.',
+    );
+
+  const units = BigInt(economyTestAmount) * 100n;
+  const backingUnits = units + config.reserveUnits;
+  const response = await dripRead((reader) =>
+    reader.searchMembersByDripId([member, config.treasury]),
+  );
+  const body = z
+    .object({
+      data: z.array(z.unknown()).length(2),
+      meta: z.object({ totalPages: z.number().int().optional() }).optional(),
+    })
+    .parse(response.body);
+  const [owner, treasury] = exactDripMembers(
+    body.data,
+    [member, config.treasury],
+    config.currency,
+  );
+  if (
+    (body.meta?.totalPages ?? 1) > 1 ||
+    owner.status !== 'RESOLVED' ||
+    owner.balance === null ||
+    treasury.status !== 'RESOLVED' ||
+    !treasury.balance ||
+    BigInt(treasury.balance.split('.')[0]) * 100n < backingUnits
+  )
+    throw new MawPilotError(
+      409,
+      'DRIP could not verify enough CHARM in the pilot treasury for the deposit and reserve.',
+    );
+
+  return store.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${diagnosticSubject(config)},0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'arcade-maw-pilot:' + access.discordId},0))`;
+    const current = await boundWallet(tx, access, config);
+    if (current) return snapshot(current);
+    if (
+      (await boundMember(tx, access, config)) !== member ||
+      (await reviewedDeposit(tx, access, config, member)) !== fundingReference
+    )
+      throw new MawPilotError(
+        409,
+        'The deposit evidence changed during reconciliation.',
+      );
+    const wallet = await tx.arcadeMawPilotWallet.create({
+      data: {
+        ownerId: access.discordId,
+        realmId: config.realm,
+        currencyId: config.currency,
+        memberId: member,
+        treasuryMemberId: config.treasury,
+        fundingReference,
+        units,
+        backingUnits,
+      },
+    });
+    await tx.operationalAudit.create({
+      data: {
+        actor: 'collector:' + access.collectorId,
+        subject: diagnosticSubject(config),
+        action: 'MAW_PILOT_DEPOSIT_RECONCILED',
+        detail: {
+          fundingReference,
+          creditedUnits: Number(units),
+          backingUnits: Number(backingUnits),
+          reserveUnits: Number(config.reserveUnits),
+        },
+      },
+    });
+    return snapshot(wallet);
+  });
+}
+
+export async function settleMawPilotRound(
+  access: ArcadeAccess,
+  input: MawPilotRoundInput,
+) {
+  const config = pilotConfig();
+  if (!config) throw new MawPilotError(404, 'CHARM pilot unavailable.');
+  await assertDeploymentBinding();
+  return db().$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'arcade-maw-pilot:' + access.discordId},0))`;
+    const wallet = await boundWallet(tx, access, config);
+    if (!wallet) throw new MawPilotError(404, 'CHARM pilot unavailable.');
+
+    const previous = await tx.arcadeMawPilotRound.findUnique({
+      where: {
+        ownerId_requestId: {
+          ownerId: access.discordId,
+          requestId: input.requestId,
+        },
+      },
+    });
+    if (previous) {
+      const request = previous.request as Record<string, unknown>;
+      if (Object.entries(input).some(([key, value]) => request[key] !== value))
+        throw new MawPilotError(409, 'Round request already used.');
+      return previous.response;
+    }
+
+    if (
+      input.revision !== wallet.revision ||
+      wallet.revision >= mawRevisionLimit
+    )
+      throw new MawPilotError(
+        409,
+        'CHARM credit balance changed. Reload the cabinet.',
+      );
+    const stake = BigInt(roundCost(input.bet, input));
+    if (wallet.units < stake)
+      throw new MawPilotError(409, 'Insufficient CHARM-backed credits.');
+    const maximumAward = BigInt(winCap * input.bet * 100);
+    if (wallet.units - stake + maximumAward > wallet.backingUnits)
+      throw new MawPilotError(409, 'The pilot reserve cannot cover this bet.');
+
+    const round = mawRound(undefined, input);
+    const award = BigInt(Math.round(round.total * 100) * input.bet);
+    const units = wallet.units - stake + award;
+    const revision = wallet.revision + 1;
+    const response = {
+      round,
+      stakeUnits: Number(stake),
+      awardUnits: Number(award),
+      ...snapshot({ units, backingUnits: wallet.backingUnits, revision }),
+    };
+    await tx.arcadeMawPilotWallet.update({
+      where: { ownerId: access.discordId },
+      data: { units, revision },
+    });
+    await tx.arcadeMawPilotRound.create({
+      data: {
+        ownerId: access.discordId,
+        requestId: input.requestId,
+        revision,
+        request: input,
+        response: JSON.parse(JSON.stringify(response)) as Prisma.InputJsonValue,
+        stakeUnits: stake,
+        awardUnits: award,
+        balanceUnits: units,
+      },
+    });
+    return response;
+  });
+}

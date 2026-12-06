@@ -1367,3 +1367,35 @@ model ArcadePracticeEntry {
 
   @@id([ownerId, revision])
 }
+
+// CHARM-backed owner pilot, in hundredths of one CHARM. The backing is a
+// dedicated, independently reconciled allocation in the DRIP treasury.
+model ArcadeMawPilotWallet {
+  ownerId String @id @db.VarChar(20)
+  realmId String @db.VarChar(24)
+  currencyId String @db.VarChar(24)
+  memberId String @db.VarChar(24)
+  treasuryMemberId String @db.VarChar(24)
+  units BigInt
+  backingUnits BigInt
+  revision Int @default(0)
+  fundingReference String @unique @db.VarChar(200)
+  updatedAt DateTime @updatedAt
+  rounds ArcadeMawPilotRound[]
+}
+
+model ArcadeMawPilotRound {
+  ownerId String @db.VarChar(20)
+  requestId String @db.Uuid
+  revision Int
+  request Json
+  response Json
+  stakeUnits BigInt
+  awardUnits BigInt
+  balanceUnits BigInt
+  createdAt DateTime @default(now())
+  wallet ArcadeMawPilotWallet @relation(fields: [ownerId], references: [ownerId], onDelete: Restrict)
+
+  @@id([ownerId, requestId])
+  @@unique([ownerId, revision])
+}

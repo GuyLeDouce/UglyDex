@@ -108,5 +108,10 @@
     "source": "6a956d2561d34a9906e2135e7748d7312c480d64487ac7ffd6d1ae6567d5da9b",
     "production": "6a956d2561d34a9906e2135e7748d7312c480d64487ac7ffd6d1ae6567d5da9b",
     "staging": "6a956d2561d34a9906e2135e7748d7312c480d64487ac7ffd6d1ae6567d5da9b"
+  },
+  "202612060001_arcade_maw_pilot": {
+    "source": "f1e4f2b8a5633bdabb490f3cee719e16b7fec5e680c07130af7b21fe47ac2c31",
+    "production": "f1e4f2b8a5633bdabb490f3cee719e16b7fec5e680c07130af7b21fe47ac2c31",
+    "staging": "f1e4f2b8a5633bdabb490f3cee719e16b7fec5e680c07130af7b21fe47ac2c31"
   }
 }
