@@ -399,3 +399,57 @@
   top: 0;
   background: #22192b;
 }
+
+.minefield [data-rarity='common'] {
+  --mine-rarity: #dedbd3;
+}
+.minefield [data-rarity='uncommon'] {
+  --mine-rarity: #b9e776;
+}
+.minefield [data-rarity='rare'] {
+  --mine-rarity: #87dafa;
+}
+.minefield [data-rarity='epic'] {
+  --mine-rarity: #e2adff;
+}
+.minefield [data-rarity='legendary'] {
+  --mine-rarity: #ffd677;
+}
+
+.mine-tile[data-rarity] {
+  border: 2px solid var(--mine-rarity);
+  background: #23152c;
+}
+.mine-tile .artwork {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+  border-radius: 0;
+}
+.mine-tile[data-latest] .artwork {
+  animation: mine-reveal 0.28s ease-out both;
+}
+.mine-token {
+  position: absolute;
+  inset: auto 0 0;
+  color: var(--mine-rarity);
+  background: #160e1ee8;
+  font-size: clamp(0.54rem, 1.6vw, 0.75rem);
+  font-weight: 800;
+}
+.mine-discovery {
+  display: grid;
+  gap: 0.22rem;
+  padding: 0.6rem;
+  border: 1px solid var(--mine-rarity);
+  border-radius: 0.45rem;
+  color: var(--mine-rarity);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mine-tile[data-latest] .artwork {
+    animation: none;
+  }
+}

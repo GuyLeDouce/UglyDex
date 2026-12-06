@@ -1,6 +1,49 @@
 import { z } from 'zod';
 
 export const minefieldSize = 25;
+export const minefieldTiers = [
+  'common',
+  'uncommon',
+  'rare',
+  'epic',
+  'legendary',
+] as const;
+export const minefieldTier = z.enum(minefieldTiers);
+export type MinefieldTier = z.infer<typeof minefieldTier>;
+
+// Independent odds per safe tile. The weighted sum of the adjustments is zero.
+export const minefieldRewards = {
+  common: { chance: 55, adjustment: -4 },
+  uncommon: { chance: 25, adjustment: 0 },
+  rare: { chance: 13, adjustment: 5 },
+  epic: { chance: 6, adjustment: 18 },
+  legendary: { chance: 1, adjustment: 47 },
+} satisfies Record<MinefieldTier, { chance: number; adjustment: number }>;
+
+const adjustmentScale = 500n;
+export const minefieldSquig = z.object({
+  index: z
+    .number()
+    .int()
+    .min(0)
+    .max(minefieldSize - 1),
+  tokenId: z.number().int().min(1).max(4444),
+  tier: minefieldTier,
+});
+export type MinefieldSquig = z.infer<typeof minefieldSquig>;
+export type MinefieldProof = {
+  nonce: string;
+  hazards: number[];
+  squigs?: MinefieldSquig[];
+};
+
+export function minefieldRewardTier(draw: number): MinefieldTier {
+  for (const tier of minefieldTiers) {
+    draw -= minefieldRewards[tier].chance;
+    if (draw < 0) return tier;
+  }
+  throw new RangeError('Minefield rarity draw out of range.');
+}
 export const defaultSettings = {
   enabled: true,
   real: true,
@@ -40,6 +83,20 @@ export const minefieldSettings = z
       ),
     'Use unique values and leave at least one bet that fits the payout and entry limits.',
   );
+
+export const minefieldSettingsInput = minefieldSettings.refine(
+  (settings) =>
+    settings.entries.some(
+      (entry) =>
+        entry <= Math.min(settings.entryLimit, settings.dailyEntryLimit) &&
+        settings.hazards.some(
+          (hazards) =>
+            maximumPayout(entry, hazards, settings.targetBps, true) <=
+            BigInt(settings.payoutLimit) * 100n,
+        ),
+    ),
+  'Leave at least one bet that fits the rarity payout cap.',
+);
 
 export type MinefieldSettings = z.infer<typeof minefieldSettings>;
 export const minefieldMode = z.enum(['real', 'practice']);
@@ -104,27 +161,48 @@ export function minefieldPayout(
   hazards: number,
   safe: number,
   targetBps: number,
+  adjustment = 0,
 ) {
   if (!safe) return 0n;
   const { surviving, total } = minefieldOdds(hazards, safe);
-  return (stake * BigInt(targetBps) * total) / (10_000n * surviving);
+  return (
+    (stake *
+      BigInt(targetBps) *
+      total *
+      (adjustmentScale + BigInt(adjustment))) /
+    (10_000n * surviving * adjustmentScale)
+  );
 }
 
 export function maximumPayout(
   entry: number,
   hazards: number,
   targetBps: number,
+  rarity = false,
 ) {
   return minefieldPayout(
     BigInt(entry) * 100n,
     hazards,
     minefieldSize - hazards,
     targetBps,
+    rarity
+      ? (minefieldSize - hazards) * minefieldRewards.legendary.adjustment
+      : 0,
   );
 }
 
-export function boardMessage(id: string, nonce: string, hazards: number[]) {
-  return 'minefield-v1|' + id + '|' + nonce + '|' + hazards.join(',');
+export function boardMessage(
+  id: string,
+  nonce: string,
+  hazards: number[],
+  squigs?: MinefieldSquig[],
+) {
+  const board = id + '|' + nonce + '|' + hazards.join(',');
+  if (!squigs) return 'minefield-v1|' + board;
+  const tiles = squigs
+    .map(({ index, tokenId, tier }) => [index, tokenId, tier].join(':'))
+    .join(',');
+  return 'minefield-v2|' + board + '|' + tiles;
 }
 
 export const minefieldStatuses = [
@@ -143,9 +221,11 @@ export type MinefieldRoundView = {
   targetBps: number;
   opened: number[];
   commitment: string;
-  proof: { nonce: string; hazards: number[] } | null;
+  proof: MinefieldProof | null;
+  discoveries: (MinefieldSquig & { added: number })[];
+  rarity: boolean;
   payout: number;
-  next: number | null;
+  next: [number, number] | null;
   award: number;
   startedAt: string;
 };

@@ -7,6 +7,9 @@ import {
   minefieldCommand,
   minefieldOdds,
   minefieldPayout,
+  minefieldRewards,
+  minefieldRewardTier,
+  minefieldTiers,
   minefieldSettings,
 } from '@/domain/arcade-minefield';
 
@@ -71,6 +74,69 @@ describe('Malformed Minefield payout mathematics', () => {
           (Number(odds.surviving) * payout) / (Number(odds.total) * 1000);
         expect(Math.abs(simulated - theoretical)).toBeLessThan(0.012);
         expect(theoretical).toBeLessThanOrEqual(0.95);
+      }
+    }
+  });
+
+  it('prices rarity in safe digs while preserving expected value before rounding', () => {
+    const drawn = Array.from({ length: 100 }, (_, roll) =>
+      minefieldRewardTier(roll),
+    );
+    for (const tier of minefieldTiers) {
+      expect(drawn.filter((result) => result === tier)).toHaveLength(
+        minefieldRewards[tier].chance,
+      );
+    }
+    expect(
+      drawn.reduce(
+        (total, tier) => total + minefieldRewards[tier].adjustment,
+        0,
+      ),
+    ).toBe(0);
+    for (let hazards = 1; hazards <= 12; hazards++) {
+      for (const scale of [8n, 100n]) {
+        const stake = 25n * scale;
+        const fullSafe = 25 - hazards;
+        const cap = minefieldPayout(
+          stake,
+          hazards,
+          fullSafe,
+          9500,
+          fullSafe * 47,
+        );
+        if (scale === 100n)
+          expect(maximumPayout(25, hazards, 9500, true)).toBe(cap);
+        for (let opened = 1; opened < fullSafe; opened++) {
+          for (const total of [-4 * opened, 0, 47 * opened]) {
+            const now = Number(
+              minefieldPayout(stake, hazards, opened, 9500, total),
+            );
+            const returns = minefieldTiers.map((tier) =>
+              minefieldPayout(
+                stake,
+                hazards,
+                opened + 1,
+                9500,
+                total + minefieldRewards[tier].adjustment,
+              ),
+            );
+            expect(returns[0]).toBeGreaterThanOrEqual(BigInt(now));
+            expect(returns.at(-1)).toBeLessThanOrEqual(cap);
+            expect(returns.at(-1)).toBeGreaterThan(returns[0]);
+            const continuation =
+              ((returns.reduce(
+                (sum, value, index) =>
+                  sum +
+                  Number(value) *
+                    minefieldRewards[minefieldTiers[index]].chance,
+                0,
+              ) /
+                100) *
+                (fullSafe - opened)) /
+              (25 - opened);
+            expect(Math.abs(continuation - now)).toBeLessThan(1);
+          }
+        }
       }
     }
   });

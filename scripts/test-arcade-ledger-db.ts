@@ -952,8 +952,12 @@ try {
       );
       const { applyMinefield, minefieldView, saveMinefieldSettings } =
         await import('../src/server/arcade-minefield');
-      const { defaultSettings, boardMessage, maximumPayout } =
-        await import('../src/domain/arcade-minefield');
+      const {
+        defaultSettings,
+        boardMessage,
+        minefieldPayout,
+        minefieldRewards,
+      } = await import('../src/domain/arcade-minefield');
       const { createHash } = await import('node:crypto');
       await db().arcadeMawPilotWallet.update({
         where: { ownerId: pilotAccess.discordId },
@@ -982,6 +986,7 @@ try {
       const enteredMine = await applyMinefield(pilotAccess, mine);
       assert.equal(enteredMine.balance, 150);
       assert.equal(enteredMine.round?.proof, null);
+      assert.deepEqual(enteredMine.round?.discoveries, []);
       assert.equal((await applyMinefield(pilotAccess, mine)).balance, 150);
       assert.equal(
         (await minefieldView(pilotAccess, 'real')).round?.commitment,
@@ -1024,7 +1029,9 @@ try {
       const record = await db().arcadeMinefieldRound.findUniqueOrThrow({
         where: { id: mine.id },
       });
-      const hidden = (record.board as { hazards: number[] }).hazards;
+      const committed =
+        record.board as import('../src/domain/arcade-minefield').MinefieldProof;
+      const hidden = committed.hazards;
       const safe = Array.from({ length: 25 }, (_, index) => index).filter(
         (index) => !hidden.includes(index),
       );
@@ -1040,7 +1047,10 @@ try {
       const retries = await Promise.all([dig(safe[0], 0), dig(safe[0], 0)]);
       assert.ok(
         retries.every(
-          (reply) => reply.round?.opened.length === 1 && !reply.round.proof,
+          (reply) =>
+            reply.round?.opened.length === 1 &&
+            !reply.round.proof &&
+            reply.round.discoveries.length === 1,
         ),
       );
       await saveMinefieldSettings(pilotAccess, {
@@ -1051,7 +1061,28 @@ try {
       let mined = retries[0];
       for (let step = 1; step < safe.length; step++)
         mined = await dig(safe[step], step);
-      const expected = maximumPayout(100, 3, 9500);
+      const revealed = mined.round!.discoveries;
+      assert.equal(revealed.length, safe.length);
+      assert.deepEqual(
+        revealed.map((item) => item.index),
+        safe,
+      );
+      const adjustment = committed.squigs!.reduce(
+        (total, squig) => total + minefieldRewards[squig.tier].adjustment,
+        0,
+      );
+      const expected = minefieldPayout(
+        10_000n,
+        3,
+        safe.length,
+        9500,
+        adjustment,
+      );
+      assert.ok(expected <= record.maxAwardUnits);
+      assert.equal(
+        Math.round(revealed.reduce((sum, item) => sum + item.added, 0) * 100),
+        Number(expected),
+      );
       assert.equal(mined.round?.status, 'CLEARED');
       assert.equal(mined.round?.award, Number(expected) / 100);
       assert.equal(mined.balance, 150 + Number(expected) / 100);
@@ -1062,7 +1093,9 @@ try {
       const proof = mined.round!.proof!;
       assert.equal(
         createHash('sha256')
-          .update(boardMessage(mine.id, proof.nonce, proof.hazards))
+          .update(
+            boardMessage(mine.id, proof.nonce, proof.hazards, proof.squigs),
+          )
           .digest('hex'),
         enteredMine.round?.commitment,
       );

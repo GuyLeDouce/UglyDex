@@ -1,11 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Artwork } from './artwork';
+import { squigArtwork } from '@/domain/assets';
 import {
   boardMessage,
   maximumPayout,
   minefieldOdds,
   minefieldPayout,
+  minefieldRewards,
+  minefieldTiers,
   minefieldSize,
   type MinefieldCommand,
   type MinefieldMode,
@@ -14,6 +18,15 @@ import {
 } from '@/domain/arcade-minefield';
 
 const api = '/api/arcade/minefield';
+const tierLabel = (tier: string) => tier[0].toUpperCase() + tier.slice(1);
+
+function quoteRange(quote: [number, number] | null) {
+  if (!quote) return '—';
+  const [low, high] = quote;
+  return low === high
+    ? number.format(low)
+    : number.format(low) + '–' + number.format(high);
+}
 const symbols = '/arcade/minefield/discoveries.svg#';
 const finds = [
   'crystal',
@@ -285,18 +298,24 @@ export function ArcadeMinefield({
   const active = round?.status === 'ACTIVE';
   const settled = round && !active ? round : null;
   const step = round?.opened.length ?? 0;
-  const nextPayout = active
+  const firstQuote = (adjustment: number) =>
+    Number(
+      minefieldPayout(
+        BigInt(entry * modeScale),
+        hazards,
+        1,
+        settings.targetBps,
+        adjustment,
+      ),
+    ) / modeScale;
+  const nextPayout: [number, number] | null = active
     ? round.next
-    : Number(
-        minefieldPayout(
-          BigInt(entry) * BigInt(modeScale),
-          hazards,
-          1,
-          settings.targetBps,
-        ),
-      ) / modeScale;
+    : [
+        firstQuote(minefieldRewards.common.adjustment),
+        firstQuote(minefieldRewards.legendary.adjustment),
+      ];
   const allowed =
-    maximumPayout(entry, hazards, settings.targetBps) <=
+    maximumPayout(entry, hazards, settings.targetBps, true) <=
     BigInt(settings.payoutLimit) * 100n;
   const blocked =
     view.blocked ||
@@ -310,6 +329,8 @@ export function ArcadeMinefield({
             ? 'Insufficient Credits for this bet.'
             : '');
   const last = round?.opened.at(-1);
+  const latestDiscovery = round?.discoveries.at(-1);
+  const shownSquigs = settled?.proof?.squigs ?? round?.discoveries ?? [];
   const lost = round?.status === 'HAZARD';
   const gross = round?.payout ?? 0;
   const boardLocked = busy || stale;
@@ -364,6 +385,7 @@ export function ArcadeMinefield({
         saved.id,
         saved.proof.nonce,
         saved.proof.hazards,
+        saved.proof.squigs,
       );
       const bytes = await crypto.subtle.digest(
         'SHA-256',
@@ -416,6 +438,7 @@ export function ArcadeMinefield({
             const opened = round?.opened.includes(index) ?? false;
             const disclosed = !!settled || opened;
             const hazard = settled?.proof?.hazards.includes(index);
+            const squig = shownSquigs.find((squig) => squig.index === index);
             const item = hazard
               ? dangers[(index * 11 + 1) % dangers.length]
               : finds[
@@ -430,16 +453,30 @@ export function ArcadeMinefield({
                 data-tile={disclosed ? (hazard ? 'hazard' : 'safe') : 'stone'}
                 data-latest={index === last && opened ? 'true' : undefined}
                 data-inspected={settled && !opened ? 'true' : undefined}
-                aria-label={`Tile ${index + 1}${disclosed ? (hazard ? ': hazard' : ': ' + item) : ': unexcavated'}`}
+                data-rarity={squig?.tier}
+                aria-label={`Tile ${index + 1}${squig ? `: ${tierLabel(squig.tier)} Squig #${squig.tokenId}` : disclosed ? (hazard ? ': hazard' : ': ' + item) : ': unexcavated'}`}
                 disabled={!active || opened || boardLocked}
                 onClick={() =>
                   round &&
                   void request({ action: 'dig', id: round.id, index, step })
                 }
               >
-                <svg viewBox="0 0 96 96" aria-hidden="true">
-                  <use href={symbols + (disclosed ? item : 'stone')} />
-                </svg>
+                {squig ? (
+                  <>
+                    <Artwork
+                      src={squigArtwork(squig.tokenId)}
+                      alt=""
+                      sizes="(max-width: 520px) 16vw, 96px"
+                    />
+                    <span className="mine-token" aria-hidden="true">
+                      #{squig.tokenId}
+                    </span>
+                  </>
+                ) : (
+                  <svg viewBox="0 0 96 96" aria-hidden="true">
+                    <use href={symbols + (disclosed ? item : 'stone')} />
+                  </svg>
+                )}
                 {!disclosed && (
                   <small aria-hidden="true">
                     {String(index + 1).padStart(2, '0')}
@@ -450,6 +487,18 @@ export function ArcadeMinefield({
           })}
         </div>
         <div className="mine-controls">
+          {latestDiscovery && (
+            <p
+              className="mine-discovery"
+              data-rarity={latestDiscovery.tier}
+              role="status"
+            >
+              {tierLabel(latestDiscovery.tier)} Squig #{latestDiscovery.tokenId}
+              <strong>
+                {signed.format(latestDiscovery.added)} Credits on that dig
+              </strong>
+            </p>
+          )}
           {active && round ? (
             <>
               <p className="mine-kicker">
@@ -462,10 +511,8 @@ export function ArcadeMinefield({
                 </div>
                 <div>
                   <small>Next safe dig</small>
-                  <strong>
-                    {number.format((nextPayout ?? 0) / round.entry)}×
-                  </strong>
-                  <small>{number.format(nextPayout ?? 0)} gross</small>
+                  <strong>{quoteRange(nextPayout)}</strong>
+                  <small>Credits gross</small>
                 </div>
                 <div>
                   <small>Net if secured</small>
@@ -564,8 +611,8 @@ export function ArcadeMinefield({
                   (100 * Number(minefieldOdds(hazards, 1).surviving)) /
                   25
                 ).toFixed(0)}
-                % first-dig survival · {number.format(nextPayout ?? 0)} Credits
-                gross on first safe dig
+                % first-dig survival · {quoteRange(nextPayout)} Credits gross on
+                first safe dig
               </p>
               {blocked && <p role="status">{blocked}</p>}
               <button
@@ -626,26 +673,43 @@ export function ArcadeMinefield({
           settlement.
         </p>
         <p>
-          Gross payout is the bet times the round’s target return divided by the
-          chance of reaching that many safe digs. Results round down to the
-          nearest {mode === 'practice' ? 'eighth' : 'hundredth'} of a Credit.
-          Current target return {(settings.targetBps / 100).toFixed(2)}%. New
-          rounds use a full-board payout cap of{' '}
+          The payout starts with the bet, target return, and survival odds. Each
+          Squig’s rarity changes the value of that safe dig. Results round down
+          to the nearest {mode === 'practice' ? 'eighth' : 'hundredth'} of a
+          Credit. Current target return {(settings.targetBps / 100).toFixed(2)}
+          %. New rounds use a full-board payout cap of{' '}
           {number.format(settings.payoutLimit)} Credits and a daily entry limit
           of {number.format(settings.dailyEntryLimit)} Credits per mode,
           resetting at 00:00 UTC.
         </p>
         <p>
-          Discovery artwork is cosmetic. Practice Credits are non-redeemable. An
-          open round can be resumed on the same account.
+          Practice Credits are non-redeemable. You can resume an open round on
+          the same account. Squig tiles use artwork from the Reloaded
+          collection.
+        </p>
+        <p>
+          Rarity odds on a safe dig{' '}
+          {minefieldTiers
+            .map(
+              (tier) =>
+                tierLabel(tier) + ' ' + minefieldRewards[tier].chance + '%',
+            )
+            .join(' · ')}
         </p>
         {(active || allowed) && (
           <details className="mine-paytable">
             <summary>
               {active
-                ? 'This round’s payout table'
-                : 'Payout table for this selection'}
+                ? round.rarity
+                  ? 'This round’s base payout table'
+                  : 'This round’s payout table'
+                : 'Base payout table for this selection'}
             </summary>
+            {(!active || round.rarity) && (
+              <p>
+                Base payouts use the survival odds before rarity adjustments.
+              </p>
+            )}
             <div
               className="arcade-history"
               role="region"
