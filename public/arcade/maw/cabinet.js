@@ -23,6 +23,7 @@
     value.toLocaleString('en-US', { maximumFractionDigits: 2 });
   const credits = (cents) => format(cents / 100);
   const stakeOptions = [5, 10, 25, 50, 100, 250];
+  const autoOptions = [10, 20, 50, 100];
 
   window.UglyDexMawMountCabinet = function (host) {
     const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
@@ -65,6 +66,14 @@
               <img id="effectArt" src="/arcade/maw.webp" alt="">
               <strong id="effectText"></strong>
             </div>
+            <div id="bigWin" class="maw-big-win" aria-hidden="true" hidden>
+              <div class="maw-big-win-card">
+                <img src="/arcade/maw.webp" alt="">
+                <span id="bigWinTitle"></span>
+                <strong id="bigWinAmount"></strong>
+                <small id="bigWinMultiple"></small>
+              </div>
+            </div>
           </div>
           <div class="nudge-payout">
             <div class="nudge-result"><span>Last hit <b id="last">0</b></span><span id="stageDetail"></span></div>
@@ -77,8 +86,26 @@
           <div class="console">
             <div class="ticker" id="status" role="status">Loading the Maw…</div>
             <div class="controlrow">
-              <label class="nudge-stake" for="bet">Bet size <select id="bet"></select></label>
-              <button type="button" id="spin" disabled>↻ <span id="spinText">SPIN</span></button>
+              <div class="maw-bet-stepper">
+                <button type="button" id="betDown" aria-label="Decrease bet" disabled>−</button>
+                <label class="nudge-stake" for="bet">Bet size <select id="bet" disabled></select></label>
+                <button type="button" id="betUp" aria-label="Increase bet" disabled>+</button>
+              </div>
+              <button type="button" id="spin" disabled><span>↻ <span id="spinText">SPIN</span></span><small id="spinCost">25 credits</small></button>
+            </div>
+            <div class="maw-feature-controls">
+              <label class="maw-boost">
+                <input type="checkbox" id="portalBoost" disabled>
+                <span><strong>Portal Boost</strong><small id="boostPrice">More Portal Scatters</small></span>
+              </label>
+              <button type="button" id="buyBonus" disabled>
+                <strong>Buy Feeding Frenzy</strong><small id="buyPrice"></small>
+              </button>
+              <div class="maw-auto">
+                <label for="autoCount">Auto-spins</label>
+                <select id="autoCount" disabled>${autoOptions.map((count) => '<option value="' + count + '">' + count + '</option>').join('')}</select>
+                <button type="button" id="autoSpin" disabled>Start</button>
+              </div>
             </div>
           </div>
         </section>
@@ -87,12 +114,22 @@
           <p id="baseRules"></p>
           <p id="nudgeRules"></p>
           <p id="bonusRules"></p>
+          <p id="optionRules"></p>
           <table><thead id="payHead"></thead><tbody id="pay"></tbody></table>
         </details>
         <footer><span>Session practice credits reset when you leave the cabinet.</span></footer>
+        <dialog id="buyDialog" aria-labelledby="buyTitle">
+          <h2 id="buyTitle">Enter Feeding Frenzy?</h2>
+          <p id="buySummary"></p>
+          <div class="maw-buy-actions">
+            <button type="button" class="dialogbtn" id="cancelBonus" autofocus>Cancel</button>
+            <button type="button" class="dialogbtn" id="confirmBonus"></button>
+          </div>
+        </dialog>
       </div>`;
     root.replaceChildren(template.content.cloneNode(true));
     const $ = (id) => root.getElementById(id);
+    const lifetime = new AbortController();
     const cabinet = root.querySelector('.cabinet');
     const scene = root.querySelector('.scene');
     const betPicker = $('bet');
@@ -110,10 +147,13 @@
     let resultIndex = -1;
     let portalUnlocked = false;
     let displayedStep = -1;
+    let autoActive = false;
+    let autoRemaining = 0;
+    let autoTimer;
     for (const bet of stakeOptions) {
       const option = document.createElement('option');
       option.value = bet;
-      option.textContent = bet + ' credits';
+      option.textContent = format(bet);
       option.selected = bet === 25;
       betPicker.append(option);
     }
@@ -281,8 +321,17 @@
         (mult > 1 ? ' · ' + format(mult) + '×' : '') +
         ' · +' +
         credits(payout);
-      $('previousWin').disabled = $('nextWin').disabled =
-        busy || results.length < 2;
+      refreshReview();
+    }
+
+    function refreshReview() {
+      const locked = busy || autoActive;
+      $('previousWin').disabled =
+        locked || resultIndex < 0 || results.length < 2;
+      $('nextWin').disabled =
+        locked ||
+        results.length === 0 ||
+        (resultIndex >= 0 && results.length < 2);
     }
 
     $('previousWin').onclick = () =>
@@ -477,7 +526,12 @@
             $('bonusMeter').hidden = false;
             $('freeLeft').textContent = engine.bonusSpins;
             message(
-              'Three Portals opened · ' + engine.bonusSpins + ' free spins',
+              (round.boughtBonus
+                ? 'Feeding Frenzy purchased'
+                : 'Three Portals opened') +
+                ' · ' +
+                engine.bonusSpins +
+                ' free spins',
             );
             if (!(await reveal('FEEDING FRENZY', 'portal', reduced)))
               return false;
@@ -526,35 +580,151 @@
       return true;
     }
 
+    const selectedBet = () => Number(betPicker.value);
+    const spinOptions = () => ({ portalBoost: $('portalBoost').checked });
+
     function refreshBet() {
-      const short = balance < Number(betPicker.value) * 100;
-      $('spin').disabled = busy || short || !engine;
-      betPicker.disabled = busy || !engine;
-      for (const option of betPicker.options) {
-        option.disabled = balance < Number(option.value) * 100;
+      if (!engine || disposed) return;
+      const bet = selectedBet();
+      const index = stakeOptions.indexOf(bet);
+      const spinCost = engine.roundCost(bet, spinOptions());
+      const buyCost = engine.roundCost(bet, { buyBonus: true });
+      const short = balance < spinCost;
+      const locked = busy || autoActive;
+      $('spin').disabled = locked || short;
+      betPicker.disabled =
+        $('portalBoost').disabled =
+        $('autoCount').disabled =
+          locked;
+      $('betDown').disabled = locked || index <= 0;
+      $('betUp').disabled = locked || index >= stakeOptions.length - 1;
+      $('buyBonus').disabled = locked || balance < buyCost;
+      $('autoSpin').disabled =
+        !autoActive && (busy || short || document.hidden);
+      $('autoSpin').textContent = autoActive
+        ? 'Stop · ' + autoRemaining + ' left'
+        : 'Start';
+      refreshReview();
+      if (!busy) {
+        $('stake').textContent = format(bet);
+        $('spinCost').textContent = credits(spinCost) + ' credits';
       }
-      if (balance < stakeOptions[0] * 100)
+      $('boostPrice').textContent =
+        '+' +
+        credits(bet * engine.portalBoostPercent) +
+        ' credits · More Portals';
+      $('buyPrice').textContent =
+        credits(buyCost) + ' credits · ' + engine.bonusSpins + ' free spins';
+      if (!busy && balance < stakeOptions[0] * 100)
         message(
           'Out of practice credits. Reopen the cabinet to start a new session.',
         );
-      else if (short) message('Choose a smaller practice bet to keep playing.');
+      else if (!busy && short)
+        message('Lower the bet or turn off Portal Boost to fit your balance.');
+    }
+
+    function stepBet(direction) {
+      const index = stakeOptions.indexOf(selectedBet()) + direction;
+      if (!busy && !autoActive && stakeOptions[index]) {
+        betPicker.value = String(stakeOptions[index]);
+        refreshBet();
+      }
     }
     betPicker.onchange = refreshBet;
-    refreshBet();
+    $('portalBoost').onchange = refreshBet;
+    $('betDown').onclick = () => stepBet(-1);
+    $('betUp').onclick = () => stepBet(1);
 
-    $('spin').onclick = async () => {
-      const bet = Number(betPicker.value);
-      if (
-        busy ||
-        disposed ||
-        !engine ||
-        !stakeOptions.includes(bet) ||
-        balance < bet * 100
-      )
+    function stopAuto() {
+      window.clearTimeout(autoTimer);
+      autoActive = false;
+      autoRemaining = 0;
+      refreshBet();
+    }
+
+    async function advanceAuto() {
+      if (!autoActive || disposed || document.hidden || autoRemaining < 1) {
+        stopAuto();
         return;
+      }
+      autoRemaining--;
+      if (await playBet(false)) {
+        if (autoActive && autoRemaining) {
+          autoTimer = window.setTimeout(advanceAuto, 450);
+          return;
+        }
+      }
+      stopAuto();
+    }
+
+    $('autoSpin').onclick = () => {
+      if (autoActive) {
+        stopAuto();
+        return;
+      }
+      const count = Number($('autoCount').value);
+      if ($('autoSpin').disabled || !autoOptions.includes(count)) return;
+      autoActive = true;
+      autoRemaining = count;
+      void advanceAuto();
+    };
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) stopAuto();
+        else refreshBet();
+      },
+      { signal: lifetime.signal },
+    );
+
+    const buyDialog = $('buyDialog');
+    $('buyBonus').onclick = () => {
+      if ($('buyBonus').disabled || buyDialog.open) return;
+      const bet = selectedBet();
+      const price = engine.roundCost(bet, { buyBonus: true });
+      $('buySummary').textContent =
+        engine.bonusSpins +
+        ' Feeding Frenzy spins at a ' +
+        format(bet) +
+        '-credit bet.';
+      $('confirmBonus').textContent = 'Buy for ' + credits(price) + ' credits';
+      buyDialog.showModal();
+    };
+    $('cancelBonus').onclick = () => buyDialog.close();
+    $('confirmBonus').onclick = () => {
+      if (!buyDialog.open) return;
+      buyDialog.close();
+      void playBet(true);
+    };
+
+    async function showBigWin(win, bet, reduced) {
+      const multiple = win / (bet * 100);
+      const title =
+        multiple >= 100 ? 'EPIC WIN' : multiple >= 25 ? 'MEGA WIN' : 'BIG WIN';
+      const layer = $('bigWin');
+      layer.dataset.tier = title.split(' ')[0].toLowerCase();
+      $('bigWinTitle').textContent = title;
+      $('bigWinAmount').textContent = credits(win);
+      $('bigWinMultiple').textContent =
+        format(multiple) + '× your bet · Practice credits';
+      layer.hidden = false;
+      tone(330, 0.3, 'triangle', 660);
+      tone(660, 0.38, 'triangle', 880, 0.09);
+      tone(880, 0.5, 'sine', 1047, 0.18);
+      await pause(reduced ? 700 : 1800);
+      layer.hidden = true;
+    }
+
+    async function playBet(buyBonus) {
+      const bet = selectedBet();
+      if (busy || disposed || !engine || !stakeOptions.includes(bet))
+        return false;
+      const options = buyBonus ? { buyBonus: true } : spinOptions();
+      const cost = engine.roundCost(bet, options);
+      if (balance < cost) return false;
       busy = true;
       const before = balance;
-      balance -= bet * 100;
+      balance -= cost;
       $('balance').textContent = credits(balance);
       $('stake').textContent = format(bet);
       $('total').textContent = '0';
@@ -573,10 +743,12 @@
       scene.classList.remove('portal-night');
       refreshBet();
       $('board').setAttribute('aria-busy', 'true');
-      $('spinText').textContent = 'SPINNING';
+      $('spinText').textContent = buyBonus ? 'BONUS' : 'SPINNING';
+      $('spinCost').textContent = 'Spent ' + credits(cost);
       try {
-        const round = engine.mawRound();
-        if (!(await playRound(round, bet, reducedMotion.matches))) return;
+        const reduced = reducedMotion.matches;
+        const round = engine.mawRound(undefined, options);
+        if (!(await playRound(round, bet, reduced))) return false;
         const win = Math.round(round.total * 100) * bet;
         balance += win;
         $('balance').textContent = credits(balance);
@@ -585,11 +757,19 @@
           : round.feature
             ? 'Feeding Frenzy complete'
             : 'Round complete';
-        message(complete + ' · Bet ' + format(bet) + ' · Won ' + credits(win));
-        if (win > 0) {
+        const charge = buyBonus
+          ? 'Bonus cost ' + credits(cost)
+          : options.portalBoost
+            ? 'Boosted cost ' + credits(cost)
+            : 'Bet ' + format(bet);
+        message(complete + ' · ' + charge + ' · Won ' + credits(win));
+        if (win >= 1000 * bet) {
+          await showBigWin(win, bet, reduced);
+        } else if (win > 0) {
           tone(523, 0.2, 'triangle');
           tone(784, 0.22, 'triangle', 784, 0.09);
         }
+        return !disposed;
       } catch {
         balance = before;
         $('balance').textContent = credits(balance);
@@ -597,6 +777,7 @@
         results = [];
         showGroup(-1);
         message('The spin could not finish. Your practice bet was returned.');
+        return false;
       } finally {
         for (const id of intervals) window.clearInterval(id);
         intervals.clear();
@@ -615,14 +796,12 @@
               results.length +
               ' winning group' +
               (results.length === 1 ? '' : 's');
-            $('previousWin').disabled = true;
-            $('nextWin').disabled = false;
-          } else if (resultIndex !== -1) {
-            $('previousWin').disabled = $('nextWin').disabled =
-              results.length < 2;
           }
         }
       }
+    }
+    $('spin').onclick = () => {
+      if (!autoActive) void playBet(false);
     };
 
     import('./engine.js')
@@ -645,6 +824,17 @@
           ' cascades per spin. Round wins cap at ' +
           format(rules.winCap) +
           '× the bet.';
+        $('optionRules').textContent =
+          'Portal Boost costs ' +
+          rules.portalBoostPercent +
+          '% more and raises the Portal chance per new paid-round symbol from ' +
+          rules.portalWeight / 10 +
+          '% to ' +
+          rules.boostedPortalWeight / 10 +
+          '%. ' +
+          'A bonus buy costs ' +
+          rules.bonusBuyMultiple +
+          '× the base bet and goes straight to Feeding Frenzy. Wins are calculated on the base bet.';
         const header = document.createElement('tr');
         for (const name of [
           'Squig',
@@ -686,6 +876,8 @@
 
     return () => {
       disposed = true;
+      lifetime.abort();
+      window.clearTimeout(autoTimer);
       window.clearTimeout(timer);
       for (const id of intervals) window.clearInterval(id);
       intervals.clear();
