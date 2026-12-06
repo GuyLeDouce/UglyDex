@@ -130,8 +130,9 @@ requires enough in the quiz reserve, including the entry, to cover the maximum
 payout before charging.
 
 With `ARCADE_TREASURY_TOP_UP_ENABLED=1`, either paid game can allocate extra
-backing from the bound DRIP treasury when its own reserve falls short. A fresh
-provider balance must cover the combined wallet and quiz backing plus the
+backing from the bound DRIP treasury when its own reserve falls short. DRIP must
+match the configured UglyBot Discord identity to the wallet's current treasury
+member. Its freshly read balance must cover the combined wallet and quiz backing plus the
 increase before the charge is accepted. The other game's backing is accounted
 for before the additional allocation. The checking account and 1:1 exchange
 continue to use the same verified DRIP treasury member and currency.

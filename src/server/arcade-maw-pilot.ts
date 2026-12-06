@@ -20,9 +20,8 @@ import { priorDripBindings } from './drip-alignment-revalidation';
 import { launchContext } from './launch';
 import {
   arcadeTreasuryTopUpEnabled,
-  charmAtoms,
   MawPilotError,
-  readArcadeBalances,
+  readTreasuryBacking,
   TreasuryBalanceRequired,
 } from './arcade-treasury';
 
@@ -395,7 +394,7 @@ export async function settleMawPilotRound(
             'The CHARM payout reserve cannot cover this bet.',
           );
         if (treasuryAtoms === undefined)
-          throw new TreasuryBalanceRequired(wallet);
+          throw new TreasuryBalanceRequired(wallet, true);
         const quiz = await tx.arcadeQuizReserve.findUnique({
           where: { ownerId: access.discordId },
         });
@@ -441,7 +440,6 @@ export async function settleMawPilotRound(
     return await settle();
   } catch (error) {
     if (!(error instanceof TreasuryBalanceRequired)) throw error;
-    const balances = await readArcadeBalances(error.wallet);
-    return settle(charmAtoms(balances.treasury));
+    return settle(await readTreasuryBacking(error));
   }
 }

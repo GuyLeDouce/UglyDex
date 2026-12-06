@@ -478,6 +478,8 @@ try {
         where: { realmId: realm },
         data: { nextRequestAt: new Date(0) },
       });
+    const uglyBotDiscord = '987654321098765432';
+    let treasuryDiscord = uglyBotDiscord;
     let remoteOwner = 90;
     let remoteTreasury = 22230;
     let writes = 0;
@@ -487,6 +489,21 @@ try {
       const url = String(input);
       if (init?.method === 'GET') {
         assert.match(url, /members\/search/);
+        if (new URL(url).searchParams.get('type') === 'discord-id') {
+          return Response.json({
+            data: [
+              {
+                id: treasury,
+                credentials: [
+                  { oauthProvider: 'discord', oauthAccountId: treasuryDiscord },
+                ],
+                balances: [
+                  { currencyId: currency, balance: String(remoteTreasury) },
+                ],
+              },
+            ],
+          });
+        }
         return Response.json({
           data: [
             {
@@ -808,6 +825,7 @@ try {
       Object.assign(process.env, {
         ARCADE_QUIZ_REAL_CREDITS_ENABLED: '1',
         ARCADE_TREASURY_TOP_UP_ENABLED: '1',
+        UGLYBOT_BOT_DISCORD_ID: uglyBotDiscord,
       });
       const beforeHigherBet = (await quizCreditsView(pilotAccess))!;
       assert.deepEqual(beforeHigherBet.availableBets, [10, 25, 50, 100]);
@@ -824,6 +842,14 @@ try {
       );
       assert.equal((await quizCreditsView(pilotAccess))?.balanceUnits, 10_500);
       remoteTreasury = 999_996_819_367;
+      treasuryDiscord = '777777777777777777';
+      await refillBudget();
+      await assert.rejects(
+        applyQuizCredits(pilotAccess, highBet),
+        /verify UglyBot/,
+      );
+      assert.equal((await quizCreditsView(pilotAccess))?.balanceUnits, 10_500);
+      treasuryDiscord = uglyBotDiscord;
       await refillBudget();
       const higherBet = await applyQuizCredits(pilotAccess, highBet);
       assert.equal(higherBet.run?.bet, 100);

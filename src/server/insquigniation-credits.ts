@@ -21,8 +21,7 @@ import type {
 import type { ArcadeAccess } from './arcade-bridge';
 import {
   arcadeTreasuryTopUpEnabled,
-  charmAtoms,
-  readArcadeBalances,
+  readTreasuryBacking,
   TreasuryBalanceRequired,
 } from './arcade-treasury';
 import {
@@ -281,7 +280,8 @@ async function startRun(
       'The quiz payout reserve cannot cover this bet.',
     );
   if (!reserve || extra) {
-    if (treasuryAtoms === undefined) throw new TreasuryBalanceRequired(wallet);
+    if (treasuryAtoms === undefined)
+      throw new TreasuryBalanceRequired(wallet, extra > 0n);
     if (treasuryAtoms < (wallet.backingUnits + pool + extra) * 10n ** 16n)
       throw new MawPilotError(
         409,
@@ -419,8 +419,7 @@ export async function applyQuizCredits(
       return await enter();
     } catch (error) {
       if (!(error instanceof TreasuryBalanceRequired)) throw error;
-      const balances = await readArcadeBalances(error.wallet);
-      return enter(charmAtoms(balances.treasury));
+      return enter(await readTreasuryBacking(error));
     }
   }
 
