@@ -2,29 +2,18 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+type MawMode = 'nudge' | 'cascade';
+
 type MawWindow = Window & {
-  UglyDexMawNudgeMount?: (
-    host: HTMLDivElement,
-    persistent?: boolean,
-    rehearsal?: boolean,
-  ) => () => void;
+  UglyDexMawNudgeMount?: (host: HTMLDivElement, mode: MawMode) => () => void;
 };
 
-/** Mount the isolated no-value Nudge preview, isolated from the UglyDex shell. */
-export function MawNudgePreview({
-  available,
-  persistent = false,
-  rehearsal = false,
-}: {
-  available: boolean;
-  persistent?: boolean;
-  rehearsal?: boolean;
-}) {
+export function MawNudgePreview({ mode }: { mode: MawMode }) {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!available || !host.current) return;
+    if (!host.current) return;
     const target = host.current;
     const browser = window as MawWindow;
     let disposed = false;
@@ -35,7 +24,7 @@ export function MawNudgePreview({
       try {
         if (!browser.UglyDexMawNudgeMount)
           throw Error('Maw client unavailable');
-        unmount = browser.UglyDexMawNudgeMount(target, persistent, rehearsal);
+        unmount = browser.UglyDexMawNudgeMount(target, mode);
       } catch {
         setFailed(true);
       }
@@ -58,22 +47,14 @@ export function MawNudgePreview({
       script.remove();
       unmount?.();
     };
-  }, [available, persistent, rehearsal]);
-
-  if (!available)
-    return (
-      <section className="panel" role="status">
-        The Arcade service is unavailable. Practice is disabled.
-      </section>
-    );
+  }, [mode]);
+  const name = mode === 'cascade' ? 'Maw Cascade' : 'Maw Nudge';
   return (
     <>
       {failed && (
-        <p role="alert">
-          The Maw Nudge preview could not load. Reload to try again.
-        </p>
+        <p role="alert">{name} could not load. Reload to try again.</p>
       )}
-      <div ref={host} aria-label="Enter The Maw Nudge practice cabinet" />
+      <div ref={host} aria-label={name + ' practice cabinet'} />
     </>
   );
 }

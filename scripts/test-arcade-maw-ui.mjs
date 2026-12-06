@@ -40,10 +40,12 @@ const rules = {
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
-    if (url.pathname === '/nudge') {
+    if (['/nudge', '/cascade'].includes(url.pathname)) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.end(
-        '<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="host"></div><script src="/arcade/maw/nudge-preview.js"></script><script>window.disposeMaw=window.UglyDexMawNudgeMount(document.getElementById("host"));</script></body></html>',
+        '<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="host"></div><script src="/arcade/maw/nudge-preview.js"></script><script>window.disposeMaw=window.UglyDexMawNudgeMount(document.getElementById("host"),' +
+          JSON.stringify(url.pathname.slice(1)) +
+          ');</script></body></html>',
       );
       return;
     }
@@ -496,6 +498,101 @@ try {
   assert.deepEqual(nudgeErrors, []);
   console.log(
     'Maw Nudge fixture: PASS (practice bets and settlement, paylines, classic reel stops, clear and refill, Portal reset, reduced motion, teardown)',
+  );
+
+  const cascade = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'no-preference',
+  });
+  const cascadeErrors = [];
+  const cascadeApiRequests = [];
+  cascade.on('pageerror', (error) => cascadeErrors.push(error.message));
+  cascade.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/'))
+      cascadeApiRequests.push(request.url());
+  });
+  await cascade.addInitScript(() => {
+    // Seven paying Squigs are scattered across the base board with three
+    // sticky Portals. The replacement draws contain no groups of seven.
+    const base = [
+      0, 99, 0, 30, 0, 55, 0, 99, 75, 0, 55, 90, 30, 0, 90, 99, 55, 0, 30, 90,
+    ];
+    const free = [
+      0, 30, 0, 30, 0, 55, 0, 55, 75, 0, 55, 90, 30, 0, 90, 75, 55, 0, 30, 90,
+    ];
+    const draws = [
+      ...base,
+      30,
+      55,
+      75,
+      90,
+      30,
+      55,
+      90,
+      ...Array.from({ length: 5 }, () => [
+        ...free,
+        55,
+        75,
+        75,
+        90,
+        90,
+        30,
+        30,
+      ]).flat(),
+    ];
+    let step = 0;
+    crypto.getRandomValues = (values) => {
+      values[0] = draws[step++] ?? 75;
+      return values;
+    };
+  });
+  await cascade.goto('http://127.0.0.1:' + server.address().port + '/cascade');
+  await cascade
+    .getByRole('status')
+    .filter({ hasText: 'Ready to spin' })
+    .waitFor();
+  await cascade.getByLabel('Bet size').selectOption('10');
+  await cascade.locator('#spin').click();
+  assert.equal(await cascade.locator('#balance').innerText(), '990');
+  await cascade.locator('.tile.group-win').first().waitFor();
+  assert.equal(await cascade.locator('.tile.group-win').count(), 7);
+  assert.equal(await cascade.locator('#last').innerText(), '2');
+  assert(await cascade.locator('#payline').isHidden());
+  await cascade.locator('.tile.clearing').first().waitFor();
+  assert.equal(await cascade.locator('.tile.clearing').count(), 7);
+  assert.equal(await cascade.locator('.portal-scatter.clearing').count(), 0);
+  await cascade.locator('.tile.falling').first().waitFor();
+  await cascade.locator('.tile.landing').first().waitFor();
+  await cascade
+    .getByText('PORTAL FREE SPINS', { exact: true })
+    .waitFor({ state: 'visible' });
+  assert.equal(await cascade.locator('#freeLeft').innerText(), '5');
+  await cascade
+    .getByRole('status')
+    .filter({ hasText: 'Portal free spins complete' })
+    .waitFor();
+  assert.equal(await cascade.locator('#freeLeft').innerText(), '0');
+  assert.equal(await cascade.locator('#cascadeMultiplier').innerText(), '6×');
+  assert.equal(await cascade.locator('#total').innerText(), '32');
+  assert.equal(await cascade.locator('#balance').innerText(), '1,022');
+  await cascade.getByRole('button', { name: 'Next winning group' }).click();
+  assert.match(
+    await cascade.locator('#lineDetail').innerText(),
+    /Base spin · 7 × Ugly Cap/,
+  );
+  for (const width of [320, 390, 1280]) {
+    await cascade.setViewportSize({ width, height: 844 });
+    assert(
+      await cascade
+        .locator('.cascade-edition')
+        .evaluate((cabinet) => cabinet.scrollWidth <= cabinet.clientWidth + 1),
+    );
+  }
+  await cascade.evaluate(() => window.disposeMaw());
+  assert.deepEqual(cascadeApiRequests, []);
+  assert.deepEqual(cascadeErrors, []);
+  console.log(
+    'Maw Cascade fixture: PASS (anywhere groups, precise clear and gravity, five free spins, accumulating multiplier, settlement, review, no API calls)',
   );
 } finally {
   await browser?.close();

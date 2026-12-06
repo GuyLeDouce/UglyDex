@@ -9,20 +9,24 @@ export const dynamic = 'force-dynamic';
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ rehearsal?: string; nudge?: string }>;
+  searchParams: Promise<{
+    rehearsal?: string;
+    nudge?: string;
+    cascade?: string;
+  }>;
 }) {
   await requireArcade();
   const params = await searchParams;
   const rehearsal = params.rehearsal === '1';
-  if (params.nudge === '1') {
+  if (params.nudge === '1' || params.cascade === '1') {
+    const mode = params.cascade === '1' ? 'cascade' : 'nudge';
     return (
       <>
         <section className="page-heading">
           <p className="eyebrow">UGLY ARCADE</p>
-          <h1>Enter the Maw — Nudge preview</h1>
-          <p>Free, unsaved practice points only. No wallet, CHARM or prizes.</p>
+          <h1>Enter the Maw — {mode === 'cascade' ? 'Cascade' : 'Nudge'}</h1>
         </section>
-        <MawNudgePreview available />
+        <MawNudgePreview key={mode} mode={mode} />
       </>
     );
   }
@@ -42,6 +46,9 @@ export default async function Page({
         </p>
       </section>
       <div className="arcade-controls arcade-mode-actions">
+        <Link className="button" href="/arcade/enter-the-maw?cascade=1">
+          Play Maw Cascade
+        </Link>
         <Link className="button" href="/arcade/enter-the-maw?nudge=1">
           Try Maw Nudge preview
         </Link>

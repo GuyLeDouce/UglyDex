@@ -154,6 +154,7 @@
     }
     return {
       round,
+      random,
       score,
       lines: unique,
       pay,
@@ -174,6 +175,7 @@
     ['Mutation Wild', 'wild', '#553e5b'],
     ['Maw Wild', 'maw', '#54405f'],
     ['Portal Arrow', 'scatter', '#54405f'],
+    ['Portal Scatter', 'scatter', '#54405f'],
   ];
   const opening = [
     [0, 2, 1, 3],
@@ -187,15 +189,18 @@
   const credits = (cents) => format(cents / 100);
   const stakeOptions = [5, 10, 25, 50, 100, 250];
 
-  window.UglyDexMawNudgeMount = function (host) {
+  window.UglyDexMawNudgeMount = function (host, mode = 'nudge') {
+    const cascade = mode === 'cascade';
+    const reviewName = cascade ? 'winning group' : 'winning line';
     const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     const template = document.createElement('template');
     template.innerHTML = `
       <link rel="stylesheet" href="/arcade/maw/original.css">
       <link rel="stylesheet" href="/arcade/maw/nudge.css">
-      <div class="maw-root nudge">
+      <div class="maw-root nudge${cascade ? ' cascade-edition' : ''}">
         <nav class="mawtools" aria-label="Maw navigation">
           <a href="/arcade/enter-the-maw">‹ Classic Maw</a>
+          <a href="/arcade/enter-the-maw?${cascade ? 'nudge' : 'cascade'}=1">${cascade ? 'Maw Nudge' : 'Maw Cascade'}</a>
           <a href="/arcade">Arcade lobby</a>
           <button type="button" id="sound" aria-label="Game sound" aria-pressed="false">♫</button>
         </nav>
@@ -204,13 +209,13 @@
           <div class="scenecontent">
             <div class="eyebrow peach">UGLY ARCADE</div>
             <h2>ENTER THE <em>MAW</em></h2>
-            <p>Nudge Edition</p>
+            <p>${cascade ? 'Cascade Edition' : 'Nudge Edition'}</p>
           </div>
         </div>
         <section class="cabinet" aria-label="The Maw Machine">
           <div class="marquee">
             <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
-            <strong>THE MAW MACHINE</strong>
+            <strong>${cascade ? 'MAW CASCADE' : 'THE MAW MACHINE'}</strong>
             <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
           </div>
           <div class="stats nudge-meters" aria-label="Practice credits">
@@ -218,6 +223,7 @@
             <div><span>Bet</span><strong id="stake">25</strong></div>
             <div class="win-meter"><span>Round win</span><strong id="total">0</strong></div>
           </div>
+          ${cascade ? '<div class="cascade-bonus" id="cascadeBonus" hidden><span>Portal free spins <b id="freeLeft">0</b></span><span>Multiplier <b id="cascadeMultiplier">1×</b></span></div>' : ''}
           <div class="playfield">
             <div class="reelbox" id="board" role="img" aria-label="Five reels, four rows"></div>
             <canvas id="payline" class="nudge-payline" aria-hidden="true" hidden></canvas>
@@ -227,11 +233,11 @@
             </div>
           </div>
           <div class="nudge-payout">
-            <div class="nudge-result"><span>Last hit <b id="last">0</b></span><span>Respins <b id="count">0</b></span></div>
+            <div class="nudge-result"><span>Last hit <b id="last">0</b></span><span>${cascade ? 'Cascades' : 'Respins'} <b id="count">0</b></span></div>
             <div class="nudge-line-review" hidden id="lineReview">
-              <button type="button" id="previousLine" aria-label="Previous winning line">‹</button>
+              <button type="button" id="previousLine" aria-label="Previous ${reviewName}">‹</button>
               <span id="lineDetail"></span>
-              <button type="button" id="nextLine" aria-label="Next winning line">›</button>
+              <button type="button" id="nextLine" aria-label="Next ${reviewName}">›</button>
             </div>
           </div>
           <div class="console">
@@ -239,19 +245,24 @@
             <div class="controlrow">
               <label class="nudge-stake" for="bet">Bet size <select id="bet"></select></label>
               <button type="button" id="spin">↻ <span id="spinText">SPIN</span></button>
-              <label class="nudge-mode"><input id="overdrive" type="checkbox"> Maw Overdrive</label>
+              ${cascade ? '' : '<label class="nudge-mode"><input id="overdrive" type="checkbox"> Maw Overdrive</label>'}
             </div>
           </div>
         </section>
         <details class="guide nudge-rules">
           <summary>Rules &amp; paytable</summary>
+          ${
+            cascade
+              ? '<p id="cascadeRules"></p><table><thead id="cascadePayHead"></thead><tbody id="pay"></tbody></table>'
+              : `
           <p>Match three or more Squigs from left to right on any of 40 paylines. Mutation Wild substitutes for regular Squigs. Only the largest Maw Wild multiplier applies to each line.</p>
           <p>Two Maw Wilds start free, automatic respins. Maw Wilds on reels 2–4 move down a row each time. A Portal Arrow on reel five moves them to the top. Respins end when the Maw Wilds run out, at 60 respins or at the round cap of 4,444× the bet.</p>
           <p>Standard Maw Wilds range from 1× to 25×. Overdrive ranges from 50× to 1,000×. Each line pays the table value divided by 40, multiplied by the highest matching wild and rounded to two decimals before applying your bet size.</p>
           <table>
             <thead><tr><th scope="col">Squig</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th></tr></thead>
             <tbody id="pay"></tbody>
-          </table>
+          </table>`
+          }
         </details>
         <footer><span>Practice credits reset when you leave this cabinet.</span></footer>
       </div>`;
@@ -274,6 +285,7 @@
     let currentLine = null;
     let lineIndex = -1;
     let displayedStep = -1;
+    let cascadeEngine;
 
     for (const bet of stakeOptions) {
       const option = document.createElement('option');
@@ -306,6 +318,7 @@
       node.append(image);
       if (id === 4) node.classList.add('legend');
       if (id >= MawNudge.WILD) node.classList.add('special');
+      if (id === cascadeEngine?.portal) node.classList.add('portal-scatter');
       if (id === MawNudge.GOLD || id === MawNudge.ARROW) {
         const badge = document.createElement('span');
         badge.className = 'nudge-badge';
@@ -319,7 +332,7 @@
     const reels = opening.map((column) => {
       const reel = document.createElement('div');
       reel.className = 'reel';
-      reel.append(...column.map((id) => tile({ id })));
+      reel.append(...column.map((id) => tile({ id: cascade ? id % 5 : id })));
       return reel;
     });
     $('board').append(...reels);
@@ -373,7 +386,7 @@
           frame++;
           reel.replaceChildren(
             ...opening[column].map((_, row) =>
-              tile({ id: (frame * 3 + row + column) % 6 }),
+              tile({ id: (frame * 3 + row + column) % (cascade ? 5 : 6) }),
             ),
           );
         }, 95);
@@ -400,7 +413,7 @@
     }
 
     function drawPayline() {
-      if (!currentLine) return;
+      if (cascade || !currentLine) return;
       const area = playfield.getBoundingClientRect();
       if (area.width === 0 || area.height === 0) return;
       const scale = window.devicePixelRatio || 1;
@@ -442,31 +455,38 @@
     const resize = new ResizeObserver(drawPayline);
     resize.observe(playfield);
 
-    function showLine(index) {
+    function showLine(index, matchingCells = []) {
       lineIndex = index;
       currentLine = results[index] ?? null;
       for (const reel of reels) {
-        for (const cell of reel.children) cell.classList.remove('win');
+        for (const cell of reel.children)
+          cell.classList.remove('win', 'group-win');
       }
-      payline.hidden = !currentLine;
+      payline.hidden = cascade || !currentLine;
       $('lineReview').hidden = !currentLine;
       if (!currentLine) return;
-      const { cells, line, mult, payout, step, frame } = currentLine;
+      const { cells, id, line, mult, payout, step, frame } = currentLine;
       if (step !== displayedStep) {
         displayBoard(frame.board);
         describeBoard(frame.board);
         displayedStep = step;
       }
+      for (const [column, row] of matchingCells) {
+        reels[column].children[row].classList.add('group-win');
+      }
       for (const [column, row] of cells) {
         reels[column].children[row].classList.add('win');
       }
+      const source = cascade
+        ? cascadeCaption(frame) + ' · ' + cells.length + ' × ' + symbols[id][0]
+        : (step ? 'Respin ' + step : 'Base spin') +
+          ' · Line ' +
+          (line + 1) +
+          ' · ' +
+          cells.length +
+          ' matched';
       $('lineDetail').textContent =
-        (step ? 'Respin ' + step : 'Base spin') +
-        ' · Line ' +
-        (line + 1) +
-        ' · ' +
-        cells.length +
-        ' matched' +
+        source +
         (mult > 1 ? ' · ' + mult + '×' : '') +
         ' · +' +
         credits(payout);
@@ -517,9 +537,13 @@
       }
       $('total').textContent = credits(Math.round(frame.total * 100) * bet);
       $('last').textContent = credits(Math.round(frame.amount * 100) * bet);
-      $('count').textContent = step;
+      $('count').textContent = cascade ? frame.chain : step;
+      if (cascade && frame.freeSpin) {
+        $('freeLeft').textContent = frame.freeRemaining;
+        $('cascadeMultiplier').textContent = frame.mult + '×';
+      }
       if (best >= 0) cabinet.classList.add('has-win');
-      showLine(best);
+      showLine(best, cascade ? frame.wins.flatMap(({ cells }) => cells) : []);
     }
 
     async function reveal(title, effect, reduced) {
@@ -534,6 +558,93 @@
       const active = await pause(reduced ? 180 : 530);
       layer.hidden = true;
       return active;
+    }
+
+    function cascadeCaption(frame) {
+      const spin = frame.freeSpin ? 'Free spin ' + frame.freeSpin : 'Base spin';
+      return frame.chain ? spin + ' · Cascade ' + frame.chain : spin;
+    }
+
+    async function tumble(frame, reduced) {
+      showLine(-1);
+      message('Winning Squigs clear · New symbols drop in');
+      if (!reduced) {
+        const cleared = new Set(frame.cleared.map((cell) => cell.join(',')));
+        for (const [x, y] of frame.cleared)
+          reels[x].children[y].classList.add('clearing');
+        if (!(await pause(320))) return false;
+        for (const [x, reel] of reels.entries()) {
+          let drop = 0;
+          for (let y = reel.children.length - 1; y >= 0; y--) {
+            if (cleared.has([x, y].join(','))) {
+              drop++;
+            } else if (drop) {
+              const tile = reel.children[y];
+              tile.style.setProperty('--cascade-drop', String(drop));
+              tile.classList.add('falling');
+            }
+          }
+        }
+        if (!(await pause(280))) return false;
+      }
+      displayBoard(frame.board);
+      if (!reduced) {
+        const incoming = reels.map(() => 0);
+        for (const [x] of frame.cleared) incoming[x]++;
+        for (const [x, count] of incoming.entries()) {
+          for (let y = 0; y < count; y++)
+            reels[x].children[y].classList.add('landing');
+        }
+        if (!(await pause(200))) return false;
+      }
+      return true;
+    }
+
+    async function playCascades(round, bet, reduced) {
+      for (const [step, frame] of round.frames.entries()) {
+        const next = round.frames[step + 1];
+        if (frame.chain) {
+          if (!(await tumble(frame, reduced))) return false;
+        } else {
+          showLine(-1);
+          if (frame.freeSpin === 1) {
+            cabinet.classList.add('nudge-active');
+            root.querySelector('.scene').classList.add('portal-night');
+            $('cascadeBonus').hidden = false;
+            $('freeLeft').textContent = cascadeEngine.bonusSpins;
+            message(
+              'Three Portals opened · ' +
+                cascadeEngine.bonusSpins +
+                ' free spins',
+            );
+            if (!(await reveal('PORTAL FREE SPINS', 'portal', reduced)))
+              return false;
+          }
+          message(
+            frame.freeSpin
+              ? 'Free spin ' + frame.freeSpin + ' · ' + frame.mult + '×'
+              : 'Reels in motion…',
+          );
+          if (!(await roll(frame.board, reduced))) return false;
+        }
+        paint(frame, step, bet);
+        message(
+          cascadeCaption(frame) +
+            ' · ' +
+            (frame.amount
+              ? '+' + credits(Math.round(frame.amount * 100) * bet) + ' credits'
+              : 'No match'),
+        );
+        if (frame.freeSpin && frame.nextMultiplier > frame.mult) {
+          if (!(await pause(reduced ? 90 : 350))) return false;
+          $('cascadeMultiplier').textContent = frame.nextMultiplier + '×';
+          message('Portal multiplier grew to ' + frame.nextMultiplier + '×');
+          tone(392, 0.18, 'triangle', 587);
+        }
+        if (next && !(await pause(reduced ? 90 : frame.amount ? 430 : 230)))
+          return false;
+      }
+      return true;
     }
 
     async function nudge(previous, frame, reduced) {
@@ -586,10 +697,40 @@
       return true;
     }
 
+    async function playNudge(round, bet, reduced) {
+      if (!(await roll(round.frames[0].board, reduced))) return false;
+      paint(round.frames[0], 0, bet);
+      if (round.feature) {
+        cabinet.classList.add('nudge-active');
+        message('Maw Nudge triggered · Automatic respins');
+        if (currentLine && !(await pause(reduced ? 140 : 680))) return false;
+        if (!(await reveal('MAW NUDGE', 'trigger', reduced))) return false;
+      }
+      for (let step = 1; step < round.frames.length; step++) {
+        const frame = round.frames[step];
+        if (!(await nudge(round.frames[step - 1], frame, reduced)))
+          return false;
+        paint(frame, step, bet);
+        message(
+          (frame.beforePortal ? 'Portal reset' : 'Respin ' + step) +
+            ' · +' +
+            credits(Math.round(frame.amount * 100) * bet) +
+            ' credits',
+        );
+        if (
+          step < round.frames.length - 1 &&
+          !(await pause(reduced ? 140 : currentLine ? 820 : 400))
+        )
+          return false;
+      }
+      return true;
+    }
+
     function refreshBet() {
       const short = balance < Number(betPicker.value) * 100;
-      $('spin').disabled = busy || short;
-      betPicker.disabled = $('overdrive').disabled = busy;
+      $('spin').disabled = busy || short || (cascade && !cascadeEngine);
+      betPicker.disabled = busy;
+      if (!cascade) $('overdrive').disabled = busy;
       for (const option of betPicker.options) {
         option.disabled = balance < Number(option.value) * 100;
       }
@@ -607,6 +748,7 @@
       if (
         busy ||
         disposed ||
+        (cascade && !cascadeEngine) ||
         !stakeOptions.includes(bet) ||
         balance < bet * 100
       )
@@ -627,32 +769,17 @@
       $('total').textContent = '0';
       $('last').textContent = '—';
       $('count').textContent = '0';
+      if (cascade) {
+        root.querySelector('.scene').classList.remove('portal-night');
+        $('cascadeBonus').hidden = true;
+        $('cascadeMultiplier').textContent = '1×';
+      }
       try {
-        const round = MawNudge.round($('overdrive').checked);
-        if (!(await roll(round.frames[0].board, reduced))) return;
-        paint(round.frames[0], 0, bet);
-        if (round.feature) {
-          cabinet.classList.add('nudge-active');
-          message('Maw Nudge triggered · Automatic respins');
-          if (currentLine && !(await pause(reduced ? 140 : 680))) return;
-          if (!(await reveal('MAW NUDGE', 'trigger', reduced))) return;
-        }
-        for (let step = 1; step < round.frames.length; step++) {
-          const frame = round.frames[step];
-          if (!(await nudge(round.frames[step - 1], frame, reduced))) return;
-          paint(frame, step, bet);
-          message(
-            (frame.beforePortal ? 'Portal reset' : 'Respin ' + step) +
-              ' · +' +
-              credits(Math.round(frame.amount * 100) * bet) +
-              ' credits',
-          );
-          if (
-            step < round.frames.length - 1 &&
-            !(await pause(reduced ? 140 : currentLine ? 820 : 400))
-          )
-            return;
-        }
+        const round = cascade
+          ? cascadeEngine.cascadeRound(MawNudge.random)
+          : MawNudge.round($('overdrive').checked);
+        const play = cascade ? playCascades : playNudge;
+        if (!(await play(round, bet, reduced))) return;
         const payout = Math.round(round.total * 100) * bet;
         balance += payout;
         $('balance').textContent = credits(balance);
@@ -661,8 +788,12 @@
           : round.limit
             ? 'Respin limit reached'
             : round.feature
-              ? 'Maw Nudge complete'
-              : 'Spin complete';
+              ? cascade
+                ? 'Portal free spins complete'
+                : 'Maw Nudge complete'
+              : cascade
+                ? 'Maw Cascade complete'
+                : 'Spin complete';
         message(ending + ' · Bet ' + format(bet) + ' · Won ' + credits(payout));
         if (payout > 0) {
           tone(523, 0.2, 'triangle');
@@ -693,7 +824,9 @@
             $('lineDetail').textContent =
               'Review ' +
               results.length +
-              (results.length === 1 ? ' winning line' : ' winning lines');
+              ' ' +
+              reviewName +
+              (results.length === 1 ? '' : 's');
             $('previousLine').disabled = true;
             $('nextLine').disabled = false;
           } else if (lineIndex !== -1) {
@@ -704,19 +837,60 @@
       }
     };
 
-    for (const [id, row] of MawNudge.pay.entries()) {
-      const tr = document.createElement('tr');
-      const label = document.createElement('th');
-      label.scope = 'row';
-      label.textContent = symbols[id][0];
-      tr.append(label);
-      for (const value of row) {
-        const td = document.createElement('td');
-        td.textContent = value;
-        tr.append(td);
+    function addPayRows(pay, formatValue = String) {
+      for (const [id, row] of pay.entries()) {
+        const tr = document.createElement('tr');
+        const label = document.createElement('th');
+        label.scope = 'row';
+        label.textContent = symbols[id][0];
+        tr.append(label);
+        for (const value of row) {
+          const td = document.createElement('td');
+          td.textContent = formatValue(value);
+          tr.append(td);
+        }
+        $('pay').append(tr);
       }
-      $('pay').append(tr);
     }
+    if (cascade) {
+      message('Loading Maw Cascade…');
+      import('./cascade-engine.js')
+        .then((engine) => {
+          if (disposed) return;
+          cascadeEngine = engine;
+          $('cascadeRules').textContent =
+            engine.matchCounts[0] +
+            ' or more matching Squigs pay anywhere. Winning tiles clear and the rest fall into place, with up to ' +
+            engine.maxCascades +
+            ' cascades per spin. Three Portals on the settled base board start ' +
+            engine.bonusSpins +
+            ' free spins. All groups on a free-spin board use the current multiplier. Each board that pays raises the multiplier by 1× for the next board, up to ' +
+            engine.maxMultiplier +
+            '×. Table values are per credit bet. Round wins cap at ' +
+            format(engine.winCap) +
+            '× the bet.';
+          const header = document.createElement('tr');
+          for (const name of [
+            'Squig',
+            ...engine.matchCounts.map((value) => value + '+'),
+          ]) {
+            const th = document.createElement('th');
+            th.scope = 'col';
+            th.textContent = name;
+            header.append(th);
+          }
+          $('cascadePayHead').append(header);
+          addPayRows(engine.pay, credits);
+          message('Ready to spin.');
+          refreshBet();
+        })
+        .catch(() => {
+          if (!disposed)
+            message(
+              'Maw Cascade could not load. Reload the cabinet to try again.',
+            );
+        });
+    } else addPayRows(MawNudge.pay);
 
     return () => {
       disposed = true;
