@@ -2,13 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-type MawMode = 'nudge' | 'cascade';
-
 type MawWindow = Window & {
-  UglyDexMawNudgeMount?: (host: HTMLDivElement, mode: MawMode) => () => void;
+  UglyDexMawMountCabinet?: (host: HTMLDivElement) => () => void;
 };
 
-export function MawNudgePreview({ mode }: { mode: MawMode }) {
+export function MawCabinet() {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -22,17 +20,17 @@ export function MawNudgePreview({ mode }: { mode: MawMode }) {
     const start = () => {
       if (disposed) return;
       try {
-        if (!browser.UglyDexMawNudgeMount)
+        if (!browser.UglyDexMawMountCabinet)
           throw Error('Maw client unavailable');
-        unmount = browser.UglyDexMawNudgeMount(target, mode);
+        unmount = browser.UglyDexMawMountCabinet(target);
       } catch {
         setFailed(true);
       }
     };
-    if (browser.UglyDexMawNudgeMount) {
+    if (browser.UglyDexMawMountCabinet) {
       start();
     } else {
-      script.src = '/arcade/maw/nudge-preview.js';
+      script.src = '/arcade/maw/cabinet.js';
       script.async = true;
       script.onload = start;
       script.onerror = () => {
@@ -47,14 +45,13 @@ export function MawNudgePreview({ mode }: { mode: MawMode }) {
       script.remove();
       unmount?.();
     };
-  }, [mode]);
-  const name = mode === 'cascade' ? 'Maw Cascade' : 'Maw Nudge';
+  }, []);
   return (
     <>
       {failed && (
-        <p role="alert">{name} could not load. Reload to try again.</p>
+        <p role="alert">Enter the Maw could not load. Reload to try again.</p>
       )}
-      <div ref={host} aria-label={name + ' practice cabinet'} />
+      <div ref={host} aria-label="Enter the Maw practice cabinet" />
     </>
   );
 }

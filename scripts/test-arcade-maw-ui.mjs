@@ -40,12 +40,10 @@ const rules = {
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
-    if (['/nudge', '/cascade'].includes(url.pathname)) {
+    if (url.pathname === '/maw') {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.end(
-        '<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="host"></div><script src="/arcade/maw/nudge-preview.js"></script><script>window.disposeMaw=window.UglyDexMawNudgeMount(document.getElementById("host"),' +
-          JSON.stringify(url.pathname.slice(1)) +
-          ');</script></body></html>',
+        '<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="host"></div><script src="/arcade/maw/cabinet.js"></script><script>window.disposeMaw=window.UglyDexMawMountCabinet(document.getElementById("host"));</script></body></html>',
       );
       return;
     }
@@ -381,205 +379,89 @@ try {
     'Maw presentation fixture: PASS (mobile, desktop, free spin, persistent wallet, reload, paytable, cleanup)',
   );
 
-  const nudge = await browser.newPage({
+  const maw = await browser.newPage({
     viewport: { width: 390, height: 844 },
     reducedMotion: 'no-preference',
   });
-  const nudgeErrors = [];
-  const nudgeApiRequests = [];
-  nudge.on('pageerror', (error) => nudgeErrors.push(error.message));
-  nudge.on('request', (request) => {
+  const gameErrors = [];
+  const gameApiRequests = [];
+  maw.on('pageerror', (error) => gameErrors.push(error.message));
+  maw.on('request', (request) => {
     if (new URL(request.url()).pathname.startsWith('/api/'))
-      nudgeApiRequests.push(request.url());
+      gameApiRequests.push(request.url());
   });
-  await nudge.addInitScript(() => {
-    let draws = 0;
+  await maw.addInitScript(() => {
+    // This sequence produces a paying base board, six cascades, held Maw
+    // Wilds with an Arrow reset, and five Feeding Frenzy free spins.
+    let state = 40631;
     crypto.getRandomValues = (values) => {
-      // Start with two Maw Wilds. Add a Portal Arrow in the first respin.
-      values[0] = [8, 16, 68].includes(draws++) ? 0 : 75;
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      values[0] = state;
       return values;
     };
   });
-  await nudge.goto('http://127.0.0.1:' + server.address().port + '/nudge');
-  await nudge.locator('.nudge .sceneart').waitFor({ state: 'attached' });
+  await maw.goto('http://127.0.0.1:' + server.address().port + '/maw');
+  const status = maw.getByRole('status');
+  await status.filter({ hasText: 'Ready to spin' }).waitFor();
   assert.match(
-    await nudge
+    await maw
       .locator('.sceneart')
       .evaluate((element) => getComputedStyle(element).backgroundImage),
     /\/arcade\/city\.webp/,
   );
-  assert.equal(await nudge.locator('#board .tile').count(), 20);
-  const portrait = nudge.locator('#board .tile img').first();
-  assert.match(await portrait.getAttribute('src'), /\/arcade\/210\.webp/);
-  assert(
-    await portrait.evaluate(
-      (image) => image.complete && image.naturalWidth > 0,
-    ),
-  );
+  assert.equal(await maw.locator('#board .tile').count(), 20);
   for (const width of [320, 390, 1280]) {
-    await nudge.setViewportSize({ width, height: 844 });
+    await maw.setViewportSize({ width, height: 844 });
     assert(
-      await nudge
-        .locator('.nudge')
+      await maw
+        .locator('.maw-root')
         .evaluate((cabinet) => cabinet.scrollWidth <= cabinet.clientWidth + 1),
     );
   }
-  await nudge.setViewportSize({ width: 390, height: 844 });
-  await nudge.getByLabel('Bet size').selectOption('50');
-  await nudge.getByRole('checkbox', { name: 'Maw Overdrive' }).check();
-  await nudge.locator('#spin').click();
-  assert.equal(await nudge.locator('#stake').innerText(), '50');
-  assert.equal(await nudge.locator('#balance').innerText(), '950');
-  assert(await nudge.getByLabel('Bet size').isDisabled());
-  assert.equal(await nudge.locator('.reel.rolling').count(), 5);
-  assert(await nudge.locator('#spin').isDisabled());
-  await nudge.waitForFunction(() => {
+  await maw.setViewportSize({ width: 390, height: 844 });
+  await maw.getByLabel('Bet size').selectOption('10');
+  await maw.evaluate(() => {
     const root = document.getElementById('host').shadowRoot;
-    const reels = [...root.querySelectorAll('.reel')];
-    return (
-      !reels[0].classList.contains('rolling') &&
-      reels.at(-1).classList.contains('rolling')
-    );
-  });
-  await nudge.locator('#payline').waitFor({ state: 'visible' });
-  assert.match(
-    await nudge.locator('#lineDetail').innerText(),
-    /Base spin · Line \d+ · \d matched/,
-  );
-  assert(
-    await nudge.locator('#payline').evaluate((canvas) =>
-      canvas
-        .getContext('2d')
-        .getImageData(0, 0, canvas.width, canvas.height)
-        .data.some((value, index) => index % 4 === 3 && value > 0),
-    ),
-  );
-  await nudge.locator('.tile.clearing').first().waitFor({ state: 'visible' });
-  assert.equal(await nudge.locator('.tile.held-wild').count(), 2);
-  await nudge.locator('.tile.landing').first().waitFor({ state: 'visible' });
-  await nudge
-    .getByText('PORTAL RESET', { exact: true })
-    .waitFor({ state: 'visible' });
-  await nudge
-    .getByRole('status')
-    .filter({ hasText: 'Maw Nudge complete' })
-    .waitFor();
-  assert(Number(await nudge.locator('#count').innerText()) >= 2);
-  assert(await nudge.locator('#spin').isEnabled());
-  const meter = async (id) =>
-    Number((await nudge.locator('#' + id).innerText()).replaceAll(',', ''));
-  assert((await meter('total')) > 0);
-  assert.equal(
-    await meter('balance'),
-    Math.round((950 + (await meter('total'))) * 100) / 100,
-  );
-  await nudge.getByRole('button', { name: 'Next winning line' }).click();
-  await nudge.locator('#payline').waitFor({ state: 'visible' });
-  assert.match(
-    await nudge.locator('#lineDetail').innerText(),
-    /Line \d+ · \d matched/,
-  );
-  assert.deepEqual(nudgeApiRequests, []);
-  assert.deepEqual(nudgeErrors, []);
-  await nudge.emulateMedia({ reducedMotion: 'reduce' });
-  await nudge.getByLabel('Bet size').selectOption('10');
-  await nudge.locator('#spin').click();
-  await nudge
-    .getByRole('status')
-    .filter({ hasText: 'Spin complete' })
-    .waitFor();
-  assert.equal(await meter('stake'), 10);
-  assert.equal(await meter('total'), 252);
-  await nudge.locator('#spin').click();
-  await nudge.evaluate(() => window.disposeMaw());
-  await nudge.waitForFunction(
-    () => document.getElementById('host').shadowRoot.childElementCount === 0,
-  );
-  assert.deepEqual(nudgeErrors, []);
-  console.log(
-    'Maw Nudge fixture: PASS (practice bets and settlement, paylines, classic reel stops, clear and refill, Portal reset, reduced motion, teardown)',
-  );
-
-  const cascade = await browser.newPage({
-    viewport: { width: 390, height: 844 },
-    reducedMotion: 'no-preference',
-  });
-  const cascadeErrors = [];
-  const cascadeApiRequests = [];
-  cascade.on('pageerror', (error) => cascadeErrors.push(error.message));
-  cascade.on('request', (request) => {
-    if (new URL(request.url()).pathname.startsWith('/api/'))
-      cascadeApiRequests.push(request.url());
-  });
-  await cascade.addInitScript(() => {
-    // Seven paying Squigs are scattered across the base board with three
-    // sticky Portals. The replacement draws contain no groups of seven.
-    const base = [
-      0, 99, 0, 30, 0, 55, 0, 99, 75, 0, 55, 90, 30, 0, 90, 99, 55, 0, 30, 90,
-    ];
-    const free = [
-      0, 30, 0, 30, 0, 55, 0, 55, 75, 0, 55, 90, 30, 0, 90, 75, 55, 0, 30, 90,
-    ];
-    const draws = [
-      ...base,
-      30,
-      55,
-      75,
-      90,
-      30,
-      55,
-      90,
-      ...Array.from({ length: 5 }, () => [
-        ...free,
-        55,
-        75,
-        75,
-        90,
-        90,
-        30,
-        30,
-      ]).flat(),
-    ];
-    let step = 0;
-    crypto.getRandomValues = (values) => {
-      values[0] = draws[step++] ?? 75;
-      return values;
-    };
-  });
-  await cascade.goto('http://127.0.0.1:' + server.address().port + '/cascade');
-  await cascade
-    .getByRole('status')
-    .filter({ hasText: 'Ready to spin' })
-    .waitFor();
-  await cascade.getByLabel('Bet size').selectOption('10');
-  // Read short-lived animation states in the page so a busy runner cannot
-  // miss them between Playwright calls.
-  await cascade.evaluate(() => {
-    const root = document.getElementById('host').shadowRoot;
-    const trace = (window.cascadeTrace = {});
+    const trace = (window.mawTrace = { reveals: [] });
     const observer = new MutationObserver(() => {
+      const rolling = root.querySelectorAll('.reel.rolling').length;
+      if (rolling === 5) trace.rolled = true;
+      if (rolling === 4)
+        trace.staggered = !root
+          .querySelector('.reel')
+          .classList.contains('rolling');
       const group = root.querySelectorAll('.tile.group-win');
-      if (group.length && !trace.firstGroup) {
-        trace.firstGroup = group.length;
-        trace.firstHit = root.getElementById('last').textContent;
-      }
+      if (group.length && !trace.firstGroup) trace.firstGroup = group.length;
       const clearing = root.querySelectorAll('.tile.clearing');
       if (clearing.length && !trace.firstClear) {
         trace.firstClear = clearing.length;
-        trace.portalsCleared = root.querySelectorAll(
-          '.portal-scatter.clearing',
+        trace.goldCleared = root.querySelectorAll(
+          '.nudge-wild.clearing',
         ).length;
       }
       if (root.querySelector('.tile.falling')) trace.fell = true;
-      if (root.querySelector('.tile.landing')) trace.landed = true;
-      const effect = root.getElementById('effect');
       if (
-        !effect.hidden &&
-        root.getElementById('effectText').textContent === 'PORTAL FREE SPINS'
-      ) {
-        trace.portalSpins = root.getElementById('freeLeft').textContent;
+        root.getElementById('ladder').querySelector('.current')?.textContent ===
+        '1.5×'
+      )
+        trace.ladder = true;
+      if (root.querySelector('.tile.nudging')) trace.nudged = true;
+      const effect = root.getElementById('effect');
+      const title = root.getElementById('effectText').textContent;
+      if (!effect.hidden && !trace.reveals.includes(title))
+        trace.reveals.push(title);
+      const mutated = root.querySelector('.reel.mutated');
+      if (mutated && !trace.feast)
+        trace.feast = mutated.querySelectorAll(
+          'img[alt="Mutation Wild"]',
+        ).length;
+      if (root.getElementById('bonusMultiplier').textContent === '2×')
+        trace.bonusGrew = true;
+      if (
+        !root.getElementById('board').hasAttribute('aria-busy') &&
+        trace.rolled
+      )
         observer.disconnect();
-      }
     });
     observer.observe(root, {
       attributes: true,
@@ -587,44 +469,40 @@ try {
       subtree: true,
     });
   });
-  await cascade.locator('#spin').click();
-  assert.equal(await cascade.locator('#balance').innerText(), '990');
-  await cascade
-    .getByRole('status')
-    .filter({ hasText: 'Portal free spins complete' })
-    .waitFor();
-  assert.deepEqual(await cascade.evaluate(() => window.cascadeTrace), {
+  await maw.locator('#spin').click();
+  assert.equal(await maw.locator('#balance').innerText(), '990');
+  await status
+    .filter({ hasText: 'Feeding Frenzy complete · Bet 10 · Won 33.3' })
+    .waitFor({ timeout: 60_000 });
+  assert.equal(await maw.locator('#total').innerText(), '33.3');
+  assert.equal(await maw.locator('#balance').innerText(), '1,023.3');
+  assert.equal(await maw.locator('#freeLeft').innerText(), '0');
+  assert.equal(await maw.locator('#bonusMultiplier').innerText(), '2×');
+  assert.deepEqual(await maw.evaluate(() => window.mawTrace), {
+    reveals: ['MAW NUDGE', 'PORTAL RESET', 'FEEDING FRENZY'],
+    rolled: true,
+    staggered: true,
     firstGroup: 7,
-    firstHit: '2',
-    firstClear: 7,
-    portalsCleared: 0,
+    firstClear: 6,
+    goldCleared: 0,
     fell: true,
-    landed: true,
-    portalSpins: '5',
+    ladder: true,
+    nudged: true,
+    feast: 4,
+    bonusGrew: true,
   });
-  assert(await cascade.locator('#payline').isHidden());
-  assert.equal(await cascade.locator('#freeLeft').innerText(), '0');
-  assert.equal(await cascade.locator('#cascadeMultiplier').innerText(), '6×');
-  assert.equal(await cascade.locator('#total').innerText(), '32');
-  assert.equal(await cascade.locator('#balance').innerText(), '1,022');
-  await cascade.getByRole('button', { name: 'Next winning group' }).click();
-  assert.match(
-    await cascade.locator('#lineDetail').innerText(),
-    /Base spin · 7 × Ugly Cap/,
+  await maw.getByRole('button', { name: 'Next winning group' }).click();
+  assert.match(await maw.locator('#winDetail').innerText(), /7 × Ugly Cap/);
+  await maw.emulateMedia({ reducedMotion: 'reduce' });
+  await maw.locator('#spin').click();
+  await maw.evaluate(() => window.disposeMaw());
+  await maw.waitForFunction(
+    () => document.getElementById('host').shadowRoot.childElementCount === 0,
   );
-  for (const width of [320, 390, 1280]) {
-    await cascade.setViewportSize({ width, height: 844 });
-    assert(
-      await cascade
-        .locator('.cascade-edition')
-        .evaluate((cabinet) => cabinet.scrollWidth <= cabinet.clientWidth + 1),
-    );
-  }
-  await cascade.evaluate(() => window.disposeMaw());
-  assert.deepEqual(cascadeApiRequests, []);
-  assert.deepEqual(cascadeErrors, []);
+  assert.deepEqual(gameApiRequests, []);
+  assert.deepEqual(gameErrors, []);
   console.log(
-    'Maw Cascade fixture: PASS (anywhere groups, precise clear and gravity, five free spins, accumulating multiplier, settlement, review, no API calls)',
+    'Unified Maw fixture: PASS (classic reels, gravity and ladder, Maw Wild nudges, Portal reset, Feeding Frenzy, five free spins, one bet, win review and cleanup)',
   );
 } finally {
   await browser?.close();

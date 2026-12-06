@@ -1,0 +1,691 @@
+'use strict';
+
+(function () {
+  const symbols = [
+    ['Ugly Cap #210', '210', '#b4c496'],
+    ['Bandana #212', '212', '#c5b2d1'],
+    ['Space Cowboy #2748', '2748', '#e5bd9c'],
+    ['3D Specs #328', '328', '#a8c7bf'],
+    ['Beige Half Cut #1497', '1497', '#e4c17d'],
+    ['Mutation Wild', 'wild', '#553e5b'],
+    ['Maw Wild', 'maw', '#54405f'],
+    ['Portal Arrow', 'scatter', '#54405f'],
+    ['Portal Scatter', 'scatter', '#54405f'],
+  ];
+  const opening = [
+    [0, 2, 1, 3],
+    [3, 1, 5, 2],
+    [1, 4, 0, 2],
+    [5, 0, 3, 1],
+    [4, 3, 2, 0],
+  ];
+  const format = (value) =>
+    value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const credits = (cents) => format(cents / 100);
+  const stakeOptions = [5, 10, 25, 50, 100, 250];
+
+  window.UglyDexMawMountCabinet = function (host) {
+    const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
+    const template = document.createElement('template');
+    template.innerHTML = `
+      <link rel="stylesheet" href="/arcade/maw/original.css">
+      <link rel="stylesheet" href="/arcade/maw/cabinet.css">
+      <div class="maw-root nudge">
+        <nav class="mawtools" aria-label="Maw navigation">
+          <a href="/arcade">‹ Arcade lobby</a>
+          <button type="button" id="sound" aria-label="Game sound" aria-pressed="false">♫</button>
+        </nav>
+        <div class="scene" aria-label="Ugly City skyline">
+          <div class="sceneart"></div>
+          <div class="scenecontent">
+            <div class="eyebrow peach">UGLY ARCADE</div>
+            <h1>ENTER THE <em>MAW</em></h1>
+            <p>Cascades · Maw Wilds · Feeding Frenzy</p>
+          </div>
+        </div>
+        <section class="cabinet" aria-label="The Maw Machine">
+          <div class="marquee">
+            <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
+            <strong id="marquee">THE MAW MACHINE</strong>
+            <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
+          </div>
+          <div class="stats nudge-meters" aria-label="Session practice credits">
+            <div><span>Balance</span><strong id="balance">1,000</strong></div>
+            <div><span>Bet</span><strong id="stake">25</strong></div>
+            <div class="win-meter"><span>Round win</span><strong id="total">0</strong></div>
+          </div>
+          <div class="maw-featurebar">
+            <span id="featureLabel">Portals <b id="portals">0 / 3</b></span>
+            <span id="bonusMeter" hidden>Free spins <b id="freeLeft">0</b> · Bonus <b id="bonusMultiplier">1×</b></span>
+            <div class="maw-ladder" id="ladder" aria-label="Cascade multiplier ladder"></div>
+          </div>
+          <div class="playfield">
+            <div class="reelbox" id="board" role="img" aria-label="Five reels, four rows"></div>
+            <div id="effect" class="nudge-effect" aria-hidden="true" hidden>
+              <img id="effectArt" src="/arcade/maw.webp" alt="">
+              <strong id="effectText"></strong>
+            </div>
+          </div>
+          <div class="nudge-payout">
+            <div class="nudge-result"><span>Last hit <b id="last">0</b></span><span id="stageDetail"></span></div>
+            <div class="nudge-line-review" hidden id="winReview">
+              <button type="button" id="previousWin" aria-label="Previous winning group">‹</button>
+              <span id="winDetail"></span>
+              <button type="button" id="nextWin" aria-label="Next winning group">›</button>
+            </div>
+          </div>
+          <div class="console">
+            <div class="ticker" id="status" role="status">Loading the Maw…</div>
+            <div class="controlrow">
+              <label class="nudge-stake" for="bet">Bet size <select id="bet"></select></label>
+              <button type="button" id="spin" disabled>↻ <span id="spinText">SPIN</span></button>
+            </div>
+          </div>
+        </section>
+        <details class="guide nudge-rules">
+          <summary>Rules &amp; paytable</summary>
+          <p id="baseRules"></p>
+          <p id="nudgeRules"></p>
+          <p id="bonusRules"></p>
+          <table><thead id="payHead"></thead><tbody id="pay"></tbody></table>
+        </details>
+        <footer><span>Session practice credits reset when you leave the cabinet.</span></footer>
+      </div>`;
+    root.replaceChildren(template.content.cloneNode(true));
+    const $ = (id) => root.getElementById(id);
+    const cabinet = root.querySelector('.cabinet');
+    const scene = root.querySelector('.scene');
+    const betPicker = $('bet');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const intervals = new Set();
+    let disposed = false;
+    let timer;
+    let finishPause;
+    let audio;
+    let engine;
+    let ladderNodes = [];
+    let busy = false;
+    let balance = 100_000;
+    let results = [];
+    let resultIndex = -1;
+    let portalUnlocked = false;
+    let displayedStep = -1;
+    for (const bet of stakeOptions) {
+      const option = document.createElement('option');
+      option.value = bet;
+      option.textContent = bet + ' credits';
+      option.selected = bet === 25;
+      betPicker.append(option);
+    }
+
+    const message = (text) => {
+      $('status').textContent = text;
+    };
+    const pause = (ms) =>
+      new Promise((resolve) => {
+        finishPause = resolve;
+        timer = window.setTimeout(() => {
+          finishPause = undefined;
+          resolve(true);
+        }, ms);
+      });
+
+    function tile({ id, mult }) {
+      const [name, file, background] = symbols[id];
+      const node = document.createElement('div');
+      const image = new Image();
+      node.className = 'tile';
+      node.style.setProperty('--bg', background);
+      image.src = '/arcade/' + file + '.webp';
+      image.alt = name;
+      node.append(image);
+      if (id === 4) node.classList.add('legend');
+      if (id >= engine?.WILD) node.classList.add('special');
+      if (id === engine?.PORTAL) node.classList.add('portal-scatter');
+      if (id === engine?.GOLD || id === engine?.ARROW) {
+        const badge = document.createElement('span');
+        badge.className = 'nudge-badge';
+        badge.textContent = id === engine?.GOLD ? mult + '×' : '↑';
+        node.classList.add(id === engine?.GOLD ? 'nudge-wild' : 'nudge-arrow');
+        node.append(badge);
+      }
+      return node;
+    }
+
+    const reels = opening.map((column) => {
+      const reel = document.createElement('div');
+      reel.className = 'reel';
+      reel.append(...column.map((id) => tile({ id: id % 5 })));
+      return reel;
+    });
+    $('board').append(...reels);
+
+    $('sound').onclick = async () => {
+      const button = $('sound');
+      button.disabled = true;
+      try {
+        const Context = window.AudioContext || window.webkitAudioContext;
+        if (!Context) throw Error('Audio unavailable');
+        audio ||= new Context();
+        if (button.getAttribute('aria-pressed') === 'true') {
+          await audio.suspend();
+        } else {
+          await audio.resume();
+        }
+        button.setAttribute('aria-pressed', String(audio.state === 'running'));
+      } catch {
+        button.setAttribute('aria-pressed', 'false');
+      } finally {
+        button.disabled = false;
+      }
+    };
+
+    function tone(hz, seconds, wave, endPitch = hz, delay = 0) {
+      if (audio?.state !== 'running') return;
+      const start = audio.currentTime + delay;
+      const oscillator = audio.createOscillator();
+      const volume = audio.createGain();
+      oscillator.type = wave;
+      oscillator.frequency.setValueAtTime(hz, start);
+      oscillator.frequency.exponentialRampToValueAtTime(
+        endPitch,
+        start + seconds,
+      );
+      volume.gain.setValueAtTime(0.0001, start);
+      volume.gain.exponentialRampToValueAtTime(0.075, start + 0.009);
+      volume.gain.exponentialRampToValueAtTime(0.0001, start + seconds);
+      oscillator.connect(volume).connect(audio.destination);
+      oscillator.start(start);
+      oscillator.stop(start + seconds);
+    }
+
+    async function roll(board, reduced) {
+      // Classic Maw rolls the portrait tiles and stops each reel left to right.
+      const stops = reels.map((reel, column) => {
+        reel.classList.remove('mutated');
+        reel.classList.add('rolling');
+        if (reduced) return null;
+        let frame = column;
+        const id = window.setInterval(() => {
+          frame++;
+          reel.replaceChildren(
+            ...opening[column].map((_, row) =>
+              tile({ id: (frame * 3 + row + column) % 5 }),
+            ),
+          );
+        }, 95);
+        intervals.add(id);
+        return id;
+      });
+      tone(185, 0.2, 'sine', 370);
+      if (!(await pause(reduced ? 40 : 350))) return false;
+      for (const [column, reel] of reels.entries()) {
+        window.clearInterval(stops[column]);
+        intervals.delete(stops[column]);
+        reel.replaceChildren(...board[column].map(tile));
+        reel.classList.remove('rolling');
+        tone(415, 0.06, 'triangle', 290);
+        if (!(await pause(reduced ? 10 : 115))) return false;
+      }
+      return true;
+    }
+
+    function displayBoard(board) {
+      board.forEach((column, x) =>
+        reels[x].replaceChildren(...column.map(tile)),
+      );
+    }
+
+    function caption(frame) {
+      const base = frame.freeSpin ? 'Free spin ' + frame.freeSpin : 'Base spin';
+      if (frame.phase === 'nudge') return base + ' · Nudge ' + frame.nudge;
+      if (frame.chain) return base + ' · Cascade ' + frame.chain;
+      return base;
+    }
+
+    function showGroup(index, matchingCells = []) {
+      resultIndex = index;
+      for (const reel of reels) {
+        for (const cell of reel.children)
+          cell.classList.remove('win', 'group-win');
+      }
+      const current = results[index];
+      $('winReview').hidden = !current;
+      if (!current) return;
+      const { cells, id, mult, payout, step, frame } = current;
+      if (step !== displayedStep) {
+        displayBoard(frame.board);
+        describeBoard(frame.board);
+        displayedStep = step;
+      }
+      for (const [x, y] of matchingCells)
+        reels[x].children[y].classList.add('group-win');
+      for (const [x, y] of cells) reels[x].children[y].classList.add('win');
+      $('winDetail').textContent =
+        caption(frame) +
+        ' · ' +
+        cells.length +
+        ' × ' +
+        symbols[id][0] +
+        (mult > 1 ? ' · ' + format(mult) + '×' : '') +
+        ' · +' +
+        credits(payout);
+      $('previousWin').disabled = $('nextWin').disabled =
+        busy || results.length < 2;
+    }
+
+    $('previousWin').onclick = () =>
+      showGroup((resultIndex + results.length - 1) % results.length);
+    $('nextWin').onclick = () => showGroup((resultIndex + 1) % results.length);
+    function describeBoard(board) {
+      $('board').setAttribute(
+        'aria-label',
+        board
+          .map(
+            (column, index) =>
+              'Reel ' +
+              (index + 1) +
+              ': ' +
+              column
+                .map(
+                  ({ id, mult }) =>
+                    symbols[id][0] +
+                    (id === engine.GOLD ? ' ' + mult + '×' : ''),
+                )
+                .join(', '),
+          )
+          .join('. '),
+      );
+    }
+
+    function paint(frame, step, bet) {
+      displayedStep = step;
+      describeBoard(frame.board);
+      let remaining = Math.round(frame.amount * 100) * bet;
+      let best = -1;
+      for (const win of frame.wins) {
+        const payout = Math.min(remaining, Math.round(win.amount * 100) * bet);
+        remaining -= payout;
+        if (!payout) continue;
+        results.push({ ...win, payout, step, frame });
+        if (best === -1 || payout > results[best].payout)
+          best = results.length - 1;
+      }
+      $('total').textContent = credits(Math.round(frame.total * 100) * bet);
+      $('last').textContent = credits(Math.round(frame.amount * 100) * bet);
+      $('stageDetail').textContent = caption(frame);
+      if (frame.openedPortal) portalUnlocked = true;
+      $('portals').textContent = portalUnlocked
+        ? 'READY'
+        : frame.portals + ' / 3';
+      if (frame.freeSpin) {
+        $('freeLeft').textContent = frame.freeRemaining;
+        $('bonusMultiplier').textContent = frame.bonusMult + '×';
+      }
+      ladderNodes.forEach((node, i) =>
+        node.classList.toggle(
+          'current',
+          engine.ladder[i] === frame.cascadeMult,
+        ),
+      );
+      if (best >= 0) cabinet.classList.add('has-win');
+      showGroup(
+        best,
+        frame.wins.flatMap(({ cells }) => cells),
+      );
+    }
+    async function reveal(title, effect, reduced) {
+      const layer = $('effect');
+      $('effectText').textContent = title;
+      $('effectArt').src =
+        effect === 'portal' ? '/arcade/scatter.webp' : '/arcade/maw.webp';
+      layer.dataset.scene = effect;
+      layer.hidden = false;
+      tone(98, 0.3, 'triangle', 62);
+      tone(effect === 'portal' ? 698 : 523, 0.24, 'sine', 784, 0.08);
+      const active = await pause(reduced ? 180 : 530);
+      layer.hidden = true;
+      return active;
+    }
+
+    async function tumble(frame, reduced) {
+      showGroup(-1);
+      for (const reel of reels) reel.classList.remove('mutated');
+      message('Winning Squigs clear · New symbols drop in');
+      if (!reduced) {
+        const cleared = new Set(frame.cleared.map((cell) => cell.join(',')));
+        for (const [x, y] of frame.cleared)
+          reels[x].children[y].classList.add('clearing');
+        if (!(await pause(320))) return false;
+        for (const [x, reel] of reels.entries()) {
+          let drop = 0;
+          for (let y = reel.children.length - 1; y >= 0; y--) {
+            if (cleared.has([x, y].join(','))) {
+              drop++;
+            } else if (drop) {
+              const tile = reel.children[y];
+              tile.style.setProperty('--cascade-drop', String(drop));
+              tile.classList.add('falling');
+            }
+          }
+        }
+        if (!(await pause(280))) return false;
+      }
+      displayBoard(frame.board);
+      if (!reduced) {
+        const incoming = reels.map(() => 0);
+        for (const [x] of frame.cleared) incoming[x]++;
+        for (const [x, count] of incoming.entries()) {
+          for (let y = 0; y < count; y++)
+            reels[x].children[y].classList.add('landing');
+        }
+        if (!(await pause(200))) return false;
+      }
+      return true;
+    }
+
+    async function nudge(previous, frame, reduced) {
+      showGroup(-1);
+      message('Symbols clear · Maw Wilds drop one row');
+      if (!reduced) {
+        previous.board.forEach((column, x) => {
+          column.forEach(({ id }, y) => {
+            reels[x].children[y].classList.add(
+              id === engine.GOLD && y < column.length - 1
+                ? 'held-wild'
+                : 'clearing',
+            );
+          });
+        });
+        if (!(await pause(320))) return false;
+        for (const reel of reels) {
+          for (const held of reel.querySelectorAll('.held-wild'))
+            held.classList.add('nudging');
+        }
+      }
+      tone(262, 0.2, 'triangle', 175);
+      if (!(await pause(reduced ? 80 : 330))) return false;
+      displayBoard(frame.beforePortal ?? frame.board);
+      if (!reduced) {
+        for (const [x, reel] of reels.entries()) {
+          for (const [y, cell] of [...reel.children].entries()) {
+            if (previous.board[x][y - 1]?.id !== engine.GOLD)
+              cell.classList.add('landing');
+          }
+        }
+        if (!(await pause(240))) return false;
+      }
+      if (!frame.beforePortal) return true;
+
+      message('Portal Arrow · Maw Wilds rise to the top');
+      if (!reduced) {
+        frame.beforePortal.forEach((column, x) => {
+          let wildRow = 0;
+          column.forEach(({ id }, y) => {
+            if (id !== engine.GOLD) return;
+            const cell = reels[x].children[y];
+            cell.style.setProperty('--portal-shift', String(wildRow++ - y));
+            cell.classList.add('portal-lift');
+          });
+        });
+      }
+      if (!(await reveal('PORTAL RESET', 'portal', reduced))) return false;
+      displayBoard(frame.board);
+      return true;
+    }
+
+    async function feedingFrenzy(frame, reduced) {
+      const reel = reels[frame.feastReel];
+      reel.classList.add('feast');
+      message('Feeding Frenzy · The Maw devours reel ' + (frame.feastReel + 1));
+      tone(73, 0.48, 'triangle', 37);
+      if (!(await pause(reduced ? 140 : 620))) return false;
+      reel.replaceChildren(...frame.board[frame.feastReel].map(tile));
+      reel.classList.remove('feast');
+      reel.classList.add('mutated');
+      message('Feeding Frenzy · Four Mutation Wilds');
+      tone(392, 0.26, 'triangle', 587);
+      return pause(reduced ? 120 : 380);
+    }
+
+    async function playRound(round, bet, reduced) {
+      for (const [step, frame] of round.frames.entries()) {
+        const previous = round.frames[step - 1];
+        const next = round.frames[step + 1];
+        if (frame.phase === 'cascade') {
+          if (!(await tumble(frame, reduced))) return false;
+        } else if (frame.phase === 'nudge') {
+          if (frame.nudge === 1) {
+            cabinet.classList.add('nudge-active');
+            $('marquee').textContent = 'MAW NUDGE';
+            message('Two Maw Wilds · Automatic nudges');
+            if (!(await reveal('MAW NUDGE', 'nudge', reduced))) return false;
+          }
+          if (!(await nudge(previous, frame, reduced))) return false;
+        } else {
+          showGroup(-1);
+          cabinet.classList.remove('nudge-active');
+          if (frame.freeSpin === 1) {
+            scene.classList.add('portal-night');
+            $('featureLabel').hidden = true;
+            $('bonusMeter').hidden = false;
+            $('freeLeft').textContent = engine.bonusSpins;
+            message(
+              'Three Portals opened · ' + engine.bonusSpins + ' free spins',
+            );
+            if (!(await reveal('FEEDING FRENZY', 'portal', reduced)))
+              return false;
+          }
+          $('marquee').textContent = frame.freeSpin
+            ? 'FEEDING FRENZY'
+            : 'THE MAW MACHINE';
+          message(
+            frame.freeSpin
+              ? 'Free spin ' +
+                  frame.freeSpin +
+                  ' · ' +
+                  frame.bonusMult +
+                  '× bonus'
+              : 'Reels in motion…',
+          );
+          if (!(await roll(frame.rollBoard ?? frame.board, reduced)))
+            return false;
+          if (
+            frame.feastReel !== null &&
+            !(await feedingFrenzy(frame, reduced))
+          )
+            return false;
+        }
+        paint(frame, step, bet);
+        message(
+          caption(frame) +
+            (frame.amount
+              ? ' · +' +
+                credits(Math.round(frame.amount * 100) * bet) +
+                ' credits'
+              : ' · No match') +
+            (frame.openedPortal ? ' · Feeding Frenzy unlocked' : ''),
+        );
+        if (frame.freeSpin && frame.nextMultiplier > frame.bonusMult) {
+          if (!(await pause(reduced ? 85 : 330))) return false;
+          $('bonusMultiplier').textContent = frame.nextMultiplier + '×';
+          message(
+            'Feeding Frenzy multiplier rose to ' + frame.nextMultiplier + '×',
+          );
+          tone(392, 0.18, 'triangle', 587);
+        }
+        if (next && !(await pause(reduced ? 85 : frame.amount ? 520 : 240)))
+          return false;
+      }
+      return true;
+    }
+
+    function refreshBet() {
+      const short = balance < Number(betPicker.value) * 100;
+      $('spin').disabled = busy || short || !engine;
+      betPicker.disabled = busy || !engine;
+      for (const option of betPicker.options) {
+        option.disabled = balance < Number(option.value) * 100;
+      }
+      if (balance < stakeOptions[0] * 100)
+        message(
+          'Out of practice credits. Reopen the cabinet to start a new session.',
+        );
+      else if (short) message('Choose a smaller practice bet to keep playing.');
+    }
+    betPicker.onchange = refreshBet;
+    refreshBet();
+
+    $('spin').onclick = async () => {
+      const bet = Number(betPicker.value);
+      if (
+        busy ||
+        disposed ||
+        !engine ||
+        !stakeOptions.includes(bet) ||
+        balance < bet * 100
+      )
+        return;
+      busy = true;
+      const before = balance;
+      balance -= bet * 100;
+      $('balance').textContent = credits(balance);
+      $('stake').textContent = format(bet);
+      $('total').textContent = '0';
+      $('last').textContent = '—';
+      portalUnlocked = false;
+      $('portals').textContent = '0 / 3';
+      $('stageDetail').textContent = '';
+      $('bonusMeter').hidden = true;
+      $('featureLabel').hidden = false;
+      $('bonusMultiplier').textContent = '1×';
+      results = [];
+      showGroup(-1);
+      ladderNodes.forEach((node) => node.classList.remove('current'));
+      cabinet.classList.remove('has-win');
+      for (const reel of reels) reel.classList.remove('mutated');
+      scene.classList.remove('portal-night');
+      refreshBet();
+      $('board').setAttribute('aria-busy', 'true');
+      $('spinText').textContent = 'SPINNING';
+      try {
+        const round = engine.mawRound();
+        if (!(await playRound(round, bet, reducedMotion.matches))) return;
+        const win = Math.round(round.total * 100) * bet;
+        balance += win;
+        $('balance').textContent = credits(balance);
+        const complete = round.capped
+          ? 'Round cap reached'
+          : round.feature
+            ? 'Feeding Frenzy complete'
+            : 'Round complete';
+        message(complete + ' · Bet ' + format(bet) + ' · Won ' + credits(win));
+        if (win > 0) {
+          tone(523, 0.2, 'triangle');
+          tone(784, 0.22, 'triangle', 784, 0.09);
+        }
+      } catch {
+        balance = before;
+        $('balance').textContent = credits(balance);
+        $('total').textContent = $('last').textContent = '0';
+        results = [];
+        showGroup(-1);
+        message('The spin could not finish. Your practice bet was returned.');
+      } finally {
+        for (const id of intervals) window.clearInterval(id);
+        intervals.clear();
+        busy = false;
+        if (!disposed) {
+          reels.forEach((reel) => reel.classList.remove('rolling', 'feast'));
+          cabinet.classList.remove('nudge-active');
+          $('marquee').textContent = 'THE MAW MACHINE';
+          $('board').removeAttribute('aria-busy');
+          refreshBet();
+          $('spinText').textContent = 'SPIN';
+          if (resultIndex === -1 && results.length) {
+            $('winReview').hidden = false;
+            $('winDetail').textContent =
+              'Review ' +
+              results.length +
+              ' winning group' +
+              (results.length === 1 ? '' : 's');
+            $('previousWin').disabled = true;
+            $('nextWin').disabled = false;
+          } else if (resultIndex !== -1) {
+            $('previousWin').disabled = $('nextWin').disabled =
+              results.length < 2;
+          }
+        }
+      }
+    };
+
+    import('./engine.js')
+      .then((rules) => {
+        if (disposed) return;
+        $('baseRules').textContent =
+          rules.matchCounts[0] +
+          ' matching Squigs anywhere pay. Winning symbols clear and the survivors tumble into the gaps. Each new cascade steps up the ladder. Mutation Wilds and Maw Wilds help the group they add the most to. The biggest Maw Wild on that group applies its multiplier.';
+        $('nudgeRules').textContent =
+          'Maw Wilds hold through cascades. Two or more on the settled grid start up to ' +
+          rules.maxNudges +
+          ' free nudges. The Maw Wilds drop a row and the other cells refill. A Portal Arrow lifts the Maw Wilds back to the top.';
+        $('bonusRules').textContent =
+          'Three Portals on any base-round board unlock Feeding Frenzy and ' +
+          rules.bonusSpins +
+          ' free spins. The first free spin turns an entire reel into Mutation Wilds. Each winning bonus board raises the shared multiplier for the next board, up to ' +
+          rules.maxBonusMultiplier +
+          '×. The table shows base awards per credit bet. Up to ' +
+          rules.maxCascades +
+          ' cascades per spin. Round wins cap at ' +
+          format(rules.winCap) +
+          '× the bet.';
+        const header = document.createElement('tr');
+        for (const name of [
+          'Squig',
+          ...rules.matchCounts.map((value) => value + '+'),
+        ]) {
+          const th = document.createElement('th');
+          th.scope = 'col';
+          th.textContent = name;
+          header.append(th);
+        }
+        $('payHead').append(header);
+        for (const [id, row] of rules.pay.entries()) {
+          const tr = document.createElement('tr');
+          const label = document.createElement('th');
+          label.scope = 'row';
+          label.textContent = symbols[id][0];
+          tr.append(label);
+          for (const value of row) {
+            const td = document.createElement('td');
+            td.textContent = credits(value);
+            tr.append(td);
+          }
+          $('pay').append(tr);
+        }
+        ladderNodes = rules.ladder.map((mult) => {
+          const rung = document.createElement('span');
+          rung.textContent = format(mult) + '×';
+          return rung;
+        });
+        $('ladder').append(...ladderNodes);
+        engine = rules;
+        message('Ready to spin.');
+        refreshBet();
+      })
+      .catch(() => {
+        if (!disposed)
+          message('The Maw could not load. Reload the cabinet to try again.');
+      });
+
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      for (const id of intervals) window.clearInterval(id);
+      intervals.clear();
+      finishPause?.(false);
+      audio?.close().catch(() => {});
+      root.replaceChildren();
+    };
+  };
+})();

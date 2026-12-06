@@ -8,7 +8,7 @@ on:
       - 'src/app/arcade/**'
       - 'src/app/api/arcade/**'
       - 'src/app/admin/arcade/**'
-      - 'src/components/maw-practice.tsx'
+      - 'src/components/maw-cabinet.tsx'
       - 'src/components/arcade-economy-test.tsx'
       - 'src/domain/arcade-economy-test.ts'
       - 'src/components/insquigniation-practice.tsx'
