@@ -212,6 +212,10 @@ export async function interactiveCardTests(
           : collectorCard
             ? `${engine}-collector`
             : `${engine}-${record.rarityTier}${record.og ? '-og' : ''}`;
+        // Finish the current document's automatic link prefetches before a
+        // hard navigation. WebKit can report their cancellation as a fetch
+        // error on the departing page.
+        await page.waitForLoadState('networkidle');
         await page.goto(
           trophyCard
             ? `${base}/share?kind=achievement&entity=card-fixture&key=collector-wins-25&format=trophy-card`

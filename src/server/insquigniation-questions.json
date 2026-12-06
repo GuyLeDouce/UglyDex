@@ -1,0 +1,802 @@
+[
+  {
+    "id": "squig-easy-001",
+    "tier": 1,
+    "category": "Fiat Onboarding",
+    "prompt": "Which money type is usually deposited before a first on-ramp purchase?",
+    "options": ["Fiat", "Cash"],
+    "correct": 0
+  },
+  {
+    "id": "squig-easy-002",
+    "tier": 1,
+    "category": "On-Ramps",
+    "prompt": "Which platform type commonly converts bank money into coins before self-custody?",
+    "options": ["Wallet", "Exchange"],
+    "correct": 1
+  },
+  {
+    "id": "squig-easy-003",
+    "tier": 1,
+    "category": "Ethereum",
+    "prompt": "Which asset pays execution costs on the main Ethereum chain?",
+    "options": ["ETH", "WETH"],
+    "correct": 0
+  },
+  {
+    "id": "squig-easy-004",
+    "tier": 1,
+    "category": "Wallets",
+    "prompt": "Which tool signs blockchain actions while keeping recovery secrets private?",
+    "options": ["Account", "Wallet"],
+    "correct": 1
+  },
+  {
+    "id": "squig-easy-005",
+    "tier": 1,
+    "category": "Recovery",
+    "prompt": "Which recovery item can control full access if imported elsewhere?",
+    "options": ["Seed", "Password"],
+    "correct": 0
+  },
+  {
+    "id": "squig-easy-006",
+    "tier": 1,
+    "category": "Transfers",
+    "prompt": "Which public destination receives assets from an on-ramp withdrawal?",
+    "options": ["Username", "Address"],
+    "correct": 1
+  },
+  {
+    "id": "squig-easy-007",
+    "tier": 1,
+    "category": "Fees",
+    "prompt": "Which transaction cost changes with chain demand?",
+    "options": ["Gas", "Spread"],
+    "correct": 0
+  },
+  {
+    "id": "squig-easy-008",
+    "tier": 1,
+    "category": "Networks",
+    "prompt": "Which live environment uses real assets instead of practice funds?",
+    "options": ["Testnet", "Mainnet"],
+    "correct": 1
+  },
+  {
+    "id": "squig-easy-009",
+    "tier": 1,
+    "category": "NFTs",
+    "prompt": "Which unique token type can represent a Squig collectible?",
+    "options": ["NFT", "ERC20"],
+    "correct": 0
+  },
+  {
+    "id": "squig-easy-010",
+    "tier": 1,
+    "category": "Settlement",
+    "prompt": "Which shared ledger confirms ownership changes publicly?",
+    "options": ["Blockchain", "Database"],
+    "correct": 0
+  },
+  {
+    "id": "squig-easy-011",
+    "tier": 1,
+    "category": "Marketplaces",
+    "prompt": "Which market venue is commonly used to buy listed Ethereum collectibles?",
+    "options": ["Coinbase", "OpenSea"],
+    "correct": 1
+  },
+  {
+    "id": "squig-easy-012",
+    "tier": 1,
+    "category": "Listings",
+    "prompt": "Which sale state means an owner posted a buyable price?",
+    "options": ["Listing", "Offer"],
+    "correct": 0
+  },
+  {
+    "id": "squig-easy-013",
+    "tier": 1,
+    "category": "Risk",
+    "prompt": "Which user action should come before the first crypto purchase?",
+    "options": ["FOMO", "Research"],
+    "correct": 1
+  },
+  {
+    "id": "squig-easy-014",
+    "tier": 1,
+    "category": "Withdrawals",
+    "prompt": "Which field chooses the destination chain environment during withdrawals?",
+    "options": ["Network", "Address"],
+    "correct": 0
+  },
+  {
+    "id": "squig-easy-015",
+    "tier": 1,
+    "category": "Explorers",
+    "prompt": "Which public tool shows transaction results by hash?",
+    "options": ["Receipt", "Explorer"],
+    "correct": 1
+  },
+  {
+    "id": "squig-easy-016",
+    "tier": 1,
+    "category": "Signatures",
+    "prompt": "Which wallet action can prove control without moving funds?",
+    "options": ["Signature", "Approval"],
+    "correct": 0
+  },
+  {
+    "id": "squig-easy-017",
+    "tier": 1,
+    "category": "Permissions",
+    "prompt": "Which permission can let a contract move an asset later?",
+    "options": ["Login", "Approval"],
+    "correct": 1
+  },
+  {
+    "id": "squig-easy-018",
+    "tier": 1,
+    "category": "Offers",
+    "prompt": "Which wrapped asset is often used for marketplace bids?",
+    "options": ["WETH", "ETH"],
+    "correct": 0
+  },
+  {
+    "id": "squig-easy-019",
+    "tier": 1,
+    "category": "Pricing",
+    "prompt": "Which price view shows only the cheapest active sale?",
+    "options": ["Average", "Floor"],
+    "correct": 1
+  },
+  {
+    "id": "squig-easy-020",
+    "tier": 1,
+    "category": "Final Checks",
+    "prompt": "Which habit interrupts last-second buying pressure?",
+    "options": ["Click", "Pause"],
+    "correct": 1
+  },
+  {
+    "id": "squig-certified-001",
+    "tier": 2,
+    "category": "Exchange Setup",
+    "prompt": "Which identity step do many centralized platforms require before fiat buys?",
+    "options": ["AML", "KYC", "Login"],
+    "correct": 1
+  },
+  {
+    "id": "squig-certified-002",
+    "tier": 2,
+    "category": "Exchange Quotes",
+    "prompt": "Which quote component is often baked into buy and sell prices?",
+    "options": ["Fee", "Gas", "Spread"],
+    "correct": 2
+  },
+  {
+    "id": "squig-certified-003",
+    "tier": 2,
+    "category": "Custody",
+    "prompt": "Which custody model means the platform controls keys until withdrawal?",
+    "options": ["Custodial", "Hosted", "Managed"],
+    "correct": 0
+  },
+  {
+    "id": "squig-certified-004",
+    "tier": 2,
+    "category": "Self-Custody",
+    "prompt": "Which custody model puts recovery responsibility on the user?",
+    "options": ["Manual", "Self", "Private"],
+    "correct": 1
+  },
+  {
+    "id": "squig-certified-005",
+    "tier": 2,
+    "category": "Withdrawals",
+    "prompt": "Which tiny transfer can reduce risk before moving a larger balance?",
+    "options": ["Probe", "Ping", "Test"],
+    "correct": 2
+  },
+  {
+    "id": "squig-certified-006",
+    "tier": 2,
+    "category": "Withdrawals",
+    "prompt": "Which withdrawal field chooses the destination chain rather than the recipient?",
+    "options": ["Network", "Address", "Amount"],
+    "correct": 0
+  },
+  {
+    "id": "squig-certified-007",
+    "tier": 2,
+    "category": "Token Standards",
+    "prompt": "Which standard usually describes single unique collectibles?",
+    "options": ["ERC20", "ERC721", "ERC1155"],
+    "correct": 1
+  },
+  {
+    "id": "squig-certified-008",
+    "tier": 2,
+    "category": "Token Standards",
+    "prompt": "Which standard often supports semi-fungible batches?",
+    "options": ["ERC721", "ERC20", "ERC1155"],
+    "correct": 2
+  },
+  {
+    "id": "squig-certified-009",
+    "tier": 2,
+    "category": "Backups",
+    "prompt": "Which recovery secret should be offline instead of screenshotted?",
+    "options": ["Seed", "Password", "Address"],
+    "correct": 0
+  },
+  {
+    "id": "squig-certified-010",
+    "tier": 2,
+    "category": "Connections",
+    "prompt": "Which app request usually shares public account info before transactions?",
+    "options": ["Sign", "Connect", "Approve"],
+    "correct": 1
+  },
+  {
+    "id": "squig-certified-011",
+    "tier": 2,
+    "category": "Permissions",
+    "prompt": "Which wallet request can grant future transfer permission?",
+    "options": ["Login", "Message", "Approval"],
+    "correct": 2
+  },
+  {
+    "id": "squig-certified-012",
+    "tier": 2,
+    "category": "Scams",
+    "prompt": "Which scam pattern pushes action with fake deadlines?",
+    "options": ["Urgency", "Volume", "Volatility"],
+    "correct": 0
+  },
+  {
+    "id": "squig-certified-013",
+    "tier": 2,
+    "category": "Wallet Prompts",
+    "prompt": "Which habit compares the final popup against the intended action?",
+    "options": ["Refresh", "Review", "Index"],
+    "correct": 1
+  },
+  {
+    "id": "squig-certified-014",
+    "tier": 2,
+    "category": "Token Identity",
+    "prompt": "Which number identifies a specific item inside its contract?",
+    "options": ["Serial", "Rarity", "TokenID"],
+    "correct": 2
+  },
+  {
+    "id": "squig-certified-015",
+    "tier": 2,
+    "category": "Metadata",
+    "prompt": "Which data describes image, name, and traits?",
+    "options": ["Metadata", "Provenance", "Manifest"],
+    "correct": 0
+  },
+  {
+    "id": "squig-certified-016",
+    "tier": 2,
+    "category": "Explorers",
+    "prompt": "Which public page helps inspect contracts and transfers?",
+    "options": ["Marketplace", "Explorer", "Wallet"],
+    "correct": 1
+  },
+  {
+    "id": "squig-certified-017",
+    "tier": 2,
+    "category": "Official Sources",
+    "prompt": "Which item should be bookmarked instead of clicked from ads?",
+    "options": ["Domain", "Banner", "Link"],
+    "correct": 2
+  },
+  {
+    "id": "squig-certified-018",
+    "tier": 2,
+    "category": "Fees",
+    "prompt": "Which value can spike when many users transact at once?",
+    "options": ["Gas", "Floor", "Spread"],
+    "correct": 0
+  },
+  {
+    "id": "squig-certified-019",
+    "tier": 2,
+    "category": "Advanced Routes",
+    "prompt": "Which route should a new buyer avoid until basics are mastered?",
+    "options": ["Swap", "Bridge", "Mint"],
+    "correct": 1
+  },
+  {
+    "id": "squig-certified-020",
+    "tier": 2,
+    "category": "Risk Limits",
+    "prompt": "Which rule caps spend to survivable loss?",
+    "options": ["Target", "Limit", "Budget"],
+    "correct": 2
+  },
+  {
+    "id": "squig-deep-001",
+    "tier": 3,
+    "category": "Marketplace Flow",
+    "prompt": "Which action accepts a seller's current asking price?",
+    "options": ["Bid", "Buy", "List"],
+    "correct": 1
+  },
+  {
+    "id": "squig-deep-002",
+    "tier": 3,
+    "category": "Offers",
+    "prompt": "Which action proposes a price the owner may accept?",
+    "options": ["Listing", "Cart", "Offer"],
+    "correct": 2
+  },
+  {
+    "id": "squig-deep-003",
+    "tier": 3,
+    "category": "Offer Funds",
+    "prompt": "Which wrapped token is commonly required for marketplace offers?",
+    "options": ["WETH", "ETH", "USDC"],
+    "correct": 0
+  },
+  {
+    "id": "squig-deep-004",
+    "tier": 3,
+    "category": "Orders",
+    "prompt": "Which order state can still execute until canceled or expired?",
+    "options": ["Cached", "Active", "Pending"],
+    "correct": 1
+  },
+  {
+    "id": "squig-deep-005",
+    "tier": 3,
+    "category": "Selling",
+    "prompt": "Which cancellation action removes a posted sale order?",
+    "options": ["Revoke", "Hide", "Delist"],
+    "correct": 2
+  },
+  {
+    "id": "squig-deep-006",
+    "tier": 3,
+    "category": "Approvals",
+    "prompt": "Which cleanup action removes old contract access?",
+    "options": ["Revoke", "Cancel", "Delist"],
+    "correct": 0
+  },
+  {
+    "id": "squig-deep-007",
+    "tier": 3,
+    "category": "Creator Fees",
+    "prompt": "Which fee category may pay creators on secondary sales?",
+    "options": ["Gas", "Royalty", "Spread"],
+    "correct": 1
+  },
+  {
+    "id": "squig-deep-008",
+    "tier": 3,
+    "category": "Traits",
+    "prompt": "Which trait measure means fewer items share an attribute?",
+    "options": ["Floor", "Rank", "Rarity"],
+    "correct": 2
+  },
+  {
+    "id": "squig-deep-009",
+    "tier": 3,
+    "category": "Pricing",
+    "prompt": "Which market number is the lowest current listing, not a guaranteed exit?",
+    "options": ["Floor", "Bid", "Volume"],
+    "correct": 0
+  },
+  {
+    "id": "squig-deep-010",
+    "tier": 3,
+    "category": "Market Activity",
+    "prompt": "Which signal shows recent trading activity rather than safety?",
+    "options": ["Floor", "Volume", "Rarity"],
+    "correct": 1
+  },
+  {
+    "id": "squig-deep-011",
+    "tier": 3,
+    "category": "Transfers",
+    "prompt": "Which holder action moves item control to another destination?",
+    "options": ["Listing", "Offer", "Transfer"],
+    "correct": 2
+  },
+  {
+    "id": "squig-deep-012",
+    "tier": 3,
+    "category": "Pending State",
+    "prompt": "Which transaction state waits before block inclusion?",
+    "options": ["Pending", "Queued", "Indexed"],
+    "correct": 0
+  },
+  {
+    "id": "squig-deep-013",
+    "tier": 3,
+    "category": "Transaction Results",
+    "prompt": "Which explorer field shows successful completion?",
+    "options": ["Block", "Status", "Nonce"],
+    "correct": 1
+  },
+  {
+    "id": "squig-deep-014",
+    "tier": 3,
+    "category": "Nonce",
+    "prompt": "Which wallet field orders account transactions sequentially?",
+    "options": ["Gas", "Hash", "Nonce"],
+    "correct": 2
+  },
+  {
+    "id": "squig-deep-015",
+    "tier": 3,
+    "category": "Display Lag",
+    "prompt": "Which sync issue can show stale balances briefly?",
+    "options": ["Indexing", "Metadata", "Cache"],
+    "correct": 0
+  },
+  {
+    "id": "squig-deep-016",
+    "tier": 3,
+    "category": "Storage",
+    "prompt": "Which storage target should receive valuable Squigs after buying?",
+    "options": ["Burner", "Vault", "Hot"],
+    "correct": 1
+  },
+  {
+    "id": "squig-deep-017",
+    "tier": 3,
+    "category": "Risk Isolation",
+    "prompt": "Which temporary account should hold only small testing funds?",
+    "options": ["Vault", "Hardware", "Burner"],
+    "correct": 2
+  },
+  {
+    "id": "squig-deep-018",
+    "tier": 3,
+    "category": "Spam Assets",
+    "prompt": "Which attack sends junk assets to lure dangerous clicks?",
+    "options": ["Airdrop", "Mint", "Spam"],
+    "correct": 0
+  },
+  {
+    "id": "squig-deep-019",
+    "tier": 3,
+    "category": "Source Hygiene",
+    "prompt": "Which URL source should beat ads and DMs?",
+    "options": ["Sponsored", "Official", "Trending"],
+    "correct": 1
+  },
+  {
+    "id": "squig-deep-020",
+    "tier": 3,
+    "category": "Buying Flow",
+    "prompt": "Which final check compares site, chain, item, price, and fee?",
+    "options": ["Refresh", "Confirm", "Review"],
+    "correct": 2
+  },
+  {
+    "id": "squig-internal-001",
+    "tier": 4,
+    "category": "Blind Signing",
+    "prompt": "Which signing risk means the data is unclear before approval?",
+    "options": ["Typed", "Blind", "Session", "Permit"],
+    "correct": 1
+  },
+  {
+    "id": "squig-internal-002",
+    "tier": 4,
+    "category": "Readable Signing",
+    "prompt": "Which signing format improves readability over opaque bytes?",
+    "options": ["Blind", "Raw", "Typed", "Permit"],
+    "correct": 2
+  },
+  {
+    "id": "squig-internal-003",
+    "tier": 4,
+    "category": "Allowances",
+    "prompt": "Which allowance risk lets spenders drain fungible balances?",
+    "options": ["Limited", "Revoked", "Expired", "Unlimited"],
+    "correct": 3
+  },
+  {
+    "id": "squig-internal-004",
+    "tier": 4,
+    "category": "NFT Permissions",
+    "prompt": "Which permission scope risks many items instead of one?",
+    "options": ["Operator", "Token", "Listing", "Royalty"],
+    "correct": 0
+  },
+  {
+    "id": "squig-internal-005",
+    "tier": 4,
+    "category": "Approval Calls",
+    "prompt": "Which standard call can grant access to every item in a contract?",
+    "options": ["Approve", "SetApprovalForAll", "Permit", "Transfer"],
+    "correct": 1
+  },
+  {
+    "id": "squig-internal-006",
+    "tier": 4,
+    "category": "Order Cancellation",
+    "prompt": "Which cancellation layer may require gas after closing browser tabs?",
+    "options": ["Cache", "Session", "Onchain", "UI"],
+    "correct": 2
+  },
+  {
+    "id": "squig-internal-007",
+    "tier": 4,
+    "category": "OpenSea Orders",
+    "prompt": "Which order system powers many marketplace listing and offer fills?",
+    "options": ["Wyvern", "Blur", "LooksRare", "Seaport"],
+    "correct": 3
+  },
+  {
+    "id": "squig-internal-008",
+    "tier": 4,
+    "category": "Order Routing",
+    "prompt": "Which permission channel can route asset transfers during fills?",
+    "options": ["Conduit", "Router", "Proxy", "Escrow"],
+    "correct": 0
+  },
+  {
+    "id": "squig-internal-009",
+    "tier": 4,
+    "category": "Phishing",
+    "prompt": "Which exploit hides malicious approval behind harmless-looking text?",
+    "options": ["Spoofing", "Phishing", "Spam", "Impersonation"],
+    "correct": 1
+  },
+  {
+    "id": "squig-internal-010",
+    "tier": 4,
+    "category": "Wallet Safety",
+    "prompt": "Which wallet feature estimates effects before signing?",
+    "options": ["Indexing", "Bridging", "Listing", "Simulation"],
+    "correct": 3
+  },
+  {
+    "id": "squig-internal-011",
+    "tier": 4,
+    "category": "Key Isolation",
+    "prompt": "Which device type keeps keys isolated from the browser?",
+    "options": ["Hardware", "Mobile", "Desktop", "Vault"],
+    "correct": 0
+  },
+  {
+    "id": "squig-internal-012",
+    "tier": 4,
+    "category": "Wallet Types",
+    "prompt": "Which account type stays online for daily actions?",
+    "options": ["Cold", "Hot", "Vault", "Burner"],
+    "correct": 1
+  },
+  {
+    "id": "squig-internal-013",
+    "tier": 4,
+    "category": "Wallet Types",
+    "prompt": "Which storage type stays offline for safer holding?",
+    "options": ["Vault", "Hardware", "Cold", "Hot"],
+    "correct": 2
+  },
+  {
+    "id": "squig-internal-014",
+    "tier": 4,
+    "category": "Cross-Chain",
+    "prompt": "Which route adds contract and chain confusion risk?",
+    "options": ["Network", "Swap", "Router", "Bridge"],
+    "correct": 3
+  },
+  {
+    "id": "squig-internal-015",
+    "tier": 4,
+    "category": "Records",
+    "prompt": "Which practice preserves dates, amounts, fees, and counterparties?",
+    "options": ["Records", "Receipts", "Exports", "Notes"],
+    "correct": 0
+  },
+  {
+    "id": "squig-internal-016",
+    "tier": 4,
+    "category": "Approval Hygiene",
+    "prompt": "Which review cadence catches old permissions before they rot?",
+    "options": ["Panic", "Routine", "Launch", "Trend"],
+    "correct": 1
+  },
+  {
+    "id": "squig-internal-017",
+    "tier": 4,
+    "category": "Unsafe Requests",
+    "prompt": "Which request should be rejected when site and intent are unclear?",
+    "options": ["Typed", "Login", "Unknown", "Message"],
+    "correct": 2
+  },
+  {
+    "id": "squig-internal-018",
+    "tier": 4,
+    "category": "Impersonation",
+    "prompt": "Which attack copies a project account or domain?",
+    "options": ["Phishing", "Spoofing", "Spam", "Impersonation"],
+    "correct": 3
+  },
+  {
+    "id": "squig-internal-019",
+    "tier": 4,
+    "category": "Display Lag",
+    "prompt": "Which sync problem can delay images while ownership is valid?",
+    "options": ["Indexing", "Ownership", "Transfer", "Rarity"],
+    "correct": 0
+  },
+  {
+    "id": "squig-internal-020",
+    "tier": 4,
+    "category": "Liquidity",
+    "prompt": "Which sale risk means no buyer appears at your desired price?",
+    "options": ["Volatility", "Floor", "Liquidity", "Spread"],
+    "correct": 2
+  },
+  {
+    "id": "squig-impossible-001",
+    "tier": 5,
+    "category": "Nonce Replacement",
+    "prompt": "In a stuck purchase replacement, which field prevents both attempts from settling?",
+    "options": ["Gas", "Nonce", "Hash", "Status"],
+    "correct": 1
+  },
+  {
+    "id": "squig-impossible-002",
+    "tier": 5,
+    "category": "Pending Replacement",
+    "prompt": "When replacing a pending action, which parameter usually must increase?",
+    "options": ["Nonce", "Value", "Fee", "Recipient"],
+    "correct": 2
+  },
+  {
+    "id": "squig-impossible-003",
+    "tier": 5,
+    "category": "Seaport Orders",
+    "prompt": "Which order component defines what the counterparty receives?",
+    "options": ["Offer", "Conduit", "Zone", "Consideration"],
+    "correct": 3
+  },
+  {
+    "id": "squig-impossible-004",
+    "tier": 5,
+    "category": "Seaport Restrictions",
+    "prompt": "Which order field can restrict who may fulfill an order?",
+    "options": ["Zone", "Conduit", "Offer", "Salt"],
+    "correct": 0
+  },
+  {
+    "id": "squig-impossible-005",
+    "tier": 5,
+    "category": "Permit Signing",
+    "prompt": "Which EIP pattern signs token allowance without a separate approve transaction?",
+    "options": ["Approval", "Permit", "Signature", "Allowance"],
+    "correct": 1
+  },
+  {
+    "id": "squig-impossible-006",
+    "tier": 5,
+    "category": "Delegation",
+    "prompt": "Which account feature can delegate limited actions temporarily?",
+    "options": ["Signature", "Approval", "Sessionkey", "Nonce"],
+    "correct": 2
+  },
+  {
+    "id": "squig-impossible-007",
+    "tier": 5,
+    "category": "On-Chain Proof",
+    "prompt": "Which public signal proves an item moved even if the marketplace UI lags?",
+    "options": ["Metadata", "Cache", "Rank", "Event"],
+    "correct": 3
+  },
+  {
+    "id": "squig-impossible-008",
+    "tier": 5,
+    "category": "Events",
+    "prompt": "Which event name usually records ownership movement for NFTs?",
+    "options": ["Transfer", "Approval", "Order", "Fulfill"],
+    "correct": 0
+  },
+  {
+    "id": "squig-impossible-009",
+    "tier": 5,
+    "category": "Interfaces",
+    "prompt": "Which interface standard helps contracts declare supported functions?",
+    "options": ["ERC721", "ERC165", "ERC20", "ERC1155"],
+    "correct": 1
+  },
+  {
+    "id": "squig-impossible-010",
+    "tier": 5,
+    "category": "Hardware Limits",
+    "prompt": "Which risk remains after secure-device signing if intent is misunderstood?",
+    "options": ["Custody", "Volatility", "Liquidity", "Phishing"],
+    "correct": 3
+  },
+  {
+    "id": "squig-impossible-011",
+    "tier": 5,
+    "category": "Offer Currency",
+    "prompt": "Which bid currency can execute later while the offer remains active?",
+    "options": ["WETH", "ETH", "USDC", "DAI"],
+    "correct": 0
+  },
+  {
+    "id": "squig-impossible-012",
+    "tier": 5,
+    "category": "Offer Review",
+    "prompt": "Which value should match the wallet popup before accepting an offer?",
+    "options": ["Floor", "Currency", "Rarity", "Volume"],
+    "correct": 1
+  },
+  {
+    "id": "squig-impossible-013",
+    "tier": 5,
+    "category": "Forgotten Orders",
+    "prompt": "Which state can leave an old sale fillable after being forgotten?",
+    "options": ["Cached", "Indexed", "Active", "Hidden"],
+    "correct": 2
+  },
+  {
+    "id": "squig-impossible-014",
+    "tier": 5,
+    "category": "Wallet Separation",
+    "prompt": "Which practice uses one public account for identity and another for storage?",
+    "options": ["Rotation", "Delegation", "Compartment", "Separation"],
+    "correct": 3
+  },
+  {
+    "id": "squig-impossible-015",
+    "tier": 5,
+    "category": "Shared Devices",
+    "prompt": "Which risk increases when browser wallets run on public machines?",
+    "options": ["Session", "Hardware", "Network", "Slippage"],
+    "correct": 0
+  },
+  {
+    "id": "squig-impossible-016",
+    "tier": 5,
+    "category": "Final Confirmation",
+    "prompt": "Which habit catches wrong asset, chain, price, and permission together?",
+    "options": ["Pause", "Review", "Research", "Wait"],
+    "correct": 1
+  },
+  {
+    "id": "squig-impossible-017",
+    "tier": 5,
+    "category": "Public Ledgers",
+    "prompt": "Which principle lets ownership be visible while recovery secrets stay hidden?",
+    "options": ["Privacy", "Custody", "Transparency", "Identity"],
+    "correct": 2
+  },
+  {
+    "id": "squig-impossible-018",
+    "tier": 5,
+    "category": "NFT Liquidity",
+    "prompt": "Which asset property makes exits harder than token swaps?",
+    "options": ["Rarity", "Floor", "Traits", "Uniqueness"],
+    "correct": 3
+  },
+  {
+    "id": "squig-impossible-019",
+    "tier": 5,
+    "category": "Support Scams",
+    "prompt": "Which action fits when support requests recovery words?",
+    "options": ["Refuse", "Verify", "Delay", "Escalate"],
+    "correct": 0
+  },
+  {
+    "id": "squig-impossible-020",
+    "tier": 5,
+    "category": "No Guarantees",
+    "prompt": "Which outcome is never promised by responsible Squig onboarding?",
+    "options": ["Safety", "Education", "Profit", "Access"],
+    "correct": 2
+  }
+]

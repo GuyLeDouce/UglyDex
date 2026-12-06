@@ -123,5 +123,10 @@
     "source": "7d7dc181fb3f6a5108fbebca3a6c627e502aa785bc1ee68a41b385aa872c77be",
     "production": "7d7dc181fb3f6a5108fbebca3a6c627e502aa785bc1ee68a41b385aa872c77be",
     "staging": "7d7dc181fb3f6a5108fbebca3a6c627e502aa785bc1ee68a41b385aa872c77be"
+  },
+  "202612060004_insquigniation_real_credits": {
+    "source": "023fe2af8a58d266700b4b1f989a6330e3c099d527781b17c846baefc595b34d",
+    "production": "023fe2af8a58d266700b4b1f989a6330e3c099d527781b17c846baefc595b34d",
+    "staging": "023fe2af8a58d266700b4b1f989a6330e3c099d527781b17c846baefc595b34d"
   }
 }

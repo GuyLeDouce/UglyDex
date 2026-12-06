@@ -1,11 +1,50 @@
 import '../arcade.css';
+import './quiz.css';
+import Link from 'next/link';
+import { InsquigniationCredits } from '@/components/insquigniation-credits';
+import {
+  quizCreditsReserve,
+  quizCreditsView,
+} from '@/server/insquigniation-credits';
 import { requireArcade } from '@/server/arcade-page';
 import { arcadeConfigured, callArcade } from '@/server/arcade-bridge';
 import { InsquigniationPractice } from '@/components/insquigniation-practice';
 export const dynamic = 'force-dynamic';
 const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : null);
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ practice?: string }>;
+}) {
   const access = await requireArcade();
+  const { practice } = await searchParams;
+  const credits = await quizCreditsView(access).catch(() => null);
+  if ((credits || quizCreditsReserve() !== null) && practice !== '1') {
+    return (
+      <div className="arcade-world">
+        <section className="arcade-hero">
+          <p className="eyebrow">UGLY ARCADE</p>
+          <h1>InSquigniation</h1>
+          <div className="arcade-controls">
+            <Link className="button" href="/arcade/insquigniation?practice=1">
+              Practice
+            </Link>
+            <Link className="button" href="/arcade/wallet#charm-credits">
+              Wallet
+            </Link>
+          </div>
+        </section>
+        {credits ? (
+          <InsquigniationCredits initial={credits} />
+        ) : (
+          <p role="status">
+            Real Credits are temporarily unavailable. Reload to check again, or
+            choose Practice.
+          </p>
+        )}
+      </div>
+    );
+  }
   const r = arcadeConfigured()
     ? await callArcade(access, 'insquigniationSummary')
     : null;
@@ -27,8 +66,13 @@ export default async function Page() {
         <h1>InSquigniation</h1>
         <p>
           Enter InSquignito’s office. Survive the questions and keep your
-          dignity. Practice only, using your existing UglyDex sign-in.
+          dignity in Practice.
         </p>
+        {credits && (
+          <Link className="button" href="/arcade/insquigniation">
+            Real Credits
+          </Link>
+        )}
       </section>
       <InsquigniationPractice available={arcadeConfigured()} />
       {!d ? (
