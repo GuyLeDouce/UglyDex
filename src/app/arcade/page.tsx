@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { requireArcade } from '@/server/arcade-page';
 import { arcadeConfigured, callArcade } from '@/server/arcade-bridge';
 import { mawCharmEnabled, mawPilotView } from '@/server/arcade-maw-pilot';
+import { quizCreditsReserve } from '@/server/insquigniation-credits';
 import { practiceWalletView } from '@/server/arcade-practice-ledger';
 
 export const dynamic = 'force-dynamic';
@@ -114,7 +115,11 @@ export default async function ArcadePage() {
             <div className="lobby-game-copy">
               <div className="lobby-game-tags">
                 <span>TRIVIA</span>
-                <span>FREE PRACTICE</span>
+                <span>
+                  {quizCreditsReserve() && liveWallet
+                    ? 'Real Credits'
+                    : 'FREE PRACTICE'}
+                </span>
               </div>
               <h3>InSquigniation</h3>
               <p>

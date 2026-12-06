@@ -329,6 +329,13 @@ export function pendingMawExchange(
   });
 }
 
+export function activeQuizRun(
+  store: Pick<Prisma.TransactionClient, 'arcadeQuizRun'>,
+  ownerId: string,
+) {
+  return store.arcadeQuizRun.findFirst({ where: { ownerId, closedAt: null } });
+}
+
 export async function settleMawPilotRound(
   access: ArcadeAccess,
   input: MawPilotRoundInput,

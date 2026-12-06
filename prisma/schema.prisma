@@ -1384,6 +1384,7 @@ model ArcadeMawPilotWallet {
   updatedAt DateTime @updatedAt
   rounds ArcadeMawPilotRound[]
   exchanges ArcadeMawExchange[]
+  quizReserve ArcadeQuizReserve?
 }
 
 model ArcadeMawPilotRound {
@@ -1428,6 +1429,27 @@ model ArcadeMawExchange {
   dashboardReceipt String? @unique @db.VarChar(24)
   createdAt DateTime @default(now())
   wallet ArcadeMawPilotWallet @relation(fields: [ownerId], references: [ownerId], onDelete: Restrict)
+
+  @@index([ownerId, createdAt])
+}
+
+model ArcadeQuizReserve {
+  ownerId String @id @db.VarChar(20)
+  initialUnits BigInt
+  units BigInt
+  wallet ArcadeMawPilotWallet @relation(fields: [ownerId], references: [ownerId], onDelete: Restrict)
+  runs ArcadeQuizRun[]
+}
+
+model ArcadeQuizRun {
+  id String @id @db.Uuid
+  ownerId String @db.VarChar(20)
+  stakeUnits BigInt
+  awardUnits BigInt @default(0)
+  state Json
+  closedAt DateTime?
+  createdAt DateTime @default(now())
+  reserve ArcadeQuizReserve @relation(fields: [ownerId], references: [ownerId], onDelete: Restrict)
 
   @@index([ownerId, createdAt])
 }

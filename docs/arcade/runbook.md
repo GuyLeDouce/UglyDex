@@ -110,3 +110,26 @@ Order: set the Arcade variables and let it redeploy; confirm `/internal/uglydex/
 Rollback, fastest first: unset `ARCADE_BRIDGE_ENABLED` on UglyDex (the Arcade tab keeps showing only for the owner, status 503, no upstream call, the legacy site is unaffected); or unset `UGLYDEX_BRIDGE_SECRET` on Arcade (all bridge paths 404); or revert the merge. Rotate by changing secret and key id on both services together. There is no schema, data, worker or exchange state to undo; in-memory practice runs vanish on restart.
 
 Blockers: none in code. Open items for the owner: art provenance/licence, the unrecovered original Maw server (rules provisional), a real-DB check of the summary (the local test had no Arcade database), and confirming the single-replica setting.
+
+## InSquigniation Real Credits
+
+The paid cabinet shares the verified owner's Arcade Wallet. A round costs
+10 Real Credits for eight questions, with 20 seconds per answer. Scores of
+5, 6, 7, and 8 pay 5, 10, 15, and 25 credits respectively. Four or fewer
+correct answers, or leaving a round, pay zero. A prize settles directly to the
+wallet and is available through the existing Sell Credits flow. Practice is
+available at `/arcade/insquigniation?practice=1`.
+
+Keep `ARCADE_QUIZ_REAL_CREDITS_ENABLED` unset until the owner approves activation
+and a separate quiz payout allocation. Set `ARCADE_QUIZ_RESERVE_CHARM` to that
+approved whole-CHARM amount before setting the enable flag to `1`. The first
+paid round verifies that the existing DRIP treasury can cover both allocations
+and records the quiz's reserve. The entry and prize move credit and its backing
+between the wallet and quiz reserve in one database transaction. The cabinet
+requires enough in the quiz reserve, including the entry, to cover the maximum
+payout before charging. It does not draw on Enter the Maw's payout allocation.
+
+Disabling new paid rounds leaves a previously paid round available to finish.
+The game makes no DRIP transfers during a round. Funding and payout behavior
+can be verified with `scripts/test-arcade-ledger-db.ts` against PostgreSQL and
+mocked DRIP balances before configuring an allocation.

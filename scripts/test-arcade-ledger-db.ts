@@ -671,6 +671,139 @@ try {
         5,
         'A legacy review checks the original exchange and does not resend it',
       );
+      const { applyQuizCredits, quizCreditsView } =
+        await import('../src/server/insquigniation-credits');
+      assert.equal(await quizCreditsView(pilotAccess), null);
+      Object.assign(process.env, {
+        ARCADE_QUIZ_REAL_CREDITS_ENABLED: '1',
+        ARCADE_QUIZ_RESERVE_CHARM: '30',
+      });
+      await db().arcadeMawPilotWallet.update({
+        where: { ownerId: pilotAccess.discordId },
+        data: { units: 10_000n },
+      });
+      const beforeQuiz = await db().arcadeMawPilotWallet.findFirstOrThrow();
+      const quizId = randomUUID();
+      const enter = {
+        action: 'start',
+        id: quizId,
+        revision: beforeQuiz.revision,
+      } as const;
+      await refillBudget();
+      await assert.rejects(
+        applyQuizCredits(pilotAccess, enter),
+        /separate quiz reserve/,
+      );
+      assert.equal(await db().arcadeQuizReserve.count(), 0);
+      remoteTreasury += 30;
+      await refillBudget();
+      const started = await applyQuizCredits(pilotAccess, enter);
+      assert.equal(started.balanceUnits, 9000);
+      assert.equal(started.run?.phase, 'question');
+      assert.deepEqual(Object.keys(started.run!.question!).sort(), [
+        'category',
+        'options',
+        'prompt',
+      ]);
+      const run = await db().arcadeQuizRun.findUniqueOrThrow({
+        where: { id: quizId },
+      });
+      const questions = (run.state as { questions: { correct: number }[] })
+        .questions;
+      assert.equal(questions.length, 8);
+      assert.equal(
+        (await applyQuizCredits(pilotAccess, enter)).balanceUnits,
+        9000,
+      );
+      await assert.rejects(
+        applyMawExchange(pilotAccess, request('SELL')),
+        /Finish your Real Credits quiz/,
+      );
+      assert.equal(
+        (await mawPilotView(pilotAccess))?.availableBackingUnits,
+        Number(beforeQuiz.backingUnits - beforeQuiz.units),
+      );
+      for (const [index, question] of questions.entries()) {
+        const answer = {
+          action: 'answer',
+          id: quizId,
+          index,
+          option: question.correct,
+        } as const;
+        const replies = await Promise.all([
+          applyQuizCredits(pilotAccess, answer),
+          applyQuizCredits(pilotAccess, answer),
+        ]);
+        assert.equal(replies[0].run?.correct, index + 1);
+        assert.equal(replies[1].run?.correct, index + 1);
+        if (index < 7) {
+          assert.equal(replies[0].run?.feedback?.correct, true);
+          assert.equal(replies[0].balanceUnits, 9000);
+          await applyQuizCredits(pilotAccess, {
+            action: 'next',
+            id: quizId,
+            index,
+          });
+        }
+      }
+      const won = await quizCreditsView(pilotAccess);
+      assert.equal(won?.run?.phase, 'result');
+      assert.equal(won?.run?.award, 25);
+      assert.equal(won?.balanceUnits, 11_500);
+      const afterQuiz = await db().arcadeMawPilotWallet.findFirstOrThrow();
+      const quizPool = await db().arcadeQuizReserve.findFirstOrThrow();
+      assert.equal(
+        afterQuiz.backingUnits - afterQuiz.units,
+        beforeQuiz.backingUnits - beforeQuiz.units,
+      );
+      assert.equal(
+        afterQuiz.backingUnits + quizPool.units,
+        beforeQuiz.backingUnits + 3000n,
+      );
+      assert.equal(quizPool.units, 1500n);
+
+      const timed = await applyQuizCredits(pilotAccess, {
+        action: 'start',
+        id: randomUUID(),
+        revision: afterQuiz.revision,
+      });
+      const timedId = timed.run!.id;
+      await assert.rejects(
+        applyQuizCredits(owner, { action: 'leave', id: timedId }),
+        /wallet unavailable/,
+      );
+      const timedRun = await db().arcadeQuizRun.findUniqueOrThrow({
+        where: { id: timedId },
+      });
+      await db().arcadeQuizRun.update({
+        where: { id: timedId },
+        data: {
+          state: {
+            ...(timedRun.state as Record<string, string>),
+            deadline: Date.now() - 1,
+          },
+        },
+      });
+      const expired = await applyQuizCredits(pilotAccess, {
+        action: 'answer',
+        id: timedId,
+        index: 0,
+        option: 0,
+      });
+      assert.equal(expired.run?.feedback?.selected, null);
+      assert.equal(expired.run?.correct, 0);
+      process.env.ARCADE_QUIZ_REAL_CREDITS_ENABLED = '0';
+      assert.equal((await quizCreditsView(pilotAccess))?.run?.id, timedId);
+      const left = await applyQuizCredits(pilotAccess, {
+        action: 'leave',
+        id: timedId,
+      });
+      assert.equal(left.run?.left, true);
+      assert.equal(left.run?.award, 0);
+      assert.equal(left.balanceUnits, 10_500);
+      assert.equal(await quizCreditsView(pilotAccess), null);
+      assert.equal(writes, 5, 'Quiz settlement does not transfer CHARM');
+      console.log('InSquigniation Real Credits PostgreSQL fixture: PASS');
     } finally {
       globalThis.fetch = originalFetch;
     }

@@ -26,6 +26,7 @@ import { assertDeploymentBinding } from './deployment';
 import { dripConfig, dripRead } from './drip-sync';
 import { launchContext } from './launch';
 import {
+  activeQuizRun,
   boundWallet,
   lockMawWallet,
   MawPilotError,
@@ -100,7 +101,7 @@ async function boundExchangeWallet(
   return wallet;
 }
 
-async function readBalances(wallet: ArcadeMawPilotWallet) {
+export async function readArcadeBalances(wallet: ArcadeMawPilotWallet) {
   const ids = [wallet.memberId, wallet.treasuryMemberId];
   const response = await dripRead((reader) =>
     reader.searchMembersByDripId(ids),
@@ -120,7 +121,7 @@ async function readBalances(wallet: ArcadeMawPilotWallet) {
   return { owner: owner.balance, treasury: treasury.balance };
 }
 
-function atoms(balance: string) {
+export function charmAtoms(balance: string) {
   const [whole, decimal = ''] = balance.split('.');
   return BigInt(whole) * 10n ** 18n + BigInt(decimal.padEnd(18, '0'));
 }
@@ -172,15 +173,29 @@ async function queueExchange(
   validateCapacity(wallet, command.direction, command.amount);
   if (await pendingMawExchange(store, access.discordId))
     throw new MawPilotError(409, 'Resolve the pending exchange first.');
-  const balances = await readBalances(wallet);
-  if (atoms(balances.treasury) < wallet.backingUnits * 10n ** 16n)
+  const [quiz, reserve] = await Promise.all([
+    activeQuizRun(store, access.discordId),
+    store.arcadeQuizReserve.findUnique({
+      where: { ownerId: access.discordId },
+    }),
+  ]);
+  if (quiz)
+    throw new MawPilotError(
+      409,
+      'Finish your Real Credits quiz before exchanging credits.',
+    );
+  const balances = await readArcadeBalances(wallet);
+  if (
+    charmAtoms(balances.treasury) <
+    (wallet.backingUnits + (reserve?.units ?? 0n)) * 10n ** 16n
+  )
     throw new MawPilotError(
       409,
       'The DRIP treasury has less CHARM than the cabinet backing.',
     );
   if (
     command.direction === 'BUY' &&
-    atoms(balances.owner) < BigInt(command.amount) * 10n ** 18n
+    charmAtoms(balances.owner) < BigInt(command.amount) * 10n ** 18n
   )
     throw new MawPilotError(
       409,
@@ -193,7 +208,8 @@ async function queueExchange(
     if (
       current.revision !== wallet.revision ||
       current.memberId !== wallet.memberId ||
-      (await pendingMawExchange(tx, access.discordId))
+      (await pendingMawExchange(tx, access.discordId)) ||
+      (await activeQuizRun(tx, access.discordId))
     )
       throw new MawPilotError(409, 'The cabinet changed. Request a new quote.');
     const operation = await tx.arcadeMawExchange.create({
@@ -431,15 +447,16 @@ async function confirmExchange(access: ArcadeAccess, id: string, key: string) {
 
 function matchesBalanceChange(
   operation: ArcadeMawExchange,
-  balances: Awaited<ReturnType<typeof readBalances>>,
+  balances: Awaited<ReturnType<typeof readArcadeBalances>>,
 ) {
   const delta =
     BigInt(operation.amount) *
     10n ** 18n *
     (operation.direction === 'BUY' ? 1n : -1n);
   return (
-    atoms(balances.owner) === atoms(operation.ownerBefore) - delta &&
-    atoms(balances.treasury) === atoms(operation.treasuryBefore) + delta
+    charmAtoms(balances.owner) === charmAtoms(operation.ownerBefore) - delta &&
+    charmAtoms(balances.treasury) ===
+      charmAtoms(operation.treasuryBefore) + delta
   );
 }
 
@@ -449,7 +466,7 @@ async function verifyExchange(
 ) {
   const store = db();
   const wallet = await boundExchangeWallet(store, access);
-  const balances = await readBalances(wallet);
+  const balances = await readArcadeBalances(wallet);
   const matches = matchesBalanceChange(operation, balances);
   const legacy = isLegacyReview(operation);
   if (!matches && !legacy) return false;
@@ -587,7 +604,7 @@ async function reconcileExchange(
     );
   if (wallet.fundingReference.endsWith(':' + transactionId))
     throw new MawPilotError(409, 'That DRIP receipt already funded the pilot.');
-  const balances = await readBalances(wallet);
+  const balances = await readArcadeBalances(wallet);
   if (!matchesBalanceChange(operation, balances))
     throw new MawPilotError(
       409,
