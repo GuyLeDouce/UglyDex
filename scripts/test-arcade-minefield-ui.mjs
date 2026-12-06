@@ -28,6 +28,24 @@ const bundled = await build({
   bundle: true,
   write: false,
   jsx: 'automatic',
+  define: { 'process.env.__NEXT_IMAGE_OPTS': 'undefined' },
+  plugins: [
+    {
+      name: 'next-image-fixture',
+      setup(build) {
+        // Use the real Next image component through an ESM wrapper for esbuild.
+        build.onResolve({ filter: /^next\/image$/ }, () => ({
+          path: 'next-image',
+          namespace: 'fixture',
+        }));
+        build.onLoad({ filter: /^next-image$/, namespace: 'fixture' }, () => ({
+          contents:
+            "export { Image as default } from 'next/dist/client/image-component.js';",
+          resolveDir: process.cwd(),
+        }));
+      },
+    },
+  ],
 });
 const browser = await chromium.launch({
   ...(process.env.ARCADE_TEST_CHROMIUM && {
