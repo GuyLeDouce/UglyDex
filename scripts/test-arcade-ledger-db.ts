@@ -950,6 +950,223 @@ try {
         null,
         'Non-owner cannot read real activity',
       );
+      const { applyMinefield, minefieldView, saveMinefieldSettings } =
+        await import('../src/server/arcade-minefield');
+      const { defaultSettings, boardMessage, maximumPayout } =
+        await import('../src/domain/arcade-minefield');
+      const { createHash } = await import('node:crypto');
+      await db().arcadeMawPilotWallet.update({
+        where: { ownerId: pilotAccess.discordId },
+        data: { units: 25_000n },
+      });
+      const mineBefore = await minefieldView(pilotAccess, 'real');
+      const mine = {
+        action: 'start',
+        id: randomUUID(),
+        mode: 'real',
+        entry: 100,
+        hazards: 3,
+        revision: mineBefore.revision,
+      } as const;
+      await assert.rejects(
+        applyMinefield(pilotAccess, { ...mine, hazards: 10 }),
+        /payout limit/,
+      );
+      const initialRemote = remoteTreasury;
+      remoteTreasury = 10;
+      await refillBudget();
+      await assert.rejects(applyMinefield(pilotAccess, mine), /cannot cover/);
+      assert.equal((await minefieldView(pilotAccess, 'real')).balance, 250);
+      remoteTreasury = initialRemote;
+      await refillBudget();
+      const enteredMine = await applyMinefield(pilotAccess, mine);
+      assert.equal(enteredMine.balance, 150);
+      assert.equal(enteredMine.round?.proof, null);
+      assert.equal((await applyMinefield(pilotAccess, mine)).balance, 150);
+      assert.equal(
+        (await minefieldView(pilotAccess, 'real')).round?.commitment,
+        enteredMine.round?.commitment,
+      );
+      assert.equal((await minefieldView(owner, 'real')).round, null);
+      await assert.rejects(
+        applyMinefield(owner, {
+          action: 'dig',
+          id: mine.id,
+          index: 0,
+          step: 0,
+        }),
+        /Round unavailable/,
+      );
+      await assert.rejects(
+        applyMawExchange(pilotAccess, request('SELL')),
+        /Minefield/,
+      );
+      await assert.rejects(
+        settleMawPilotRound(pilotAccess, {
+          requestId: randomUUID(),
+          revision: enteredMine.revision,
+          bet: 5,
+          portalBoost: false,
+          buyBonus: false,
+        }),
+        /Minefield/,
+      );
+      await assert.rejects(
+        applyQuizCredits(pilotAccess, {
+          action: 'start',
+          id: randomUUID(),
+          revision: enteredMine.revision,
+          bet: 10,
+        }),
+        /Minefield/,
+      );
+
+      const record = await db().arcadeMinefieldRound.findUniqueOrThrow({
+        where: { id: mine.id },
+      });
+      const hidden = (record.board as { hazards: number[] }).hazards;
+      const safe = Array.from({ length: 25 }, (_, index) => index).filter(
+        (index) => !hidden.includes(index),
+      );
+      assert.equal(hidden.length, 3);
+      assert.equal(new Set(hidden).size, 3);
+      const dig = (index: number, step: number) =>
+        applyMinefield(pilotAccess, {
+          action: 'dig',
+          id: mine.id,
+          index,
+          step,
+        });
+      const retries = await Promise.all([dig(safe[0], 0), dig(safe[0], 0)]);
+      assert.ok(
+        retries.every(
+          (reply) => reply.round?.opened.length === 1 && !reply.round.proof,
+        ),
+      );
+      await saveMinefieldSettings(pilotAccess, {
+        ...defaultSettings,
+        enabled: false,
+        targetBps: 7000,
+      });
+      let mined = retries[0];
+      for (let step = 1; step < safe.length; step++)
+        mined = await dig(safe[step], step);
+      const expected = maximumPayout(100, 3, 9500);
+      assert.equal(mined.round?.status, 'CLEARED');
+      assert.equal(mined.round?.award, Number(expected) / 100);
+      assert.equal(mined.balance, 150 + Number(expected) / 100);
+      assert.equal(
+        (await dig(safe.at(-1)!, safe.length - 1)).balance,
+        mined.balance,
+      );
+      const proof = mined.round!.proof!;
+      assert.equal(
+        createHash('sha256')
+          .update(boardMessage(mine.id, proof.nonce, proof.hazards))
+          .digest('hex'),
+        enteredMine.round?.commitment,
+      );
+      const mineHistory = (await mawExchangeView(pilotAccess))!.activity;
+      assert.ok(
+        mineHistory.some(
+          (entry) =>
+            entry.id === 'mine-' + mine.id &&
+            entry.debitUnits === 10_000 &&
+            entry.creditUnits === Number(expected),
+        ),
+      );
+      await assert.rejects(
+        applyMinefield(pilotAccess, {
+          ...mine,
+          id: randomUUID(),
+          revision: mined.revision,
+        }),
+        /paused/,
+      );
+      await saveMinefieldSettings(pilotAccess, defaultSettings);
+
+      const practiceBefore = await minefieldView(pilotAccess, 'practice');
+      await applyPracticeOperation(pilotAccess, {
+        kind: 'FUND',
+        revision: practiceBefore.revision,
+        amount: 500,
+        confirm: 'PRACTICE_ONLY',
+      });
+      const practiceFunded = await minefieldView(pilotAccess, 'practice');
+      const practiceMine = {
+        ...mine,
+        mode: 'practice',
+        id: randomUUID(),
+        entry: 25,
+        hazards: 5,
+        revision: practiceFunded.revision,
+      } as const;
+      await applyMinefield(pilotAccess, practiceMine);
+      const practiceRecord = await db().arcadeMinefieldRound.findUniqueOrThrow({
+        where: { id: practiceMine.id },
+      });
+      const practiceHazards = (practiceRecord.board as { hazards: number[] })
+        .hazards;
+      await assert.rejects(
+        applyMinefield(pilotAccess, {
+          action: 'cashout',
+          id: practiceMine.id,
+          step: 0,
+        }),
+        /safe excavation/,
+      );
+      const hit = await applyMinefield(pilotAccess, {
+        action: 'dig',
+        id: practiceMine.id,
+        step: 0,
+        index: practiceHazards[0],
+      });
+      assert.equal(hit.round?.status, 'HAZARD');
+      assert.equal(hit.round?.award, 0);
+      assert.equal(hit.balance, practiceFunded.balance - 25);
+      const second = {
+        ...practiceMine,
+        id: randomUUID(),
+        revision: hit.revision,
+      };
+      await applyMinefield(pilotAccess, second);
+      const secondRow = await db().arcadeMinefieldRound.findUniqueOrThrow({
+        where: { id: second.id },
+      });
+      const blockedTiles = (secondRow.board as { hazards: number[] }).hazards;
+      const safeIndex = Array.from({ length: 25 }, (_, index) => index).find(
+        (index) => !blockedTiles.includes(index),
+      )!;
+      const practiced = await applyMinefield(pilotAccess, {
+        action: 'dig',
+        id: second.id,
+        step: 0,
+        index: safeIndex,
+      });
+      const secure = { action: 'cashout', id: second.id, step: 1 } as const;
+      const paid = await Promise.all([
+        applyMinefield(pilotAccess, secure),
+        applyMinefield(pilotAccess, secure),
+      ]);
+      assert.ok(
+        paid.every(
+          (reply) =>
+            reply.round?.status === 'CASHED_OUT' &&
+            reply.balance === practiced.balance + practiced.round!.payout,
+        ),
+      );
+      assert.equal(
+        (await minefieldView(pilotAccess, 'real')).balance,
+        mined.balance,
+      );
+      assert.equal(
+        writes,
+        5,
+        'Minefield payouts use the local Arcade wallet and do not call a DRIP write',
+      );
+      console.log(
+        'Malformed Minefield Real Credits and Practice PostgreSQL fixture: PASS',
+      );
       console.log('InSquigniation Real Credits PostgreSQL fixture: PASS');
     } finally {
       globalThis.fetch = originalFetch;

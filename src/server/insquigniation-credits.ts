@@ -25,6 +25,7 @@ import {
   TreasuryBalanceRequired,
 } from './arcade-treasury';
 import {
+  activeMinefieldRound,
   activeQuizRun,
   boundWallet,
   lockMawWallet,
@@ -64,7 +65,10 @@ const runState = z.object({
 type RunState = z.infer<typeof runState>;
 type QuizStore = Pick<
   Prisma.TransactionClient,
-  'arcadeQuizRun' | 'arcadeQuizReserve' | 'arcadeMawExchange'
+  | 'arcadeQuizRun'
+  | 'arcadeQuizReserve'
+  | 'arcadeMawExchange'
+  | 'arcadeMinefieldRound'
 >;
 
 function shuffle<T>(items: readonly T[]) {
@@ -180,7 +184,7 @@ async function view(
   wallet: ArcadeMawPilotWallet,
   initial: bigint | null,
 ) {
-  const [reserve, run, exchange] = await Promise.all([
+  const [reserve, run, exchange, minefield] = await Promise.all([
     store.arcadeQuizReserve.findUnique({ where: { ownerId: wallet.ownerId } }),
     store.arcadeQuizRun.findFirst({
       where: { ownerId: wallet.ownerId },
@@ -190,12 +194,14 @@ async function view(
       ],
     }),
     pendingMawExchange(store, wallet.ownerId),
+    activeMinefieldRound(store, wallet.ownerId),
   ]);
   const pool = reserve?.units ?? initial;
   const availableBets =
     pool !== null &&
     initial !== null &&
     !exchange &&
+    !minefield &&
     (!reserve || reserve.initialUnits === initial) &&
     wallet.revision < mawRevisionLimit - 1
       ? quizBets.filter((bet) => {
@@ -250,6 +256,11 @@ async function startRun(
     return wallet;
   }
   if (await activeQuizRun(tx, ownerId)) return wallet;
+  if (await activeMinefieldRound(tx, ownerId))
+    throw new MawPilotError(
+      409,
+      'Finish your Malformed Minefield round first.',
+    );
   if (
     wallet.revision !== input.revision ||
     wallet.revision >= mawRevisionLimit - 1

@@ -1,5 +1,6 @@
 import 'server-only';
 import { db } from './db';
+import { activeMinefieldRound } from './arcade-maw-pilot';
 import { callArcade, type ArcadeAccess } from './arcade-bridge';
 import type { Prisma } from '@/generated/prisma/client';
 import {
@@ -167,6 +168,13 @@ export async function practiceWalletView(access: ArcadeAccess) {
   };
 }
 
+export function lockPracticeWallet(
+  tx: Prisma.TransactionClient,
+  ownerId: string,
+) {
+  return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'arcade-practice:' + ownerId},0))`;
+}
+
 export async function applyPracticeOperation(
   access: ArcadeAccess,
   op: PracticeOperation,
@@ -177,7 +185,7 @@ export async function applyPracticeOperation(
   // no outside mutation; a lost response or rolled-back tx cannot debit twice.
   return db().$transaction(
     async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'arcade-practice:' + access.discordId},0))`;
+      await lockPracticeWallet(tx, access.discordId);
       if (!persistentPracticeEnabled())
         fail(503, 'Persistent practice is disabled.');
       const row = await tx.arcadePracticeWallet.upsert({
@@ -212,6 +220,8 @@ export async function applyPracticeOperation(
       }
       if (row.revision >= practiceMaxRevision)
         fail(409, 'Practice ledger limit reached.');
+      if (await activeMinefieldRound(tx, access.discordId, true))
+        fail(409, 'Finish your practice Minefield round first.');
       let state = await withPracticeArchive(
         tx,
         access.discordId,

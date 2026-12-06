@@ -22,6 +22,7 @@ import { dripConfig } from './drip-sync';
 import { charmAtoms, readArcadeBalances } from './arcade-treasury';
 import { launchContext } from './launch';
 import {
+  activeMinefieldRound,
   activeQuizRun,
   boundWallet,
   lockMawWallet,
@@ -64,7 +65,7 @@ async function recentRealActivity(
   wallet: ArcadeMawPilotWallet,
 ): Promise<ArcadeRealActivity[]> {
   const { ownerId } = wallet;
-  const [rounds, quizzes, exchanges, deposit] = await Promise.all([
+  const [rounds, quizzes, exchanges, deposit, minefield] = await Promise.all([
     tx.arcadeMawPilotRound.findMany({
       where: { ownerId },
       orderBy: [{ createdAt: 'desc' }, { requestId: 'desc' }],
@@ -108,6 +109,18 @@ async function recentRealActivity(
       orderBy: { createdAt: 'desc' },
       select: { createdAt: true, detail: true },
     }),
+    tx.arcadeMinefieldRound.findMany({
+      where: { ownerId, practice: false },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: activityLimit,
+      select: {
+        id: true,
+        entryUnits: true,
+        awardUnits: true,
+        createdAt: true,
+        closedAt: true,
+      },
+    }),
   ]);
   const activity: ArcadeRealActivity[] = [
     ...rounds.map((round) => ({
@@ -124,6 +137,14 @@ async function recentRealActivity(
       id: 'quiz-' + round.id,
       action: 'InSquigniation',
       debitUnits: Number(round.stakeUnits),
+      creditUnits: Number(round.awardUnits),
+      startedAt: round.createdAt.toISOString(),
+      inProgress: round.closedAt === null,
+    })),
+    ...minefield.map((round) => ({
+      id: 'mine-' + round.id,
+      action: 'Malformed Minefield',
+      debitUnits: Number(round.entryUnits),
       creditUnits: Number(round.awardUnits),
       startedAt: round.createdAt.toISOString(),
       inProgress: round.closedAt === null,
@@ -250,12 +271,18 @@ async function queueExchange(
   validateCapacity(wallet, command.direction, command.amount);
   if (await pendingMawExchange(store, access.discordId))
     throw new MawPilotError(409, 'Resolve the pending exchange first.');
-  const [quiz, reserve] = await Promise.all([
+  const [quiz, reserve, minefield] = await Promise.all([
     activeQuizRun(store, access.discordId),
     store.arcadeQuizReserve.findUnique({
       where: { ownerId: access.discordId },
     }),
+    activeMinefieldRound(store, access.discordId),
   ]);
+  if (minefield)
+    throw new MawPilotError(
+      409,
+      'Finish your Malformed Minefield round before exchanging credits.',
+    );
   if (quiz)
     throw new MawPilotError(
       409,
@@ -286,7 +313,8 @@ async function queueExchange(
       current.revision !== wallet.revision ||
       current.memberId !== wallet.memberId ||
       (await pendingMawExchange(tx, access.discordId)) ||
-      (await activeQuizRun(tx, access.discordId))
+      (await activeQuizRun(tx, access.discordId)) ||
+      (await activeMinefieldRound(tx, access.discordId))
     )
       throw new MawPilotError(409, 'The cabinet changed. Request a new quote.');
     const operation = await tx.arcadeMawExchange.create({

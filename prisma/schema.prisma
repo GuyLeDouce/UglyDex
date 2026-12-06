@@ -1453,3 +1453,29 @@ model ArcadeQuizRun {
 
   @@index([ownerId, createdAt])
 }
+
+model ArcadeMinefieldSettings {
+  key String @id @db.VarChar(20)
+  settings Json
+  updatedAt DateTime @updatedAt
+}
+
+model ArcadeMinefieldRound {
+  id String @id @db.Uuid
+  ownerId String @db.VarChar(20)
+  practice Boolean
+  entryUnits BigInt
+  hazards Int
+  targetBps Int
+  maxAwardUnits BigInt
+  awardUnits BigInt @default(0)
+  status String @db.VarChar(16)
+  hits Int[] @default([])
+  safe Int @default(0)
+  board Json
+  commitment String @db.VarChar(64)
+  closedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([ownerId, practice, createdAt])
+}

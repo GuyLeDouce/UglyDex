@@ -336,6 +336,16 @@ export function activeQuizRun(
   return store.arcadeQuizRun.findFirst({ where: { ownerId, closedAt: null } });
 }
 
+export function activeMinefieldRound(
+  store: Pick<Prisma.TransactionClient, 'arcadeMinefieldRound'>,
+  ownerId: string,
+  practice = false,
+) {
+  return store.arcadeMinefieldRound.findFirst({
+    where: { ownerId, practice, closedAt: null },
+  });
+}
+
 export async function settleMawPilotRound(
   access: ArcadeAccess,
   input: MawPilotRoundInput,
@@ -380,6 +390,11 @@ export async function settleMawPilotRound(
         throw new MawPilotError(
           409,
           'A CHARM exchange is awaiting confirmation.',
+        );
+      if (await activeMinefieldRound(tx, access.discordId))
+        throw new MawPilotError(
+          409,
+          'Finish your Malformed Minefield round first.',
         );
       const stake = BigInt(roundCost(input.bet, input));
       if (wallet.units < stake)
