@@ -2,7 +2,9 @@
 
 Squigs are hidden behind safe portals. A trap reveals the Mysterious One (Squigs Custom #2) and ends the hunt. The Arcade owner can play Real Credits or Practice. Both modes use their
 existing wallet. The Real Credits wallet can request additional verified
-backing from the bound UglyBot treasury before accepting a bet. No game
+backing from the bound treasury before accepting a bet. Portal Hunt reads the
+exact DRIP member from the Arcade Wallet’s reviewed deposit. It checks the
+fresh CHARM balance against the maximum payout and existing quiz backing. No game
 action transfers CHARM in DRIP. Real and Practice rounds and histories
 remain separate. Practice uses the normal Practice Wallet funding flow.
 
