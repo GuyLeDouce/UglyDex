@@ -40,6 +40,13 @@ const rules = {
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
+    if (url.pathname === '/nudge') {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.end(
+        '<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="host"></div><script src="/arcade/maw/nudge-preview.js"></script><script>window.disposeMaw=window.UglyDexMawNudgeMount(document.getElementById("host"));</script></body></html>',
+      );
+      return;
+    }
     if (['/', '/persistent', '/rehearsal'].includes(url.pathname)) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.end(
@@ -370,6 +377,89 @@ try {
   assert.deepEqual(errors, []);
   console.log(
     'Maw presentation fixture: PASS (mobile, desktop, free spin, persistent wallet, reload, paytable, cleanup)',
+  );
+
+  const nudge = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'no-preference',
+  });
+  const nudgeErrors = [];
+  const nudgeApiRequests = [];
+  nudge.on('pageerror', (error) => nudgeErrors.push(error.message));
+  nudge.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/'))
+      nudgeApiRequests.push(request.url());
+  });
+  await nudge.addInitScript(() => {
+    let draws = 0;
+    crypto.getRandomValues = (values) => {
+      // Start with two Maw Wilds. Add a Portal Arrow in the first respin.
+      values[0] = [8, 16, 68].includes(draws++) ? 0 : 75;
+      return values;
+    };
+  });
+  await nudge.goto('http://127.0.0.1:' + server.address().port + '/nudge');
+  await nudge.locator('.nudge .sceneart').waitFor({ state: 'attached' });
+  assert.match(
+    await nudge
+      .locator('.sceneart')
+      .evaluate((element) => getComputedStyle(element).backgroundImage),
+    /\/arcade\/city\.webp/,
+  );
+  assert.equal(await nudge.locator('#board .tile').count(), 20);
+  const portrait = nudge.locator('#board .tile img').first();
+  assert.match(await portrait.getAttribute('src'), /\/arcade\/210\.webp/);
+  assert(
+    await portrait.evaluate(
+      (image) => image.complete && image.naturalWidth > 0,
+    ),
+  );
+  for (const width of [320, 390, 1280]) {
+    await nudge.setViewportSize({ width, height: 844 });
+    assert(
+      await nudge
+        .locator('.nudge')
+        .evaluate((cabinet) => cabinet.scrollWidth <= cabinet.clientWidth + 1),
+    );
+  }
+  await nudge.setViewportSize({ width: 390, height: 844 });
+  await nudge.getByRole('checkbox', { name: 'Maw Overdrive' }).check();
+  await nudge.locator('#spin').click();
+  assert.equal(await nudge.locator('.reel.rolling').count(), 5);
+  assert(await nudge.locator('#spin').isDisabled());
+  await nudge.waitForFunction(() => {
+    const root = document.getElementById('host').shadowRoot;
+    const reels = [...root.querySelectorAll('.reel')];
+    return (
+      !reels[0].classList.contains('rolling') &&
+      reels.at(-1).classList.contains('rolling')
+    );
+  });
+  await nudge
+    .getByText('PORTAL RESET', { exact: true })
+    .waitFor({ state: 'visible' });
+  await nudge
+    .getByRole('status')
+    .filter({ hasText: 'Maw Nudge complete' })
+    .waitFor();
+  assert(Number(await nudge.locator('#count').innerText()) >= 2);
+  assert(await nudge.locator('#spin').isEnabled());
+  assert.deepEqual(nudgeApiRequests, []);
+  assert.deepEqual(nudgeErrors, []);
+  await nudge.emulateMedia({ reducedMotion: 'reduce' });
+  await nudge.locator('#spin').click();
+  await nudge
+    .getByRole('status')
+    .filter({ hasText: 'Spin complete' })
+    .waitFor();
+  await nudge.locator('#spin').click();
+  await nudge.evaluate(() => window.disposeMaw());
+  await nudge.waitForFunction(
+    () => document.getElementById('host').shadowRoot.childElementCount === 0,
+  );
+  assert.deepEqual(nudgeErrors, []);
+  console.log(
+    'Maw Nudge fixture: PASS (original artwork, responsive reels, staggered stops, automatic nudges, Portal reset, reduced motion, teardown)',
   );
 } finally {
   await browser?.close();
