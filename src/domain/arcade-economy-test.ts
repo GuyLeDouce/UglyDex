@@ -131,7 +131,15 @@ export function summarizeTestReceipt(raw: unknown) {
   };
 }
 
-export function validateTestReceipt(raw: unknown, quote: EconomyTestQuote) {
+export function validateDripTransferReceipt(
+  raw: unknown,
+  expected: {
+    sender: string;
+    recipient: string;
+    currency: string;
+    amount: number;
+  },
+) {
   const outer = objectRecord(raw);
   if (!outer || outer.success === false || outer.error != null) return null;
   const inner = objectRecord(outer.data);
@@ -140,17 +148,13 @@ export function validateTestReceipt(raw: unknown, quote: EconomyTestQuote) {
   const parsed = receiptSchema.safeParse(inner ?? outer);
   if (!parsed.success) return null;
   const data = parsed.data;
-  const sender =
-    quote.leg === 'out' ? quote.ownerMember : quote.recipientMember;
-  const recipient =
-    quote.leg === 'out' ? quote.recipientMember : quote.ownerMember;
   if (
     data.success === false ||
     data.error != null ||
-    (data.amount !== undefined && data.amount !== economyTestAmount) ||
-    data.senderId !== sender ||
-    data.recipientId !== recipient ||
-    data.currencyId !== quote.currency
+    (data.amount !== undefined && data.amount !== expected.amount) ||
+    data.senderId !== expected.sender ||
+    data.recipientId !== expected.recipient ||
+    data.currencyId !== expected.currency
   )
     return null;
   if (inner) {
@@ -167,6 +171,16 @@ export function validateTestReceipt(raw: unknown, quote: EconomyTestQuote) {
   }
   // The documented response does not establish that id is a transaction ID.
   return { responseId: data.id, reportedBalance: data.balance };
+}
+
+export function validateTestReceipt(raw: unknown, quote: EconomyTestQuote) {
+  const outbound = quote.leg === 'out';
+  return validateDripTransferReceipt(raw, {
+    sender: outbound ? quote.ownerMember : quote.recipientMember,
+    recipient: outbound ? quote.recipientMember : quote.ownerMember,
+    currency: quote.currency,
+    amount: economyTestAmount,
+  });
 }
 
 export const transferDiagnosticStages = [

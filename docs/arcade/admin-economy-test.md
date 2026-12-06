@@ -113,3 +113,21 @@ dashboard record and the pilot issues no DRIP transfers. A 5 CHARM bet can pay
 up to 22,220 CHARM. Each round checks the reserve against the full paytable and
 commits its stake, payout and replay receipt together. Payouts accumulate as
 CHARM-backed credits in UglyDex. Cash-out through UglyBot is pending.
+
+## Buy and sell Arcade credits
+
+The owner can exchange whole CHARM and credits at 1:1 from the Arcade Wallet.
+Remaining fractions stay in the cabinet. A purchase transfers CHARM from the
+linked DRIP account to the pilot treasury. A sale transfers it in reverse. Both
+adjust the cabinet balance and backing by the same amount after confirmation,
+so the initial payout allocation is kept distinct from purchases.
+
+Enable the owner exchange with `ARCADE_MAW_CHARM_EXCHANGE_ENABLED=1`.
+It uses the existing tightly scoped DRIP transfer configuration and requires the
+legacy transfer diagnostic to stay disabled. It issues one transfer per quote
+after explicit confirmation. If DRIP may have applied the transfer but its
+receipt is incomplete, the operation pauses play and additional exchanges.
+Use the original matching dashboard receipt and check the direction, accounts
+and amount before reconciling. UglyDex also checks both DRIP balance deltas.
+A pending operation is never automatically resent. When the evidence conflicts,
+keep the operation pending and review it with the treasury operator.

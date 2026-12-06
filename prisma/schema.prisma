@@ -1378,10 +1378,12 @@ model ArcadeMawPilotWallet {
   treasuryMemberId String @db.VarChar(24)
   units BigInt
   backingUnits BigInt
+  initialBackingUnits BigInt
   revision Int @default(0)
   fundingReference String @unique @db.VarChar(200)
   updatedAt DateTime @updatedAt
   rounds ArcadeMawPilotRound[]
+  exchanges ArcadeMawExchange[]
 }
 
 model ArcadeMawPilotRound {
@@ -1398,4 +1400,33 @@ model ArcadeMawPilotRound {
 
   @@id([ownerId, requestId])
   @@unique([ownerId, revision])
+}
+
+enum MawExchangeStatus {
+  QUOTED
+  ARMED
+  CONFIRMED
+  REVIEW
+  REJECTED
+}
+
+model ArcadeMawExchange {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String @db.VarChar(20)
+  direction String @db.VarChar(4)
+  amount Int
+  revision Int
+  release String @db.VarChar(40)
+  ownerBefore String @db.VarChar(66)
+  treasuryBefore String @db.VarChar(66)
+  expiresAt DateTime
+  armedAt DateTime?
+  status MawExchangeStatus @default(QUOTED)
+  providerStatus Int?
+  responseId String? @db.VarChar(200)
+  dashboardReceipt String? @unique @db.VarChar(24)
+  createdAt DateTime @default(now())
+  wallet ArcadeMawPilotWallet @relation(fields: [ownerId], references: [ownerId], onDelete: Restrict)
+
+  @@index([ownerId, createdAt])
 }

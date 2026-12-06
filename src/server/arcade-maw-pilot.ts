@@ -35,7 +35,7 @@ export class MawPilotError extends Error {
   }
 }
 
-function pilotConfig() {
+export function pilotConfig() {
   const realm = process.env.DRIP_REALM_ID ?? '';
   const currency = process.env.DRIP_REALM_POINT_ID ?? '';
   const treasury = process.env.ARCADE_ECONOMY_TEST_RECIPIENT_DRIP_ID ?? '';
@@ -95,7 +95,7 @@ async function boundMember(
   return identity.dripMemberId;
 }
 
-async function boundWallet(
+export async function boundWallet(
   store: WalletStore,
   access: ArcadeAccess,
   config: PilotConfig,
@@ -108,7 +108,7 @@ async function boundWallet(
     wallet.realmId !== config.realm ||
     wallet.currencyId !== config.currency ||
     wallet.treasuryMemberId !== config.treasury ||
-    wallet.backingUnits !==
+    wallet.initialBackingUnits !==
       config.reserveUnits + BigInt(economyTestAmount) * 100n ||
     wallet.memberId !== (await boundMember(store, access, config))
   )
@@ -265,7 +265,7 @@ export async function reconcileMawDeposit(access: ArcadeAccess) {
 
   return store.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${diagnosticSubject(config)},0))`;
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'arcade-maw-pilot:' + access.discordId},0))`;
+    await lockMawWallet(tx, access.discordId);
     const current = await boundWallet(tx, access, config);
     if (current) return snapshot(current);
     if (
@@ -286,6 +286,7 @@ export async function reconcileMawDeposit(access: ArcadeAccess) {
         fundingReference,
         units,
         backingUnits,
+        initialBackingUnits: backingUnits,
       },
     });
     await tx.operationalAudit.create({
@@ -305,6 +306,19 @@ export async function reconcileMawDeposit(access: ArcadeAccess) {
   });
 }
 
+export function lockMawWallet(tx: Prisma.TransactionClient, ownerId: string) {
+  return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'arcade-maw-pilot:' + ownerId},0))`;
+}
+
+export function pendingMawExchange(
+  store: Pick<Prisma.TransactionClient, 'arcadeMawExchange'>,
+  ownerId: string,
+) {
+  return store.arcadeMawExchange.findFirst({
+    where: { ownerId, status: { in: ['ARMED', 'REVIEW'] } },
+  });
+}
+
 export async function settleMawPilotRound(
   access: ArcadeAccess,
   input: MawPilotRoundInput,
@@ -313,7 +327,7 @@ export async function settleMawPilotRound(
   if (!config) throw new MawPilotError(404, 'CHARM pilot unavailable.');
   await assertDeploymentBinding();
   return db().$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'arcade-maw-pilot:' + access.discordId},0))`;
+    await lockMawWallet(tx, access.discordId);
     const wallet = await boundWallet(tx, access, config);
     if (!wallet) throw new MawPilotError(404, 'CHARM pilot unavailable.');
 
@@ -339,6 +353,11 @@ export async function settleMawPilotRound(
       throw new MawPilotError(
         409,
         'CHARM credit balance changed. Reload the cabinet.',
+      );
+    if (await pendingMawExchange(tx, access.discordId))
+      throw new MawPilotError(
+        409,
+        'A CHARM exchange is awaiting confirmation.',
       );
     const stake = BigInt(roundCost(input.bet, input));
     if (wallet.units < stake)

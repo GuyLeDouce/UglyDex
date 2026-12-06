@@ -462,6 +462,220 @@ try {
       }),
       /balance changed/,
     );
+    const { applyMawExchange, mawExchangeView } =
+      await import('../src/server/arcade-maw-exchange');
+    Object.assign(process.env, {
+      ARCADE_MAW_CHARM_EXCHANGE_ENABLED: '1',
+      ARCADE_ECONOMY_TEST_ENABLED: '0',
+      ARCADE_ECONOMY_TEST_WRITE_API_KEY: 'fixture-write-key',
+    });
+    await db().arcadeMawPilotWallet.update({
+      where: { ownerId: pilotAccess.discordId },
+      data: { units: 480n },
+    });
+    const refillBudget = () =>
+      db().dripSyncState.update({
+        where: { realmId: realm },
+        data: { nextRequestAt: new Date(0) },
+      });
+    let remoteOwner = 90;
+    let remoteTreasury = 22230;
+    let writes = 0;
+    let providerReply: 'confirmed' | 'ambiguous' | 'denied' = 'confirmed';
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (init?.method === 'GET') {
+        assert.match(url, /members\/search/);
+        return Response.json({
+          data: [
+            {
+              id: member,
+              balances: [
+                { currencyId: currency, balance: String(remoteOwner) },
+              ],
+            },
+            {
+              id: treasury,
+              balances: [
+                { currencyId: currency, balance: String(remoteTreasury) },
+              ],
+            },
+          ],
+        });
+      }
+      assert.equal(init?.method, 'PATCH');
+      writes++;
+      const { amount, recipientId, currencyId } = JSON.parse(
+        String(init?.body),
+      );
+      const senderId = recipientId === treasury ? member : treasury;
+      assert.equal(
+        url,
+        `https://api.drip.re/api/v1/realms/${realm}/members/${senderId}/transfer`,
+      );
+      assert.equal(currencyId, currency);
+      assert.equal(amount, 1);
+      if (providerReply === 'denied') return Response.json({}, { status: 403 });
+      remoteOwner += recipientId === treasury ? -amount : amount;
+      remoteTreasury += recipientId === treasury ? amount : -amount;
+      if (providerReply === 'ambiguous')
+        return Response.json({ success: true });
+      return Response.json({
+        id: 'fixture-provider-balance',
+        amount,
+        senderId,
+        recipientId,
+        currencyId,
+        balance: remoteTreasury,
+      });
+    };
+
+    try {
+      assert.equal(await mawExchangeView(owner), null);
+      await assert.rejects(
+        applyMawExchange(pilotAccess, {
+          action: 'quote',
+          direction: 'SELL',
+          amount: 5,
+        }),
+        /cannot cover/,
+      );
+      await refillBudget();
+      const buy = await applyMawExchange(pilotAccess, {
+        action: 'quote',
+        direction: 'BUY',
+        amount: 1,
+      });
+      const buyConfirm = { action: 'confirm', id: buy.operation.id } as const;
+      assert.equal(
+        (await applyMawExchange(pilotAccess, buyConfirm)).operation.status,
+        'QUOTED',
+      );
+      assert.equal(writes, 0, 'The shared budget blocks a premature transfer');
+      await refillBudget();
+      const [first, retry] = await Promise.all([
+        applyMawExchange(pilotAccess, buyConfirm),
+        applyMawExchange(pilotAccess, buyConfirm),
+      ]);
+      assert.ok(
+        [first.operation.status, retry.operation.status].includes('CONFIRMED'),
+      );
+      assert.equal(
+        (await applyMawExchange(pilotAccess, buyConfirm)).operation.status,
+        'CONFIRMED',
+      );
+      assert.equal(writes, 1);
+      assert.equal(remoteOwner, 89);
+      assert.equal((await mawPilotView(pilotAccess))?.balanceUnits, 580);
+      assert.equal(
+        (await db().arcadeMawPilotWallet.findFirstOrThrow()).backingUnits,
+        2_223_100n,
+      );
+
+      await refillBudget();
+      const sell = await applyMawExchange(pilotAccess, {
+        action: 'quote',
+        direction: 'SELL',
+        amount: 1,
+      });
+      await refillBudget();
+      const sellConfirm = { action: 'confirm', id: sell.operation.id } as const;
+      assert.equal(
+        (await applyMawExchange(pilotAccess, sellConfirm)).operation.status,
+        'CONFIRMED',
+      );
+      assert.equal(
+        (await applyMawExchange(pilotAccess, sellConfirm)).operation.status,
+        'CONFIRMED',
+      );
+      assert.equal(writes, 2);
+      assert.equal(remoteOwner, 90);
+      assert.equal((await mawPilotView(pilotAccess))?.balanceUnits, 480);
+
+      await refillBudget();
+      const rejected = await applyMawExchange(pilotAccess, {
+        action: 'quote',
+        direction: 'BUY',
+        amount: 1,
+      });
+      providerReply = 'denied';
+      await refillBudget();
+      assert.equal(
+        (
+          await applyMawExchange(pilotAccess, {
+            action: 'confirm',
+            id: rejected.operation.id,
+          })
+        ).operation.status,
+        'REJECTED',
+      );
+      assert.equal((await mawPilotView(pilotAccess))?.balanceUnits, 480);
+
+      providerReply = 'ambiguous';
+      await refillBudget();
+      const ambiguous = await applyMawExchange(pilotAccess, {
+        action: 'quote',
+        direction: 'BUY',
+        amount: 1,
+      });
+      const ambiguousConfirm = {
+        action: 'confirm',
+        id: ambiguous.operation.id,
+      } as const;
+      await refillBudget();
+      assert.equal(
+        (await applyMawExchange(pilotAccess, ambiguousConfirm)).operation
+          .status,
+        'REVIEW',
+      );
+      assert.equal(
+        (await applyMawExchange(pilotAccess, ambiguousConfirm)).operation
+          .status,
+        'REVIEW',
+      );
+      assert.equal(writes, 4);
+      assert.equal((await mawPilotView(pilotAccess))?.balanceUnits, 480);
+      await assert.rejects(
+        settleMawPilotRound(pilotAccess, {
+          ...roundInput,
+          requestId: randomUUID(),
+          revision: 3,
+        }),
+        /awaiting confirmation/,
+      );
+      await db().arcadeMawExchange.update({
+        where: { id: ambiguous.operation.id },
+        data: { armedAt: new Date(Date.now() - 6 * 60_000) },
+      });
+      const review = {
+        action: 'reconcile',
+        id: ambiguous.operation.id,
+        transactionId: 'f'.repeat(24),
+        reviewed: true,
+      } as const;
+      await assert.rejects(
+        applyMawExchange(pilotAccess, { ...review, transactionId }),
+        /already funded/,
+      );
+      await refillBudget();
+      assert.equal(
+        (await applyMawExchange(pilotAccess, review)).operation.status,
+        'CONFIRMED',
+      );
+      assert.equal(
+        (await applyMawExchange(pilotAccess, review)).operation.status,
+        'CONFIRMED',
+      );
+      assert.equal((await mawPilotView(pilotAccess))?.balanceUnits, 580);
+      assert.equal(
+        writes,
+        4,
+        'Review confirms the existing transfer without resending it',
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+    console.log('Arcade two-way CHARM exchange PostgreSQL fixture: PASS');
     console.log('Arcade CHARM pilot PostgreSQL fixture: PASS');
     console.log('Arcade practice ledger PostgreSQL fixture: PASS');
   } finally {

@@ -49,6 +49,11 @@ export default async function Page({
           >
             CHARM pilot
           </Link>
+          {charmMode && (
+            <Link className="button" href="/arcade/wallet#charm-credits">
+              Buy or sell credits
+            </Link>
+          )}
         </nav>
       )}
       {canReconcile && <ArcadeMawReconcile />}

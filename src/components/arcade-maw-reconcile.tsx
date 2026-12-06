@@ -38,8 +38,7 @@ export function ArcadeMawReconcile() {
     <section className="arcade-controls" aria-label="CHARM pilot deposit">
       <p>
         Reconcile your existing deposit for 10 CHARM credits. DRIP must verify
-        the separate payout reserve before you can play. Cash-out is currently
-        unavailable.
+        the separate payout reserve before you can play.
       </p>
       <button
         type="button"
