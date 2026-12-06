@@ -35,13 +35,17 @@ export class MawPilotError extends Error {
   }
 }
 
+export function mawCharmEnabled() {
+  return process.env.ARCADE_MAW_CHARM_PILOT_ENABLED === '1';
+}
+
 export function pilotConfig() {
   const realm = process.env.DRIP_REALM_ID ?? '';
   const currency = process.env.DRIP_REALM_POINT_ID ?? '';
   const treasury = process.env.ARCADE_ECONOMY_TEST_RECIPIENT_DRIP_ID ?? '';
   const reserve = process.env.ARCADE_MAW_PILOT_RESERVE_CHARM ?? '';
   if (
-    process.env.ARCADE_MAW_CHARM_PILOT_ENABLED !== '1' ||
+    !mawCharmEnabled() ||
     ![realm, currency, treasury].every((id) => memberId.test(id)) ||
     !/^\d{1,8}$/.test(reserve) ||
     Number(reserve) < winCap * 5 ||
@@ -260,7 +264,7 @@ export async function reconcileMawDeposit(access: ArcadeAccess) {
   )
     throw new MawPilotError(
       409,
-      'DRIP could not verify enough CHARM in the pilot treasury for the deposit and reserve.',
+      'DRIP could not verify enough CHARM in the CHARM treasury for the deposit and reserve.',
     );
 
   return store.$transaction(async (tx) => {
@@ -330,12 +334,12 @@ export async function settleMawPilotRound(
   input: MawPilotRoundInput,
 ) {
   const config = pilotConfig();
-  if (!config) throw new MawPilotError(404, 'CHARM pilot unavailable.');
+  if (!config) throw new MawPilotError(404, 'Live CHARM is unavailable.');
   await assertDeploymentBinding();
   return db().$transaction(async (tx) => {
     await lockMawWallet(tx, access.discordId);
     const wallet = await boundWallet(tx, access, config);
-    if (!wallet) throw new MawPilotError(404, 'CHARM pilot unavailable.');
+    if (!wallet) throw new MawPilotError(404, 'Live CHARM is unavailable.');
 
     const previous = await tx.arcadeMawPilotRound.findUnique({
       where: {
@@ -370,7 +374,10 @@ export async function settleMawPilotRound(
       throw new MawPilotError(409, 'Insufficient CHARM-backed credits.');
     const maximumAward = BigInt(winCap * input.bet * 100);
     if (wallet.units - stake + maximumAward > wallet.backingUnits)
-      throw new MawPilotError(409, 'The pilot reserve cannot cover this bet.');
+      throw new MawPilotError(
+        409,
+        'The CHARM payout reserve cannot cover this bet.',
+      );
 
     const round = mawRound(undefined, input);
     const award = BigInt(Math.round(round.total * 100) * input.bet);

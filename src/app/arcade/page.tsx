@@ -4,17 +4,20 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { requireArcade } from '@/server/arcade-page';
 import { arcadeConfigured, callArcade } from '@/server/arcade-bridge';
+import { mawCharmEnabled, mawPilotView } from '@/server/arcade-maw-pilot';
 import { practiceWalletView } from '@/server/arcade-practice-ledger';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ArcadePage() {
   const access = await requireArcade();
-  const [status, wallet] = await Promise.all([
+  const liveEnabled = mawCharmEnabled();
+  const [status, wallet, liveWallet] = await Promise.all([
     arcadeConfigured() ? callArcade(access, 'status') : null,
     practiceWalletView(access).catch(() => null),
+    liveEnabled ? mawPilotView(access).catch(() => null) : null,
   ]);
-  const connected = status?.ok === true;
+  const connected = !!liveWallet || status?.ok === true;
 
   return (
     <div className="arcade-lobby">
@@ -44,15 +47,28 @@ export default async function ArcadePage() {
         </div>
       </section>
 
-      <section className="lobby-wallet" aria-label="Practice wallet summary">
+      <section
+        className="lobby-wallet"
+        aria-label={
+          liveEnabled ? 'Live CHARM wallet summary' : 'Practice wallet summary'
+        }
+      >
         <div>
-          <p className="lobby-eyebrow">PRACTICE WALLET</p>
+          <p className="lobby-eyebrow">
+            {liveEnabled ? 'LIVE CHARM WALLET' : 'PRACTICE WALLET'}
+          </p>
           <strong>
-            {wallet
-              ? wallet.state.balance.toLocaleString('en-US')
-              : 'Unavailable'}
+            {liveEnabled
+              ? liveWallet
+                ? (liveWallet.balanceUnits / 100).toLocaleString('en-US')
+                : 'Unavailable'
+              : wallet
+                ? wallet.state.balance.toLocaleString('en-US')
+                : 'Unavailable'}
           </strong>
-          <span>Non-redeemable credits</span>
+          <span>
+            {liveEnabled ? 'CHARM-backed credits' : 'Non-redeemable credits'}
+          </span>
         </div>
         <div>
           <p className="lobby-eyebrow">MAW ARCHIVE</p>
@@ -61,7 +77,10 @@ export default async function ArcadePage() {
           </strong>
           <span>Portraits recovered</span>
         </div>
-        <Link className="lobby-wallet-link" href="/arcade/wallet">
+        <Link
+          className="lobby-wallet-link"
+          href={liveEnabled ? '/arcade/wallet#charm-credits' : '/arcade/wallet'}
+        >
           Open wallet <span aria-hidden="true">↗</span>
         </Link>
       </section>
@@ -123,7 +142,7 @@ export default async function ArcadePage() {
             <div className="lobby-game-copy">
               <div className="lobby-game-tags">
                 <span>ARCADE</span>
-                <span>PRACTICE ONLY</span>
+                <span>{liveEnabled ? 'LIVE CHARM' : 'FREE PRACTICE'}</span>
               </div>
               <h3>Enter the Maw</h3>
               <p>
@@ -137,10 +156,6 @@ export default async function ArcadePage() {
           </article>
         </div>
       </section>
-      <p className="lobby-footnote">
-        Owner preview. CHARM-backed credits and practice credits use separate
-        balances.
-      </p>
     </div>
   );
 }

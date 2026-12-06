@@ -27,7 +27,11 @@ export default async function Page() {
       {exchange && (
         <>
           <ArcadeMawExchange initial={exchange} />
-          <Link className="button" href="/arcade/enter-the-maw?charm=1">
+          <Link
+            className="button"
+            href="/arcade/enter-the-maw"
+            prefetch={false}
+          >
             Return to Enter the Maw
           </Link>
         </>

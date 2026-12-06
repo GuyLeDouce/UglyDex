@@ -114,6 +114,11 @@ up to 22,220 CHARM. Each round checks the reserve against the full paytable and
 commits its stake, payout and replay receipt together. Payouts accumulate as
 CHARM-backed credits in UglyDex. Cash-out through UglyBot is pending.
 
+With live CHARM enabled, the cabinet opens in CHARM mode for the configured
+Arcade admin. Practice is available at `/arcade/enter-the-maw?practice=1`.
+If an identity or treasury check prevents access to the CHARM wallet, the
+live cabinet shows its status and requires an explicit switch to Practice.
+
 ## Buy and sell Arcade credits
 
 The owner can exchange whole CHARM and credits at 1:1 from the Arcade Wallet.

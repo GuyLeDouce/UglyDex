@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { requireArcade } from '@/server/arcade-page';
 import {
   canReconcileMawDeposit,
+  mawCharmEnabled,
   mawPilotView,
 } from '@/server/arcade-maw-pilot';
 import { ArcadeMawReconcile } from '@/components/arcade-maw-reconcile';
@@ -19,37 +20,49 @@ export default async function Page({
     nudge?: string;
     cascade?: string;
     charm?: string;
+    practice?: string;
   }>;
 }) {
   const access = await requireArcade();
-  const { rehearsal, nudge, cascade, charm } = await searchParams;
-  if ([rehearsal, nudge, cascade].some((value) => value === '1')) {
-    redirect('/arcade/enter-the-maw');
+  const { rehearsal, nudge, cascade, charm, practice } = await searchParams;
+  const cabinet = '/arcade/enter-the-maw';
+  const practiceCabinet = cabinet + '?practice=1';
+  if (
+    charm === '0' ||
+    [rehearsal, nudge, cascade].some((value) => value === '1')
+  ) {
+    redirect(practiceCabinet);
   }
-  const pilot = await mawPilotView(access).catch(() => null);
-  const charmMode = charm === '1';
+  if (charm === '1') redirect(practice === '1' ? practiceCabinet : cabinet);
+  const liveEnabled = mawCharmEnabled();
+  const practiceMode = !liveEnabled || practice === '1';
+  const pilot = practiceMode
+    ? null
+    : await mawPilotView(access).catch(() => null);
   const canReconcile =
-    !pilot && (await canReconcileMawDeposit(access).catch(() => false));
-  if (charmMode && !pilot) redirect('/arcade/enter-the-maw');
+    !practiceMode &&
+    !pilot &&
+    (await canReconcileMawDeposit(access).catch(() => false));
+
   return (
     <>
-      {pilot && (
+      {liveEnabled && (
         <nav className="arcade-controls" aria-label="Maw credit mode">
           <Link
             className="button"
-            href="/arcade/enter-the-maw"
-            aria-current={!charmMode ? 'page' : undefined}
+            href={cabinet}
+            aria-current={!practiceMode ? 'page' : undefined}
           >
-            Practice
+            Live CHARM
           </Link>
           <Link
             className="button"
-            href="/arcade/enter-the-maw?charm=1"
-            aria-current={charmMode ? 'page' : undefined}
+            href={practiceCabinet}
+            aria-current={practiceMode ? 'page' : undefined}
           >
-            CHARM pilot
+            Practice
           </Link>
-          {charmMode && (
+          {!practiceMode && pilot && (
             <Link className="button" href="/arcade/wallet#charm-credits">
               Buy or sell credits
             </Link>
@@ -57,10 +70,18 @@ export default async function Page({
         </nav>
       )}
       {canReconcile && <ArcadeMawReconcile />}
-      <MawCabinet
-        key={charmMode ? 'charm' : 'practice'}
-        pilot={charmMode ? (pilot ?? undefined) : undefined}
-      />
+      {!practiceMode && !pilot && !canReconcile && (
+        <p role="status">
+          Live CHARM is temporarily unavailable. Reload to check again, or
+          choose Practice.
+        </p>
+      )}
+      {(practiceMode || pilot) && (
+        <MawCabinet
+          key={practiceMode ? 'practice' : 'charm'}
+          pilot={pilot ?? undefined}
+        />
+      )}
     </>
   );
 }
