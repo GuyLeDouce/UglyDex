@@ -569,7 +569,7 @@ try {
   await charmStatus.filter({ hasText: 'Ready to spin' }).waitFor();
   assert.equal(
     await charm.locator('.scenecontent .eyebrow').innerText(),
-    'LIVE CHARM',
+    'Real Credits',
   );
   assert.equal(await charm.locator('#balance').innerText(), '10');
   assert.equal(await charm.getByLabel('Bet size').inputValue(), '5');

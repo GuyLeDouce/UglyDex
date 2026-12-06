@@ -88,7 +88,7 @@ export function ArcadeLiveCharm({
   }
 
   return (
-    <section className="panel" aria-label="Live CHARM check">
+    <section className="panel" aria-label="DRIP CHARM balance">
       <h2>$CHARM</h2>
       {visible ? (
         <p className="arcade-wallet-balance">
