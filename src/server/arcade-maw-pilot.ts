@@ -394,7 +394,7 @@ export async function settleMawPilotRound(
       if (await activeMinefieldRound(tx, access.discordId))
         throw new MawPilotError(
           409,
-          'Finish your Malformed Minefield round first.',
+          'Finish your Squig Portal Hunt round first.',
         );
       const stake = BigInt(roundCost(input.bet, input));
       if (wallet.units < stake)

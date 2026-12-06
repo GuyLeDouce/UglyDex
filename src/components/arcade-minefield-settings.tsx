@@ -76,7 +76,7 @@ export function ArcadeMinefieldSettings({
         </label>
         <label>
           <input type="checkbox" name="real" defaultChecked={initial.real} />{' '}
-          Real Credits
+          Real Credits for the Arcade admin
         </label>
         <label>
           <input
@@ -98,7 +98,7 @@ export function ArcadeMinefieldSettings({
           />
         </label>
         <label>
-          Hazard counts, comma separated{' '}
+          Mysterious One portal counts, comma separated{' '}
           <input
             name="hazards"
             required

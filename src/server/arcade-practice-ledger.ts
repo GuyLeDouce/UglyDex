@@ -221,7 +221,7 @@ export async function applyPracticeOperation(
       if (row.revision >= practiceMaxRevision)
         fail(409, 'Practice ledger limit reached.');
       if (await activeMinefieldRound(tx, access.discordId, true))
-        fail(409, 'Finish your practice Minefield round first.');
+        fail(409, 'Finish your practice Portal Hunt round first.');
       let state = await withPracticeArchive(
         tx,
         access.discordId,

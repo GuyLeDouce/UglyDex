@@ -17,7 +17,7 @@ const fixture = `
   };
   createRoot(document.getElementById('root')).render(
     <main className="minefield arcade-world">
-      <header className="mine-header"><div className="mine-header-title"><img src="/arcade/minefield/mark.svg" width="58" height="58" alt="" /><div><h1>Malformed Minefield</h1><p>Dig deeper. Get uglier. Don’t get obliterated.</p></div></div></header>
+      <header className="mine-header"><div className="mine-header-title"><img src="/arcade/minefield/mark.svg" width="58" height="58" alt="" /><div><h1>Squig Portal Hunt</h1><p>Find the Squigs. Get out before the Mysterious One finds you.</p></div></div></header>
       <ArcadeMinefield mode="practice" initial={initial} />
     </main>
   );
@@ -97,7 +97,7 @@ await page.route(origin + '/**', async (route) => {
     return route.fulfill({ path: 'src/app/arcade/arcade.css' });
   if (pathname === '/minefield.css')
     return route.fulfill({
-      path: 'src/app/arcade/malformed-minefield/minefield.css',
+      path: 'src/app/arcade/squig-portal-hunt/portal-hunt.css',
     });
   if (pathname.startsWith('/arcade/minefield/'))
     return route.fulfill({ path: 'public' + pathname });
@@ -190,22 +190,66 @@ await page.route(origin + '/**', async (route) => {
 
 try {
   await page.goto(origin);
+  await page.getByRole('heading', { name: 'Squig Portal Hunt' }).waitFor();
+  const portals = page.locator('.mine-board button');
+  assert.equal(await portals.locator('.hunt-portal').count(), 25);
+  assert.ok((await portals.allTextContents()).every((tile) => !tile.trim()));
+  assert.equal(
+    await portals
+      .first()
+      .locator('.hunt-portal')
+      .evaluate((portal) => getComputedStyle(portal).animationName),
+    'none',
+  );
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  assert.equal(
+    await portals
+      .first()
+      .locator('.hunt-portal')
+      .evaluate((portal) => getComputedStyle(portal).animationName),
+    'hunt-portal-breathe',
+  );
   await page.getByRole('button', { name: '25', exact: true }).click();
   await page.getByRole('button', { name: '5 Medium' }).click();
-  await page.getByRole('button', { name: 'Start dig · 25 Credits' }).click();
-  await page.getByRole('button', { name: 'Tile 6: unexcavated' }).click();
-  const squigTile = page.getByRole('button', { name: 'Tile 6: Epic Squig #1' });
+  const rules = page.getByText('How to play and what pays');
+  await rules.click();
+  const firstPayout = page.getByRole('region', {
+    name: 'Portal Hunt payout table',
+  });
+  const common = firstPayout.getByRole('row', { name: /Common/ });
+  assert.match(await common.textContent(), /55%29\.375\+4\.375/);
+  assert.match(
+    await firstPayout
+      .getByRole('row', { name: /Mysterious One/ })
+      .textContent(),
+    /20% to get caught0-25/,
+  );
+  await rules.click();
+  await page.getByRole('button', { name: 'Start hunt · 25 Credits' }).click();
+  await page.getByRole('button', { name: 'Portal 6: closed' }).click();
+  const squigTile = page.getByRole('button', {
+    name: 'Portal 6: Epic Squig #1',
+  });
   await squigTile.waitFor();
   await squigTile.locator('img').waitFor();
-  await page.getByText('+30.75 Credits on that dig').waitFor();
+  await page.getByText('+30.75 Credits added to the cashout').waitFor();
   assert.equal(await page.locator('.mine-hazard-art').count(), 0);
-  await page.getByRole('button', { name: 'Secure 30.75 Credits' }).click();
+  assert.equal(await portals.locator('.hunt-portal').count(), 24);
+  await page.getByText('79.2%', { exact: true }).waitFor();
+  await rules.click();
+  await page
+    .getByRole('heading', { name: 'What the next portal could pay' })
+    .waitFor();
+  await rules.click();
+  await page.getByRole('button', { name: 'Cash out 30.75 Credits' }).click();
   await page.getByRole('button', { name: 'Reconnect and check round' }).click();
-  await page.getByRole('heading', { name: 'Secured', exact: true }).waitFor();
+  await page
+    .getByRole('heading', { name: 'Cashed out', exact: true })
+    .waitFor();
   assert.deepEqual(actions, ['start', 'dig', 'cashout']);
   assert.equal(mode, 'practice');
   const mineTiles = page.getByRole('button', {
-    name: /mine, Squigs Custom #2/,
+    name: /the Mysterious One/,
   });
   assert.equal(await mineTiles.count(), 5);
   assert.equal(
@@ -214,7 +258,7 @@ try {
       .count(),
     5,
   );
-  await page.getByText('Excavation rules and payouts').click();
+  await page.getByText('How to play and what pays').click();
   await page.getByRole('button', { name: 'Verify revealed board' }).click();
   await page.getByText('Board matches its published commitment.').waitFor();
   assert.equal(
@@ -222,13 +266,13 @@ try {
     viewport.width,
   );
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole('button', { name: 'Start dig · 25 Credits' }).click();
-  await page.getByRole('button', { name: 'Tile 1: unexcavated' }).click();
+  await page.getByRole('button', { name: 'Start hunt · 25 Credits' }).click();
+  await page.getByRole('button', { name: 'Portal 1: closed' }).click();
   await page
-    .getByRole('heading', { name: 'Hazard hit', exact: true })
+    .getByRole('heading', { name: 'Caught by the Mysterious One', exact: true })
     .waitFor();
   const hitTile = page.getByRole('button', {
-    name: 'Tile 1: mine, Squigs Custom #2',
+    name: 'Portal 1: the Mysterious One',
   });
   assert.equal(await hitTile.getAttribute('data-latest'), 'true');
   const mineHitArt = page.locator(

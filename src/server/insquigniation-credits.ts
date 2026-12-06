@@ -257,10 +257,7 @@ async function startRun(
   }
   if (await activeQuizRun(tx, ownerId)) return wallet;
   if (await activeMinefieldRound(tx, ownerId))
-    throw new MawPilotError(
-      409,
-      'Finish your Malformed Minefield round first.',
-    );
+    throw new MawPilotError(409, 'Finish your Squig Portal Hunt round first.');
   if (
     wallet.revision !== input.revision ||
     wallet.revision >= mawRevisionLimit - 1
