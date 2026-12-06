@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { Artwork } from './artwork';
 import { squigArtwork } from '@/domain/assets';
 import {
@@ -38,7 +39,16 @@ const finds = [
   'fossil',
   'cache',
 ];
-const dangers = ['tendril', 'eruption', 'fracture', 'egg'];
+const mineArtwork = (
+  <Image
+    className="mine-hazard-art"
+    src="/arcade/minefield/custom-2.webp"
+    width={96}
+    height={96}
+    unoptimized
+    alt=""
+  />
+);
 const difficulty: Record<number, string> = {
   3: 'Easy',
   5: 'Medium',
@@ -439,12 +449,11 @@ export function ArcadeMinefield({
             const disclosed = !!settled || opened;
             const hazard = settled?.proof?.hazards.includes(index);
             const squig = shownSquigs.find((squig) => squig.index === index);
-            const item = hazard
-              ? dangers[(index * 11 + 1) % dangers.length]
-              : finds[
-                  (index * 13 + (round ? parseInt(round.id[0], 16) : 0)) %
-                    finds.length
-                ];
+            const item =
+              finds[
+                (index * 13 + (round ? parseInt(round.id[0], 16) : 0)) %
+                  finds.length
+              ];
             return (
               <button
                 key={index}
@@ -454,14 +463,21 @@ export function ArcadeMinefield({
                 data-latest={index === last && opened ? 'true' : undefined}
                 data-inspected={settled && !opened ? 'true' : undefined}
                 data-rarity={squig?.tier}
-                aria-label={`Tile ${index + 1}${squig ? `: ${tierLabel(squig.tier)} Squig #${squig.tokenId}` : disclosed ? (hazard ? ': hazard' : ': ' + item) : ': unexcavated'}`}
+                aria-label={`Tile ${index + 1}${squig ? `: ${tierLabel(squig.tier)} Squig #${squig.tokenId}` : disclosed ? (hazard ? ': mine, Squigs Custom #2' : ': ' + item) : ': unexcavated'}`}
                 disabled={!active || opened || boardLocked}
                 onClick={() =>
                   round &&
                   void request({ action: 'dig', id: round.id, index, step })
                 }
               >
-                {squig ? (
+                {hazard ? (
+                  <>
+                    {mineArtwork}
+                    <span className="mine-token" aria-hidden="true">
+                      Mine
+                    </span>
+                  </>
+                ) : squig ? (
                   <>
                     <Artwork
                       src={squigArtwork(squig.tokenId)}
@@ -546,20 +562,21 @@ export function ArcadeMinefield({
             <>
               {settled && (
                 <div className="mine-result" role="status">
-                  <svg viewBox="0 0 96 96" aria-hidden="true">
-                    <use
-                      href={
-                        symbols +
-                        (lost
-                          ? 'tendril'
-                          : settled.status === 'LEFT'
-                            ? 'stone'
-                            : 'cache')
-                      }
-                    />
-                  </svg>
+                  {lost ? (
+                    mineArtwork
+                  ) : (
+                    <svg viewBox="0 0 96 96" aria-hidden="true">
+                      <use
+                        href={
+                          symbols +
+                          (settled.status === 'LEFT' ? 'stone' : 'cache')
+                        }
+                      />
+                    </svg>
+                  )}
                   <div>
                     <h2>{labels[settled.status]}</h2>
+                    {lost && <p>Squigs Custom #2 ended the round.</p>}
                     <p>
                       {number.format(settled.award)} Credits returned ·{' '}
                       {signed.format(settled.award - settled.entry)} net
@@ -668,9 +685,9 @@ export function ArcadeMinefield({
         <summary>Excavation rules and payouts</summary>
         <p>
           Pick a bet and hazard count. Dig any tile. Safe discoveries raise the
-          gross payout. A hazard ends the round and the bet is lost. Secure your
-          payout after any safe dig, or clear all safe tiles for automatic
-          settlement.
+          gross payout. Hitting a Squigs Custom #2 mine ends the round and costs
+          the bet. Secure your payout after any safe dig, or clear all safe
+          tiles for automatic settlement.
         </p>
         <p>
           The payout starts with the bet, target return, and survival odds. Each
