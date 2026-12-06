@@ -649,6 +649,28 @@ try {
       assert.equal((await mawPilotView(pilotAccess))?.balanceUnits, 580);
       await advanceMawExchange(pilotAccess);
       assert.equal(writes, 5, 'Verification never repeats the transfer');
+      await db().arcadeMawExchange.update({
+        where: { id: unchanged.id },
+        data: { authorizedAt: null },
+      });
+      remoteOwner--;
+      remoteTreasury++;
+      assert.equal(
+        (await mawExchangeView(pilotAccess))?.pending?.status,
+        'ARMED',
+      );
+      await refillBudget();
+      await advanceMawExchange(pilotAccess);
+      assert.equal(
+        (await mawExchangeView(pilotAccess))?.latest?.status,
+        'CONFIRMED',
+      );
+      assert.equal((await mawPilotView(pilotAccess))?.balanceUnits, 680);
+      assert.equal(
+        writes,
+        5,
+        'A legacy review checks the original exchange and does not resend it',
+      );
     } finally {
       globalThis.fetch = originalFetch;
     }
