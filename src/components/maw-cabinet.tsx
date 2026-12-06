@@ -59,7 +59,7 @@ export function MawCabinet({ pilot }: { pilot?: MawPilotSnapshot }) {
         ref={host}
         aria-label={
           pilot
-            ? 'Enter the Maw CHARM pilot cabinet'
+            ? 'Enter the Maw live CHARM cabinet'
             : 'Enter the Maw practice cabinet'
         }
       />

@@ -21,7 +21,7 @@ export default async function ArcadeLayout({
         <Link href="/arcade/wallet">Wallet</Link>
       </nav>
       <p className="arcade-banner" role="note">
-        Owner preview. CHARM-backed and practice credits have separate balances.
+        Arcade admin only. Live CHARM and Practice use separate balances.
       </p>
       {children}
     </>

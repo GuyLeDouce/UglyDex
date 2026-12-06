@@ -40,7 +40,7 @@
         <div class="scene" aria-label="Ugly City skyline">
           <div class="sceneart"></div>
           <div class="scenecontent">
-            <div class="eyebrow peach">${pilot ? 'CHARM PILOT' : 'UGLY ARCADE'}</div>
+            <div class="eyebrow peach">${pilot ? 'LIVE CHARM' : 'PRACTICE'}</div>
             <h1>ENTER THE <em>MAW</em></h1>
             <p>Cascades · Maw Wilds · Feeding Frenzy</p>
           </div>
@@ -641,12 +641,13 @@
       if (balance < stakeOptions[0] * 100)
         message(
           pilot
-            ? 'No playable CHARM credits in this pilot.'
+            ? 'You need at least 5 CHARM credits to spin.'
             : 'Out of practice credits. Reopen the cabinet to start a new session.',
         );
       else if (balance < spinCost)
         message('Lower the bet or turn off Portal Boost to fit your balance.');
-      else if (short) message('The CHARM pilot reserve cannot cover this bet.');
+      else if (short)
+        message('The CHARM payout reserve cannot cover this bet.');
     }
 
     function stepBet(direction) {

@@ -436,6 +436,10 @@ try {
   await maw.goto('http://127.0.0.1:' + server.address().port + '/maw');
   const status = maw.getByRole('status');
   await status.filter({ hasText: 'Ready to spin' }).waitFor();
+  assert.equal(
+    await maw.locator('.scenecontent .eyebrow').innerText(),
+    'PRACTICE',
+  );
   assert.match(
     await maw
       .locator('.sceneart')
@@ -563,6 +567,10 @@ try {
   await charm.goto('http://127.0.0.1:' + server.address().port + '/maw-charm');
   const charmStatus = charm.getByRole('status');
   await charmStatus.filter({ hasText: 'Ready to spin' }).waitFor();
+  assert.equal(
+    await charm.locator('.scenecontent .eyebrow').innerText(),
+    'LIVE CHARM',
+  );
   assert.equal(await charm.locator('#balance').innerText(), '10');
   assert.equal(await charm.getByLabel('Bet size').inputValue(), '5');
   assert.match(
