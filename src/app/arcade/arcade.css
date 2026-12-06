@@ -436,3 +436,13 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.arcade-real-activity tbody th {
+  font-weight: 600;
+}
+
+.arcade-real-activity tbody small {
+  display: block;
+  color: var(--arcade-cream);
+  font-weight: 400;
+}

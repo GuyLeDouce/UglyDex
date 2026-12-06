@@ -888,6 +888,68 @@ try {
       assert.equal(quizPayout(50, 8), 125);
       assert.equal(quizPayout(100, 8), 250);
       assert.equal(writes, 5, 'Treasury backing does not transfer CHARM');
+      const activity = (await mawExchangeView(pilotAccess))!.activity;
+      const confirmed = await db().arcadeMawExchange.findMany({
+        where: { ownerId: pilotAccess.discordId, status: 'CONFIRMED' },
+      });
+      assert.equal(
+        activity.filter((entry) => entry.id.startsWith('exchange-')).length,
+        confirmed.length,
+      );
+      assert.ok(
+        activity.some(
+          (entry) =>
+            entry.action === 'Bought credits' && entry.creditUnits === 100,
+        ),
+      );
+      assert.ok(
+        activity.some(
+          (entry) =>
+            entry.action === 'Sold credits' && entry.debitUnits === 100,
+        ),
+      );
+      assert.ok(
+        activity.some(
+          (entry) =>
+            entry.action === 'Initial CHARM deposit' &&
+            entry.creditUnits === 1000,
+        ),
+      );
+      assert.ok(
+        activity.some(
+          (entry) =>
+            entry.action === 'Enter the Maw · Spin' &&
+            entry.debitUnits === 1000,
+        ),
+      );
+      assert.ok(
+        activity.some(
+          (entry) =>
+            entry.id === 'quiz-' + quizId &&
+            entry.debitUnits === 1000 &&
+            entry.creditUnits === 2500,
+        ),
+      );
+      assert.ok(
+        activity.some(
+          (entry) =>
+            entry.id === 'quiz-' + highBet.id &&
+            entry.debitUnits === 10_000 &&
+            entry.creditUnits === 0 &&
+            !entry.inProgress,
+        ),
+      );
+      assert.ok(
+        activity.every(
+          (entry, index) =>
+            index === 0 || activity[index - 1].startedAt >= entry.startedAt,
+        ),
+      );
+      assert.equal(
+        await mawExchangeView(owner),
+        null,
+        'Non-owner cannot read real activity',
+      );
       console.log('InSquigniation Real Credits PostgreSQL fixture: PASS');
     } finally {
       globalThis.fetch = originalFetch;
