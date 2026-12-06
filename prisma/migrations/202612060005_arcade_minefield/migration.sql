@@ -28,3 +28,8 @@ CREATE INDEX "ArcadeMinefieldRound_ownerId_practice_createdAt_idx"
 
 CREATE UNIQUE INDEX "ArcadeMinefieldRound_active_owner_mode_key"
   ON "ArcadeMinefieldRound"("ownerId", "practice") WHERE "closedAt" IS NULL;
+
+ALTER TABLE "ArcadePracticeEntry"
+  DROP CONSTRAINT "ArcadePracticeEntry_kind_check",
+  ADD CONSTRAINT "ArcadePracticeEntry_kind_check"
+    CHECK ("kind" IN ('FUND', 'SPIN', 'MINE_ENTRY', 'MINE_PAY'));
