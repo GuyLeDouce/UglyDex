@@ -33,7 +33,8 @@ export function MawNudgePreview({
     const start = () => {
       if (disposed) return;
       try {
-        if (!browser.UglyDexMawNudgeMount) throw Error('Maw client unavailable');
+        if (!browser.UglyDexMawNudgeMount)
+          throw Error('Maw client unavailable');
         unmount = browser.UglyDexMawNudgeMount(target, persistent, rehearsal);
       } catch {
         setFailed(true);
