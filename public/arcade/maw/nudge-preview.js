@@ -164,123 +164,359 @@
     };
   })();
 
+  const symbols = [
+    ['Ugly Cap #210', '210', '#b4c496'],
+    ['Bandana #212', '212', '#c5b2d1'],
+    ['Space Cowboy #2748', '2748', '#e5bd9c'],
+    ['3D Specs #328', '328', '#a8c7bf'],
+    ['Beige Half Cut #1497', '1497', '#e4c17d'],
+    ['Mutation Wild', 'wild', '#553e5b'],
+    ['Maw Wild', 'maw', '#54405f'],
+    ['Portal Arrow', 'scatter', '#54405f'],
+  ];
+  const opening = [
+    [0, 2, 1, 3],
+    [3, 1, 5, 2],
+    [1, 4, 0, 2],
+    [5, 0, 3, 1],
+    [4, 3, 2, 0],
+  ];
+  const format = (value) =>
+    value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+
   window.UglyDexMawNudgeMount = function (host) {
     const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     const template = document.createElement('template');
-    template.innerHTML =
-      '<style>\n*{box-sizing:border-box}:host{display:block;margin:0;background:#140e1c;color:#f8e8ed;font:16px system-ui,sans-serif}.wrap{max-width:720px;margin:auto;padding:16px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.top a{color:#f5b397;text-decoration:none}.tag{font-size:11px;letter-spacing:1px;color:#e1c5ec}.cab{margin-top:16px;border:2px solid #765174;border-radius:20px;background:linear-gradient(150deg,#38283c,#191220);box-shadow:0 12px 40px #0008;overflow:hidden}.hero{text-align:center;padding:16px;background:radial-gradient(ellipse,#5a2853,#211728);border-bottom:1px solid #805a69}.hero h1{margin:0;font-size:clamp(25px,6vw,42px);letter-spacing:-1px;color:#ffce80}.hero p{margin:4px 0;font-size:13px;color:#e9c5e7}.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:10px;background:#100c16}.reel{display:grid;gap:4px}.cell{aspect-ratio:1;position:relative;min-width:0;display:grid;place-items:center;overflow:hidden;border:1px solid #614864;border-radius:7px;background:#40334a}.cell img{width:100%;height:100%;object-fit:contain;display:block}.cell.gold{border:2px solid #ffd477;background:#6f4a1d;box-shadow:inset 0 0 13px #eeb73e80}.cell.win{outline:2px solid #f5d9a0;outline-offset:-3px}.mult{position:absolute;bottom:2px;right:2px;padding:2px 5px;background:#21130a;color:#ffe797;border-radius:5px;font-weight:900;font-size:clamp(10px,2.8vw,19px)}.arrow{font-size:clamp(18px,8vw,48px);color:#d8abff;font-weight:900}.meters{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#57415b}.meter{padding:12px 16px;background:#241a2e}.meter small{display:block;color:#d1b4d2;font-size:11px;letter-spacing:1px}.meter strong{display:block;font-size:24px;color:#ffe1a6;font-variant-numeric:tabular-nums}.status{min-height:48px;padding:12px 16px;color:#e5cde8;background:#2d2037;font-size:14px}.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;flex-wrap:wrap}.controls button{font:inherit;color:#fff;background:#513656;border:1px solid #b189b5;border-radius:10px;padding:12px 20px;font-weight:800;cursor:pointer}.controls #spin{background:#d9ac59;color:#26160d;border-color:#fce3a8;flex:1;min-width:110px}.controls button:disabled{opacity:.45;cursor:default}.mode{display:flex;align-items:center;gap:8px;font-size:13px}.mode input{width:20px;height:20px;accent-color:#f2c06c}.rules{padding:14px 18px;border-top:1px solid #634766;color:#dfc8e2;font-size:13px;line-height:1.55}.rules summary{cursor:pointer;font-weight:800;color:#f5d5a0}.rules p{margin:9px 0}.pay{width:100%;border-collapse:collapse}.pay td,.pay th{padding:5px;text-align:right;border-bottom:1px solid #4e3a53}.pay td:first-child,.pay th:first-child{text-align:left}.note{font-size:12px;color:#c2afc7;line-height:1.5}@media(prefers-reduced-motion:no-preference){.cell{animation:land .22s ease-out}@keyframes land{from{opacity:.45;transform:translateY(-8px)}to{opacity:1;transform:none}}}\n</style><main class="wrap"><header class="top"><a href="/arcade/enter-the-maw">‹ Classic Enter The Maw</a><span class="tag">UGLY LABS · FREE PRACTICE · NO VALUE</span><a href="/arcade">Arcade lobby</a></header><section class="cab" aria-label="Enter The Maw Nudge practice game"><div class="hero"><h1>ENTER THE MAW</h1><p>MAW NUDGE · 40 PAYLINES · PRACTICE PREVIEW</p></div><div class="board" id="board" aria-label="Five reels, four rows"></div><div class="meters"><div class="meter"><small>ROUND SCORE</small><strong id="total">0</strong></div><div class="meter"><small>RESPINS</small><strong id="count">0</strong></div></div><div id="status" class="status" role="status" aria-live="polite">Press Spin to explore the new mechanic.</div><div class="controls"><label class="mode"><input id="overdrive" type="checkbox"> Maw Overdrive</label><button id="spin">SPIN</button><button id="next" disabled>Next respin</button></div><details class="rules"><summary>Rules &amp; practice paytable</summary><p>Match three or more Squigs from left to right on one of 40 original paylines. Mutation Wild substitutes for any regular Squig. Maw Wilds appear on reels 2–4; only the largest Maw Wild multiplier on a winning line applies.</p><p>Two Maw Wilds trigger the feature. Existing Maw Wilds move down one row while other cells refresh. A portal arrow on reel five gathers all Maw Wilds at the top of their respective reels. The feature ends when no Maw Wild remains, the 4,444-point cap is reached, or 60 respins have completed.</p><p>Standard wild multipliers: 1×, 2×, 3×, 5×, 10×, 15×, 25×. Overdrive: 50×, 100×, 500×, 1,000×. Both modes are free to explore. Probabilities and payout values are provisional original design choices, not verified against Star Nudge or calibrated for RTP.</p><table class="pay"><thead><tr><th>Symbol</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody id="pay"></tbody></table><p>Displayed paytable values are divided by 40 per line, then multiplied by the highest matching wild multiplier and rounded to two decimals. Round score is capped at 4,444 practice points.</p></details></section><p class="note">No wallet, bets, balances, CHARM, prizes, cash-out, purchases or persistent scores. This is a standalone gameplay prototype; the existing game and ledger are unchanged.</p></main>';
+    template.innerHTML = `
+      <link rel="stylesheet" href="/arcade/maw/original.css">
+      <link rel="stylesheet" href="/arcade/maw/nudge.css">
+      <div class="maw-root nudge">
+        <nav class="mawtools" aria-label="Maw navigation">
+          <a href="/arcade/enter-the-maw">‹ Classic Maw</a>
+          <a href="/arcade">Arcade lobby</a>
+          <button type="button" id="sound" aria-label="Game sound" aria-pressed="false">♫</button>
+        </nav>
+        <div class="scene" aria-label="Ugly City skyline">
+          <div class="sceneart"></div>
+          <div class="scenecontent">
+            <div class="eyebrow peach">UGLY ARCADE</div>
+            <h2>ENTER THE <em>MAW</em></h2>
+            <p>Nudge Edition</p>
+          </div>
+        </div>
+        <section class="cabinet" aria-label="The Maw Machine">
+          <div class="marquee">
+            <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
+            <strong>THE MAW MACHINE</strong>
+            <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
+          </div>
+          <div class="playfield">
+            <div class="reelbox" id="board" role="img" aria-label="Five reels, four rows"></div>
+            <div id="effect" class="nudge-effect" aria-hidden="true" hidden>
+              <img src="/arcade/maw.webp" alt="">
+              <strong id="effectText"></strong>
+            </div>
+          </div>
+          <div class="ticker" id="status" role="status">Ready to spin.</div>
+          <div class="console">
+            <div class="stats">
+              <div><span>Round score</span><strong id="total">0</strong></div>
+              <div><span>Last spin</span><strong id="last">0</strong></div>
+              <div><span>Respins</span><strong id="count">0</strong></div>
+            </div>
+            <div class="controlrow">
+              <button type="button" id="spin">↻ <span id="spinText">SPIN</span></button>
+              <label class="nudge-mode"><input id="overdrive" type="checkbox"> Maw Overdrive</label>
+            </div>
+          </div>
+        </section>
+        <details class="guide nudge-rules">
+          <summary>Rules &amp; paytable</summary>
+          <p>Match three or more Squigs from left to right on any of 40 paylines. Mutation Wild substitutes for regular Squigs. Only the largest Maw Wild multiplier applies to each line.</p>
+          <p>Two Maw Wilds start automatic respins. Maw Wilds on reels 2–4 move down a row each time. A Portal Arrow on reel five moves them to the top. Respins end when the Maw Wilds run out, at 60 respins or at the 4,444-point round cap.</p>
+          <p>Standard Maw Wilds range from 1× to 25×. Overdrive ranges from 50× to 1,000×. Points per line use the table value divided by 40, multiplied by the highest matching wild multiplier, then rounded to two decimals.</p>
+          <table>
+            <thead><tr><th scope="col">Squig</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th></tr></thead>
+            <tbody id="pay"></tbody>
+          </table>
+        </details>
+        <footer><span>Free practice · No-value points</span></footer>
+      </div>`;
     root.replaceChildren(template.content.cloneNode(true));
 
-    const names = [
-      'Ugly Cap',
-      'Bandana',
-      'Space Cowboy',
-      '3D Specs',
-      'Beige Half Cut',
-      'Mutation Wild',
-      'Maw Wild',
-      'Portal Arrow',
-    ];
-    const files = ['210', '212', '2748', '328', '1497', 'wild', 'maw'];
     const $ = (id) => root.getElementById(id);
-    let outcome = null,
-      step = 0;
-    function paint(frame) {
-      const win = new Set(
-        frame.wins.flatMap((w) => w.cells.map((c) => c.join(','))),
-      );
-      $('board').replaceChildren(
-        ...frame.board.map((col, c) => {
-          const reel = document.createElement('div');
-          reel.className = 'reel';
-          for (const [r, s] of col.entries()) {
-            const cell = document.createElement('div');
-            cell.className =
-              'cell' +
-              (s.id === 6 ? ' gold' : '') +
-              (win.has(c + ',' + r) ? ' win' : '');
-            if (s.id === 7) {
-              cell.textContent = '↑';
-              cell.classList.add('arrow');
-              cell.setAttribute('aria-label', 'Portal Arrow');
-            } else {
-              const img = document.createElement('img');
-              img.src = '/arcade/' + files[s.id] + '.webp';
-              img.alt = names[s.id];
-              cell.append(img);
-            }
-            if (s.id === 6) {
-              const m = document.createElement('span');
-              m.className = 'mult';
-              m.textContent = s.mult + '×';
-              cell.append(m);
-            }
-            reel.append(cell);
-          }
-          return reel;
-        }),
-      );
-      $('total').textContent = frame.total.toLocaleString('en-US', {
-        maximumFractionDigits: 2,
-      });
-      $('count').textContent = step;
-    }
-    function reveal() {
-      const frame = outcome.frames[step];
-      paint(frame);
-      const more = step + 1 < outcome.frames.length;
-      $('next').disabled = !more;
-      $('spin').disabled = more;
-      $('overdrive').disabled = more;
-      const msg =
-        step === 0
-          ? outcome.feature
-            ? 'MAW NUDGE triggered!'
-            : 'Base spin complete.'
-          : frame.arrow
-            ? 'Portal reset — Maw Wilds return to the top.'
-            : 'Maw Wilds nudge down.';
-      $('status').textContent =
-        msg +
-        ' +' +
-        frame.amount.toLocaleString('en-US') +
-        ' practice points.' +
-        (more
-          ? ' Continue with Next respin.'
-          : outcome.capped
-            ? ' Round cap reached.'
-            : outcome.limit
-              ? ' Respin safety limit reached.'
-              : ' Round complete.');
-    }
-    $('spin').onclick = () => {
-      outcome = MawNudge.round($('overdrive').checked);
-      step = 0;
-      reveal();
+    const cabinet = root.querySelector('.cabinet');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const intervals = new Set();
+    let disposed = false;
+    let timer;
+    let finishPause;
+    let audio;
+    let busy = false;
+
+    const message = (text) => {
+      $('status').textContent = text;
     };
-    $('next').onclick = () => {
-      if (outcome && step + 1 < outcome.frames.length) {
-        step++;
-        reveal();
+    const pause = (ms) =>
+      new Promise((resolve) => {
+        finishPause = resolve;
+        timer = window.setTimeout(() => {
+          finishPause = undefined;
+          resolve(true);
+        }, ms);
+      });
+
+    function tile({ id, mult }) {
+      const [name, file, background] = symbols[id];
+      const node = document.createElement('div');
+      const image = new Image();
+      node.className = 'tile';
+      node.style.setProperty('--bg', background);
+      image.src = '/arcade/' + file + '.webp';
+      image.alt = name;
+      node.append(image);
+      if (id === 4) node.classList.add('legend');
+      if (id >= MawNudge.WILD) node.classList.add('special');
+      if (id === MawNudge.GOLD || id === MawNudge.ARROW) {
+        const badge = document.createElement('span');
+        badge.className = 'nudge-badge';
+        badge.textContent = id === MawNudge.GOLD ? mult + '×' : '↑';
+        node.classList.add(id === MawNudge.GOLD ? 'nudge-wild' : 'nudge-arrow');
+        node.append(badge);
+      }
+      return node;
+    }
+
+    const reels = opening.map((column) => {
+      const reel = document.createElement('div');
+      reel.className = 'reel';
+      reel.append(...column.map((id) => tile({ id })));
+      return reel;
+    });
+    $('board').append(...reels);
+
+    $('sound').onclick = async () => {
+      const button = $('sound');
+      button.disabled = true;
+      try {
+        const Context = window.AudioContext || window.webkitAudioContext;
+        if (!Context) throw Error('Audio unavailable');
+        audio ||= new Context();
+        if (button.getAttribute('aria-pressed') === 'true') {
+          await audio.suspend();
+        } else {
+          await audio.resume();
+        }
+        button.setAttribute('aria-pressed', String(audio.state === 'running'));
+      } catch {
+        button.setAttribute('aria-pressed', 'false');
+      } finally {
+        button.disabled = false;
       }
     };
+
+    function tone(hz, seconds, wave, endPitch = hz, delay = 0) {
+      if (audio?.state !== 'running') return;
+      const start = audio.currentTime + delay;
+      const oscillator = audio.createOscillator();
+      const volume = audio.createGain();
+      oscillator.type = wave;
+      oscillator.frequency.setValueAtTime(hz, start);
+      oscillator.frequency.exponentialRampToValueAtTime(
+        endPitch,
+        start + seconds,
+      );
+      volume.gain.setValueAtTime(0.0001, start);
+      volume.gain.exponentialRampToValueAtTime(0.075, start + 0.009);
+      volume.gain.exponentialRampToValueAtTime(0.0001, start + seconds);
+      oscillator.connect(volume).connect(audio.destination);
+      oscillator.start(start);
+      oscillator.stop(start + seconds);
+    }
+
+    async function roll(board, reduced) {
+      // Classic Maw rolls the portrait tiles and stops each reel left to right.
+      const stops = reels.map((reel, column) => {
+        reel.classList.add('rolling');
+        if (reduced) return null;
+        let frame = column;
+        const id = window.setInterval(() => {
+          frame++;
+          reel.replaceChildren(
+            ...opening[column].map((_, row) =>
+              tile({ id: (frame * 3 + row + column) % 6 }),
+            ),
+          );
+        }, 95);
+        intervals.add(id);
+        return id;
+      });
+      tone(185, 0.2, 'sine', 370);
+      if (!(await pause(reduced ? 40 : 350))) return false;
+      for (const [column, reel] of reels.entries()) {
+        window.clearInterval(stops[column]);
+        intervals.delete(stops[column]);
+        reel.replaceChildren(...board[column].map(tile));
+        reel.classList.remove('rolling');
+        tone(415, 0.06, 'triangle', 290);
+        if (!(await pause(reduced ? 10 : 115))) return false;
+      }
+      return true;
+    }
+
+    function paint(frame, step) {
+      for (const reel of reels) {
+        for (const cell of reel.children) cell.classList.remove('win');
+      }
+      for (const win of frame.wins) {
+        for (const [column, row] of win.cells) {
+          reels[column].children[row].classList.add('win');
+        }
+      }
+      $('board').setAttribute(
+        'aria-label',
+        frame.board
+          .map(
+            (column, index) =>
+              'Reel ' +
+              (index + 1) +
+              ': ' +
+              column
+                .map(
+                  ({ id, mult }) =>
+                    symbols[id][0] +
+                    (id === MawNudge.GOLD ? ' ' + mult + '×' : ''),
+                )
+                .join(', '),
+          )
+          .join('. '),
+      );
+      $('total').textContent = format(frame.total);
+      $('last').textContent = format(frame.amount);
+      $('count').textContent = step;
+    }
+
+    async function reveal(title, effect, reduced) {
+      const layer = $('effect');
+      $('effectText').textContent = title;
+      layer.dataset.scene = effect;
+      layer.hidden = false;
+      tone(98, 0.3, 'triangle', 62);
+      tone(effect === 'portal' ? 698 : 523, 0.24, 'sine', 784, 0.08);
+      const active = await pause(reduced ? 180 : 530);
+      layer.hidden = true;
+      return active;
+    }
+
+    async function nudge(previous, frame, reduced) {
+      message(
+        frame.arrow
+          ? 'Portal Arrow · Maw Wilds return to the top'
+          : 'Maw Wilds nudge down one row…',
+      );
+      if (!reduced) {
+        previous.board.forEach((column, x) => {
+          column.forEach(({ id }, y) => {
+            if (id === MawNudge.GOLD)
+              reels[x].children[y].classList.add('nudging');
+          });
+        });
+      }
+      tone(262, 0.2, 'triangle', 175);
+      if (!(await pause(reduced ? 45 : 265))) return false;
+      frame.board.forEach((column, x) =>
+        reels[x].replaceChildren(...column.map(tile)),
+      );
+      return !frame.arrow || (await reveal('PORTAL RESET', 'portal', reduced));
+    }
+
+    $('spin').onclick = async () => {
+      if (busy || disposed) return;
+      busy = true;
+      const overdrive = $('overdrive');
+      const reduced = reducedMotion.matches;
+      $('spin').disabled = overdrive.disabled = true;
+      $('board').setAttribute('aria-busy', 'true');
+      $('spinText').textContent = 'SPINNING';
+      message('Reels in motion…');
+      $('total').textContent = '0';
+      $('last').textContent = '—';
+      $('count').textContent = '0';
+      try {
+        const round = MawNudge.round(overdrive.checked);
+        if (!(await roll(round.frames[0].board, reduced))) return;
+        paint(round.frames[0], 0);
+        if (round.feature) {
+          cabinet.classList.add('nudge-active');
+          message('Maw Nudge triggered · Automatic respins');
+          if (!(await reveal('MAW NUDGE', 'trigger', reduced))) return;
+        }
+        for (let step = 1; step < round.frames.length; step++) {
+          const frame = round.frames[step];
+          if (!(await nudge(round.frames[step - 1], frame, reduced))) return;
+          paint(frame, step);
+          message(
+            (frame.arrow ? 'Portal reset' : 'Respin ' + step) +
+              ' · +' +
+              format(frame.amount) +
+              ' practice points',
+          );
+          if (
+            step < round.frames.length - 1 &&
+            !(await pause(reduced ? 90 : 270))
+          )
+            return;
+        }
+        const ending = round.capped
+          ? 'Round cap reached'
+          : round.limit
+            ? 'Respin limit reached'
+            : round.feature
+              ? 'Maw Nudge complete'
+              : 'Spin complete';
+        message(ending + ' · ' + format(round.total) + ' practice points');
+        if (round.total > 0) {
+          tone(523, 0.2, 'triangle');
+          tone(784, 0.22, 'triangle', 784, 0.09);
+        }
+      } catch {
+        message('The spin could not finish. Press Spin to try again.');
+      } finally {
+        for (const id of intervals) window.clearInterval(id);
+        intervals.clear();
+        if (!disposed) {
+          reels.forEach((reel) => reel.classList.remove('rolling'));
+          cabinet.classList.remove('nudge-active');
+          $('board').removeAttribute('aria-busy');
+          $('spin').disabled = overdrive.disabled = false;
+          $('spinText').textContent = 'SPIN';
+        }
+        busy = false;
+      }
+    };
+
     for (const [id, row] of MawNudge.pay.entries()) {
       const tr = document.createElement('tr');
-      for (const v of [names[id], ...row]) {
+      const label = document.createElement('th');
+      label.scope = 'row';
+      label.textContent = symbols[id][0];
+      tr.append(label);
+      for (const value of row) {
         const td = document.createElement('td');
-        td.textContent = v;
+        td.textContent = value;
         tr.append(td);
       }
       $('pay').append(tr);
     }
-    paint({
-      board: Array.from({ length: 5 }, (_, c) =>
-        Array.from({ length: 4 }, (_, r) => ({ id: (c + r) % 5, mult: 1 })),
-      ),
-      wins: [],
-      total: 0,
-    });
 
-    return () => root.replaceChildren();
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      for (const id of intervals) window.clearInterval(id);
+      intervals.clear();
+      finishPause?.(false);
+      audio?.close().catch(() => {});
+      root.replaceChildren();
+    };
   };
 })();
