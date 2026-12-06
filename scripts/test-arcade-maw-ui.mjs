@@ -3,6 +3,29 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { mawRound, roundCost } from '../public/arcade/maw/engine.js';
+
+function fixturePortals(portalBoost) {
+  let tiles = 0;
+  let regular = 0;
+  const picks = [5, 34, 58, 79, 94];
+  return mawRound(
+    (max) =>
+      max === 1000
+        ? tiles++ < 3
+          ? 970
+          : 500
+        : max === 100
+          ? picks[regular++ % 5]
+          : 0,
+    { portalBoost },
+  );
+}
+assert.equal(fixturePortals(false).frames[0].portals, 0);
+assert.equal(fixturePortals(true).frames[0].portals, 3);
+assert.equal(fixturePortals(true).feature, true);
+assert.equal(roundCost(25, { portalBoost: true }), 3125);
+assert.equal(roundCost(25, { portalBoost: true, buyBonus: true }), 75000);
 
 const assets = resolve('public/arcade');
 const grid = [
@@ -508,6 +531,152 @@ try {
   assert.deepEqual(gameErrors, []);
   console.log(
     'Unified Maw fixture: PASS (classic reels, gravity and ladder, Maw Wild nudges, Portal reset, Feeding Frenzy, five free spins, one bet, win review and cleanup)',
+  );
+
+  const controls = await browser.newPage({
+    viewport: { width: 320, height: 844 },
+    reducedMotion: 'reduce',
+  });
+  controls.on('pageerror', (error) => gameErrors.push(error.message));
+  controls.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/'))
+      gameApiRequests.push(request.url());
+  });
+  await controls.addInitScript(() => {
+    let state = 35;
+    crypto.getRandomValues = (values) => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      values[0] = state;
+      return values;
+    };
+  });
+  const cabinetUrl = 'http://127.0.0.1:' + server.address().port + '/maw';
+  await controls.goto(cabinetUrl);
+  await controls
+    .getByRole('status')
+    .filter({ hasText: 'Ready to spin' })
+    .waitFor();
+  assert(
+    await controls
+      .locator('.maw-root')
+      .evaluate((cabinet) => cabinet.scrollWidth <= cabinet.clientWidth + 1),
+  );
+  await controls.getByRole('button', { name: 'Decrease bet' }).click();
+  assert.equal(await controls.getByLabel('Bet size').inputValue(), '10');
+  await controls.getByRole('button', { name: 'Increase bet' }).click();
+  assert.equal(await controls.getByLabel('Bet size').inputValue(), '25');
+  await controls.getByRole('button', { name: 'Decrease bet' }).click();
+  await controls.getByRole('checkbox', { name: /Portal Boost/ }).check();
+  assert.equal(await controls.locator('#spinCost').innerText(), '12.5 credits');
+  assert.match(await controls.locator('#buyPrice').innerText(), /^300 credits/);
+  await controls.locator('#buyBonus').click();
+  await controls.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal(await controls.locator('#balance').innerText(), '1,000');
+  await controls.evaluate(() => {
+    const root = document.getElementById('host').shadowRoot;
+    const layer = root.getElementById('bigWin');
+    const observer = new MutationObserver(() => {
+      if (layer.hidden) return;
+      window.mawBigWin = [
+        layer.dataset.tier,
+        root.getElementById('bigWinTitle').textContent,
+        root.getElementById('bigWinAmount').textContent,
+      ];
+      observer.disconnect();
+    });
+    observer.observe(layer, { attributes: true });
+  });
+  await controls.locator('#buyBonus').click();
+  await controls.getByRole('button', { name: 'Buy for 300 credits' }).click();
+  assert.equal(await controls.locator('#balance').innerText(), '700');
+  await controls
+    .getByRole('status')
+    .filter({ hasText: 'Feeding Frenzy complete · Bonus cost 300 · Won 308.5' })
+    .waitFor();
+  assert.deepEqual(await controls.evaluate(() => window.mawBigWin), [
+    'mega',
+    'MEGA WIN',
+    '308.5',
+  ]);
+  assert.equal(await controls.locator('#balance').innerText(), '1,008.5');
+
+  const automatic = await browser.newPage({ reducedMotion: 'reduce' });
+  automatic.on('pageerror', (error) => gameErrors.push(error.message));
+  await automatic.addInitScript(() => {
+    const draws = [500, 10, 500, 40, 500, 55, 500, 75, 500, 95];
+    let step = 0;
+    crypto.getRandomValues = (values) => {
+      values[0] = draws[step++ % draws.length];
+      return values;
+    };
+  });
+  await automatic.goto(cabinetUrl);
+  await automatic.getByLabel('Bet size').selectOption('5');
+  await automatic.getByRole('checkbox', { name: /Portal Boost/ }).check();
+  assert.deepEqual(
+    await automatic
+      .getByLabel('Auto-spins')
+      .locator('option')
+      .allTextContents(),
+    ['10', '20', '50', '100'],
+  );
+  const automaticBalance = automatic.locator('#balance');
+  const startAuto = automatic.getByRole('button', {
+    name: 'Start',
+    exact: true,
+  });
+  const stopAuto = automatic.getByRole('button', { name: /Stop ·/ });
+  await startAuto.click();
+  await stopAuto.waitFor();
+  assert(await automatic.getByLabel('Bet size').isDisabled());
+  await startAuto.waitFor();
+  assert.equal(
+    await automaticBalance.innerText(),
+    '937.5',
+    'Ten boosted rounds cost exactly 62.5',
+  );
+  await automatic.getByLabel('Auto-spins').selectOption('20');
+  await startAuto.click();
+  await stopAuto.click();
+  await startAuto.waitFor();
+  assert.equal(
+    await automaticBalance.innerText(),
+    '931.25',
+    'Stop settles the current spin and prevents the next charge',
+  );
+  await automatic.getByLabel('Bet size').selectOption('250');
+  await automatic.getByLabel('Auto-spins').selectOption('100');
+  await startAuto.click();
+  await startAuto.waitFor();
+  assert.equal(
+    await automaticBalance.innerText(),
+    '306.25',
+    'Auto stops before an unaffordable stake',
+  );
+  assert(await startAuto.isDisabled());
+  await automatic.reload();
+  await automatic.getByLabel('Bet size').selectOption('5');
+  await automatic.getByLabel('Auto-spins').selectOption('50');
+  await startAuto.click();
+  await automatic.evaluate(() => {
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => true,
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await startAuto.waitFor();
+  await automatic.locator('#board[aria-busy]').waitFor({ state: 'detached' });
+  assert.equal(
+    await automaticBalance.innerText(),
+    '995',
+    'A hidden tab settles the current round and stops auto-spin',
+  );
+  assert(await startAuto.isDisabled());
+  assert.deepEqual(gameErrors, []);
+  assert.deepEqual(gameApiRequests, []);
+  console.log(
+    'Maw controls fixture: PASS (stake steps, boosted odds and pricing, bonus buy and cancel, big-win tier, auto count, stop and balance limits)',
   );
 } finally {
   await browser?.close();

@@ -18,7 +18,22 @@ export const maxBonusMultiplier = 12;
 export const maxCascades = 6;
 export const maxNudges = 10;
 export const winCap = 4_444;
+export const portalBoostPercent = 25;
+export const bonusBuyMultiple = 30;
+export const portalWeight = 20;
+export const boostedPortalWeight = 40;
 const weights = [25, 22, 20, 18, 15];
+
+export function roundCost(bet, { portalBoost = false, buyBonus = false } = {}) {
+  return (
+    bet *
+    (buyBonus
+      ? bonusBuyMultiple * 100
+      : portalBoost
+        ? 100 + portalBoostPercent
+        : 100)
+  );
+}
 
 export function secureDraw(max) {
   const sample = new Uint32Array(1);
@@ -29,7 +44,7 @@ export function secureDraw(max) {
   return sample[0] % max;
 }
 
-function symbol(column, draw, nudge = false) {
+function symbol(column, draw, nudge, boost) {
   const roll = draw(1000);
   if (column >= 1 && column <= 3 && roll < (nudge ? 38 : 15)) {
     const gold = draw(100);
@@ -38,8 +53,9 @@ function symbol(column, draw, nudge = false) {
     return { id: GOLD, mult };
   }
   if (nudge && column === 4 && roll < 45) return { id: ARROW };
-  if (roll >= 980) return { id: PORTAL };
-  if (roll >= 972) return { id: WILD };
+  const portalStart = 1000 - (boost ? boostedPortalWeight : portalWeight);
+  if (roll >= portalStart) return { id: PORTAL };
+  if (roll >= portalStart - 8) return { id: WILD };
   let pick = draw(100);
   for (const [id, weight] of weights.entries()) {
     if (pick < weight) return { id };
@@ -101,25 +117,28 @@ function groups(board, cascadeMult, bonusMult) {
   });
 }
 
-function refill(board, cleared, draw) {
+function refill(board, cleared, nextSymbol) {
   const rowsByColumn = board.map(() => new Set());
   for (const [x, y] of cleared) rowsByColumn[x].add(y);
   return board.map((column, x) => [
-    ...Array.from({ length: rowsByColumn[x].size }, () => symbol(x, draw)),
+    ...Array.from({ length: rowsByColumn[x].size }, () => nextSymbol(x)),
     ...column.filter((_, y) => !rowsByColumn[x].has(y)),
   ]);
 }
 
-function nudgeBoard(previous, draw) {
+function nudgeBoard(previous, nextSymbol) {
   return previous.map((column, x) =>
     column.map((_, y) => {
       const held = column[y - 1];
-      return held?.id === GOLD ? held : symbol(x, draw, true);
+      return held?.id === GOLD ? held : nextSymbol(x, true);
     }),
   );
 }
 
-export function mawRound(draw = secureDraw) {
+export function mawRound(
+  draw = secureDraw,
+  { portalBoost = false, buyBonus = false } = {},
+) {
   const frames = [];
   const maxCents = winCap * 100;
   let total = 0;
@@ -162,8 +181,10 @@ export function mawRound(draw = secureDraw) {
   }
 
   function spin(freeSpin = 0) {
+    const nextSymbol = (column, nudge = false) =>
+      symbol(column, draw, nudge, portalBoost && !freeSpin);
     const rollBoard = Array.from({ length: 5 }, (_, x) =>
-      Array.from({ length: 4 }, () => symbol(x, draw)),
+      Array.from({ length: 4 }, () => nextSymbol(x)),
     );
     // Feeding Frenzy transforms one of the three inner reels on the opening
     // free spin. Mutation Wilds clear like other winning symbols after that.
@@ -188,12 +209,12 @@ export function mawRound(draw = secureDraw) {
         .flatMap(({ cells }) => cells)
         .filter(([x, y]) => board[x][y].id !== GOLD);
       if (!cleared.length || total >= maxCents || chain === maxCascades) break;
-      board = refill(board, cleared, draw);
+      board = refill(board, cleared, nextSymbol);
     }
 
     if (board.flat().filter(({ id }) => id === GOLD).length < 2) return;
     for (let nudge = 1; nudge <= maxNudges && total < maxCents; nudge++) {
-      const landed = nudgeBoard(board, draw);
+      const landed = nudgeBoard(board, nextSymbol);
       const beforePortal =
         landed[4].some(({ id }) => id === ARROW) &&
         landed.some((column) => column.some(({ id }) => id === GOLD))
@@ -210,8 +231,8 @@ export function mawRound(draw = secureDraw) {
     }
   }
 
-  spin();
-  if (bonusQueued && total < maxCents) {
+  if (!buyBonus) spin();
+  if ((buyBonus || bonusQueued) && total < maxCents) {
     feature = true;
     for (let i = 1; i <= bonusSpins && total < maxCents; i++) spin(i);
   }
@@ -219,6 +240,7 @@ export function mawRound(draw = secureDraw) {
     frames,
     total: total / 100,
     feature,
+    boughtBonus: buyBonus,
     nudged,
     capped: total >= maxCents,
   };
