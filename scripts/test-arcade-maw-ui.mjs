@@ -423,8 +423,12 @@ try {
     );
   }
   await nudge.setViewportSize({ width: 390, height: 844 });
+  await nudge.getByLabel('Bet size').selectOption('50');
   await nudge.getByRole('checkbox', { name: 'Maw Overdrive' }).check();
   await nudge.locator('#spin').click();
+  assert.equal(await nudge.locator('#stake').innerText(), '50');
+  assert.equal(await nudge.locator('#balance').innerText(), '950');
+  assert(await nudge.getByLabel('Bet size').isDisabled());
   assert.equal(await nudge.locator('.reel.rolling').count(), 5);
   assert(await nudge.locator('#spin').isDisabled());
   await nudge.waitForFunction(() => {
@@ -435,6 +439,22 @@ try {
       reels.at(-1).classList.contains('rolling')
     );
   });
+  await nudge.locator('#payline').waitFor({ state: 'visible' });
+  assert.match(
+    await nudge.locator('#lineDetail').innerText(),
+    /Base spin · Line \d+ · \d matched/,
+  );
+  assert(
+    await nudge.locator('#payline').evaluate((canvas) =>
+      canvas
+        .getContext('2d')
+        .getImageData(0, 0, canvas.width, canvas.height)
+        .data.some((value, index) => index % 4 === 3 && value > 0),
+    ),
+  );
+  await nudge.locator('.tile.clearing').first().waitFor({ state: 'visible' });
+  assert.equal(await nudge.locator('.tile.held-wild').count(), 2);
+  await nudge.locator('.tile.landing').first().waitFor({ state: 'visible' });
   await nudge
     .getByText('PORTAL RESET', { exact: true })
     .waitFor({ state: 'visible' });
@@ -444,14 +464,30 @@ try {
     .waitFor();
   assert(Number(await nudge.locator('#count').innerText()) >= 2);
   assert(await nudge.locator('#spin').isEnabled());
+  const meter = async (id) =>
+    Number((await nudge.locator('#' + id).innerText()).replaceAll(',', ''));
+  assert((await meter('total')) > 0);
+  assert.equal(
+    await meter('balance'),
+    Math.round((950 + (await meter('total'))) * 100) / 100,
+  );
+  await nudge.getByRole('button', { name: 'Next winning line' }).click();
+  await nudge.locator('#payline').waitFor({ state: 'visible' });
+  assert.match(
+    await nudge.locator('#lineDetail').innerText(),
+    /Line \d+ · \d matched/,
+  );
   assert.deepEqual(nudgeApiRequests, []);
   assert.deepEqual(nudgeErrors, []);
   await nudge.emulateMedia({ reducedMotion: 'reduce' });
+  await nudge.getByLabel('Bet size').selectOption('10');
   await nudge.locator('#spin').click();
   await nudge
     .getByRole('status')
     .filter({ hasText: 'Spin complete' })
     .waitFor();
+  assert.equal(await meter('stake'), 10);
+  assert.equal(await meter('total'), 252);
   await nudge.locator('#spin').click();
   await nudge.evaluate(() => window.disposeMaw());
   await nudge.waitForFunction(
@@ -459,7 +495,7 @@ try {
   );
   assert.deepEqual(nudgeErrors, []);
   console.log(
-    'Maw Nudge fixture: PASS (original artwork, responsive reels, staggered stops, automatic nudges, Portal reset, reduced motion, teardown)',
+    'Maw Nudge fixture: PASS (practice bets and settlement, paylines, classic reel stops, clear and refill, Portal reset, reduced motion, teardown)',
   );
 } finally {
   await browser?.close();

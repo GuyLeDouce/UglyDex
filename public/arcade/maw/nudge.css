@@ -113,7 +113,64 @@
 
 .nudge .tile.nudging {
   z-index: 4;
-  animation: maw-nudge-drop 265ms cubic-bezier(0.55, 0.06, 0.6, 1) both;
+  animation: maw-nudge-drop 330ms cubic-bezier(0.42, 0.02, 0.35, 1) both;
+}
+
+.nudge .tile.held-wild {
+  z-index: 4;
+  outline: 2px solid #ffd991;
+  outline-offset: -3px;
+}
+
+.nudge .tile.clearing {
+  animation: maw-nudge-clear 320ms ease-in both;
+}
+
+.nudge .tile.clearing::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: linear-gradient(
+    145deg,
+    transparent 28%,
+    #ffc484 49%,
+    transparent 56%
+  );
+  animation: maw-nudge-ember 320ms ease-out both;
+}
+
+.nudge .tile.landing {
+  animation: maw-nudge-land 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nudge .tile.portal-lift {
+  z-index: 4;
+  animation: maw-nudge-rise 480ms cubic-bezier(0.35, 0.08, 0.24, 1) both;
+}
+
+.nudge .nudge-payline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.nudge .nudge-payline[hidden],
+.nudge .nudge-line-review[hidden] {
+  display: none;
+}
+
+.nudge .tile.win img {
+  animation: none;
+}
+
+.nudge .tile.win {
+  outline-width: 3px;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 1px #f39f64;
 }
 
 .nudge .reel.rolling {
@@ -156,8 +213,8 @@
 .nudge .nudge-effect[data-scene='portal'] {
   background: radial-gradient(
     ellipse,
-    #293450f5 2%,
-    #322352bb 38%,
+    #293450d9 2%,
+    #32235270 38%,
     transparent 82%
   );
 }
@@ -192,8 +249,98 @@
   text-transform: uppercase;
 }
 
+.nudge .nudge-meters {
+  gap: 1px;
+  background: #624450;
+  border-bottom: 1px solid #624450;
+}
+
+.nudge .nudge-meters > div {
+  border: 0;
+  border-radius: 0;
+  padding: 8px clamp(5px, 2vw, 16px);
+}
+
+.nudge .stats strong {
+  font-size: clamp(16px, 3.25vw, 28px);
+  font-variant-numeric: tabular-nums;
+}
+
+.nudge .win-meter {
+  background: #37252d;
+}
+
+.nudge .win-meter strong {
+  color: #ffe2a2;
+}
+
+.nudge .has-win .win-meter {
+  background: #4a3030;
+  box-shadow: inset 0 -2px #ffc47d;
+}
+
+.nudge .nudge-payout {
+  padding: 6px 10px;
+  color: #e9d3ce;
+  background: #251d29;
+  border-block: 1px solid #5c4354;
+}
+
+.nudge .nudge-result {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.nudge .nudge-result b {
+  color: #ffd49b;
+  font-variant-numeric: tabular-nums;
+}
+
+.nudge .nudge-line-review {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  color: #ffe8b3;
+  text-align: center;
+  font-size: 13px;
+}
+
+.nudge .nudge-line-review button {
+  height: 32px;
+  border: 1px solid #725667;
+  border-radius: 5px;
+  background: #3a2939;
+  font-size: 20px;
+}
+
 .nudge .controlrow {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+}
+
+.nudge .nudge-stake {
+  display: grid;
+  gap: 2px;
+  color: #f1d5d0;
+  font-size: 12px;
+}
+
+.nudge .nudge-stake select {
+  width: 100%;
+  padding: 4px;
+  border: 1px solid #916477;
+  border-radius: 5px;
+  color: #fff0d0;
+  background: #2a232e;
+  font: inherit;
+  font-weight: 750;
+}
+
+.nudge .ticker {
+  border-radius: 5px;
 }
 
 .nudge .nudge-mode {
@@ -239,6 +386,48 @@
   }
 }
 
+@keyframes maw-nudge-clear {
+  22% {
+    filter: sepia(0.4) brightness(1.28);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8%) scale(0.82);
+  }
+}
+
+@keyframes maw-nudge-ember {
+  from {
+    opacity: 0;
+    transform: translateX(-42%);
+  }
+  45% {
+    opacity: 0.82;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(42%);
+  }
+}
+
+@keyframes maw-nudge-land {
+  from {
+    opacity: 0.2;
+    transform: translateY(-30%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes maw-nudge-rise {
+  to {
+    transform: translateY(calc(var(--portal-shift) * (100% + 3px)));
+    filter: drop-shadow(0 0 7px #c8a8ff);
+  }
+}
+
 @keyframes maw-nudge-reveal {
   from {
     opacity: 0;
@@ -265,5 +454,14 @@
 
   .nudge .nudge-mode {
     font-size: 13px;
+  }
+
+  .nudge .controlrow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  }
+
+  .nudge .nudge-mode {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
   }
 }
