@@ -243,6 +243,12 @@
       return base;
     }
 
+    function showLadder(mult) {
+      ladderNodes.forEach((node, i) =>
+        node.classList.toggle('current', engine.ladder[i] === mult),
+      );
+    }
+
     function showGroup(index, matchingCells = []) {
       resultIndex = index;
       for (const reel of reels) {
@@ -252,11 +258,16 @@
       const current = results[index];
       $('winReview').hidden = !current;
       if (!current) return;
-      const { cells, id, mult, payout, step, frame } = current;
+      const { cells, id, mult, payout, step, frame, bet } = current;
       if (step !== displayedStep) {
         displayBoard(frame.board);
         describeBoard(frame.board);
         displayedStep = step;
+      }
+      if (!busy) {
+        $('stageDetail').textContent = 'Review · ' + caption(frame);
+        $('last').textContent = credits(Math.round(frame.amount * 100) * bet);
+        showLadder(frame.cascadeMult);
       }
       for (const [x, y] of matchingCells)
         reels[x].children[y].classList.add('group-win');
@@ -307,7 +318,7 @@
         const payout = Math.min(remaining, Math.round(win.amount * 100) * bet);
         remaining -= payout;
         if (!payout) continue;
-        results.push({ ...win, payout, step, frame });
+        results.push({ ...win, payout, step, frame, bet });
         if (best === -1 || payout > results[best].payout)
           best = results.length - 1;
       }
@@ -322,12 +333,7 @@
         $('freeLeft').textContent = frame.freeRemaining;
         $('bonusMultiplier').textContent = frame.bonusMult + '×';
       }
-      ladderNodes.forEach((node, i) =>
-        node.classList.toggle(
-          'current',
-          engine.ladder[i] === frame.cascadeMult,
-        ),
-      );
+      showLadder(frame.cascadeMult);
       if (best >= 0) cabinet.classList.add('has-win');
       showGroup(
         best,

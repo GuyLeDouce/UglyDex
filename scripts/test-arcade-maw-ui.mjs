@@ -493,6 +493,11 @@ try {
   });
   await maw.getByRole('button', { name: 'Next winning group' }).click();
   assert.match(await maw.locator('#winDetail').innerText(), /7 × Ugly Cap/);
+  assert.equal(
+    await maw.locator('#stageDetail').innerText(),
+    'Review · Base spin',
+  );
+  assert.equal(await maw.locator('#last').innerText(), '0.2');
   await maw.emulateMedia({ reducedMotion: 'reduce' });
   await maw.locator('#spin').click();
   await maw.evaluate(() => window.disposeMaw());
