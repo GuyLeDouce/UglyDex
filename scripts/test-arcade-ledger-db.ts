@@ -480,6 +480,7 @@ try {
       });
     const uglyBotDiscord = '987654321098765432';
     let treasuryDiscord = uglyBotDiscord;
+    let treasuryLookupId = treasury;
     let remoteOwner = 90;
     let remoteTreasury = 22230;
     let writes = 0;
@@ -513,7 +514,7 @@ try {
               ],
             },
             {
-              id: treasury,
+              id: treasuryLookupId,
               balances: [
                 { currencyId: currency, balance: String(remoteTreasury) },
               ],
@@ -977,6 +978,18 @@ try {
         /payout limit/,
       );
       const initialRemote = remoteTreasury;
+      // A Discord search can lack the bot credential on a legacy account. The
+      // exact DRIP member bound to the wallet still has to match.
+      treasuryDiscord = '777777777777777777';
+      treasuryLookupId = '9'.repeat(24);
+      await refillBudget();
+      await assert.rejects(
+        applyMinefield(pilotAccess, mine),
+        /could not verify both CHARM accounts/,
+      );
+      assert.equal((await minefieldView(pilotAccess, 'real')).balance, 250);
+      assert.equal((await minefieldView(pilotAccess, 'real')).round, null);
+      treasuryLookupId = treasury;
       remoteTreasury = 10;
       await refillBudget();
       await assert.rejects(applyMinefield(pilotAccess, mine), /cannot cover/);

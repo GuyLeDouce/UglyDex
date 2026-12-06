@@ -493,8 +493,9 @@ async function enter(
         409,
         'The Arcade reserve cannot cover this full-board payout.',
       );
+    // The wallet is bound to the DRIP member on the reviewed treasury deposit.
     if (treasury === undefined)
-      throw new TreasuryBalanceRequired(wallet.real, true);
+      throw new TreasuryBalanceRequired(wallet.real, false);
     const quiz = await tx.arcadeQuizReserve.findUnique({ where: { ownerId } });
     if (treasury < (required + (quiz?.units ?? 0n)) * 10n ** 16n)
       throw new MawPilotError(
