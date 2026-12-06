@@ -198,12 +198,22 @@ try {
   await squigTile.waitFor();
   await squigTile.locator('img').waitFor();
   await page.getByText('+30.75 Credits on that dig').waitFor();
+  assert.equal(await page.locator('.mine-hazard-art').count(), 0);
   await page.getByRole('button', { name: 'Secure 30.75 Credits' }).click();
   await page.getByRole('button', { name: 'Reconnect and check round' }).click();
   await page.getByRole('heading', { name: 'Secured', exact: true }).waitFor();
   assert.deepEqual(actions, ['start', 'dig', 'cashout']);
   assert.equal(mode, 'practice');
-  assert.equal(await page.locator('[data-tile="hazard"]').count(), 5);
+  const mineTiles = page.getByRole('button', {
+    name: /mine, Squigs Custom #2/,
+  });
+  assert.equal(await mineTiles.count(), 5);
+  assert.equal(
+    await mineTiles
+      .locator('img[src="/arcade/minefield/custom-2.webp"]')
+      .count(),
+    5,
+  );
   await page.getByText('Excavation rules and payouts').click();
   await page.getByRole('button', { name: 'Verify revealed board' }).click();
   await page.getByText('Board matches its published commitment.').waitFor();
@@ -217,6 +227,15 @@ try {
   await page
     .getByRole('heading', { name: 'Hazard hit', exact: true })
     .waitFor();
+  const hitTile = page.getByRole('button', {
+    name: 'Tile 1: mine, Squigs Custom #2',
+  });
+  assert.equal(await hitTile.getAttribute('data-latest'), 'true');
+  const mineHitArt = page.locator(
+    '.mine-result img[src="/arcade/minefield/custom-2.webp"]',
+  );
+  await mineHitArt.waitFor();
+  await mineHitArt.evaluate((image) => image.decode());
   await page.getByRole('button', { name: 'Sound FX' }).click();
   await page.getByRole('button', { name: 'Music' }).click();
   assert.equal(
