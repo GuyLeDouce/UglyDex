@@ -590,6 +590,7 @@
     function canCover(bet, cost) {
       return (
         !wallet ||
+        wallet.treasuryTopUp ||
         wallet.availableBackingUnits + cost >= engine.winCap * bet * 100
       );
     }

@@ -1,6 +1,5 @@
 import 'server-only';
 import { setTimeout as delay } from 'node:timers/promises';
-import { z } from 'zod';
 import { validateDripTransferReceipt } from '@/domain/arcade-economy-test';
 import { dripBudget, dripHeaderSpacing } from '@/domain/charm';
 import {
@@ -14,16 +13,12 @@ import type {
   ArcadeMawPilotWallet,
   Prisma,
 } from '@/generated/prisma/client';
-import {
-  DRIP_BASE,
-  exactDripMembers,
-  parseDripJson,
-  rateHeaders,
-} from '@/integrations/drip';
+import { DRIP_BASE, parseDripJson, rateHeaders } from '@/integrations/drip';
 import { readCapped, type ArcadeAccess } from './arcade-bridge';
 import { db } from './db';
 import { assertDeploymentBinding } from './deployment';
-import { dripConfig, dripRead } from './drip-sync';
+import { dripConfig } from './drip-sync';
+import { charmAtoms, readArcadeBalances } from './arcade-treasury';
 import { launchContext } from './launch';
 import {
   activeQuizRun,
@@ -36,11 +31,6 @@ import {
 
 const reviewDelayMs = 5 * 60_000;
 const maxBackingUnits = 10_000_000_000n;
-const providerBalanceSchema = z.object({
-  data: z.array(z.unknown()).length(2),
-  meta: z.object({ totalPages: z.number().int().optional() }).optional(),
-});
-
 function exchangeKey() {
   return process.env.ARCADE_MAW_CHARM_EXCHANGE_ENABLED === '1' &&
     process.env.ARCADE_ECONOMY_TEST_ENABLED !== '1'
@@ -99,31 +89,6 @@ async function boundExchangeWallet(
   const wallet = config && (await boundWallet(store, access, config));
   if (!wallet) throw new MawPilotError(404, 'CHARM exchange unavailable.');
   return wallet;
-}
-
-export async function readArcadeBalances(wallet: ArcadeMawPilotWallet) {
-  const ids = [wallet.memberId, wallet.treasuryMemberId];
-  const response = await dripRead((reader) =>
-    reader.searchMembersByDripId(ids),
-  );
-  const body = providerBalanceSchema.parse(response.body);
-  const [owner, treasury] = exactDripMembers(body.data, ids, wallet.currencyId);
-  if (
-    (body.meta?.totalPages ?? 1) > 1 ||
-    owner.status !== 'RESOLVED' ||
-    treasury.status !== 'RESOLVED' ||
-    owner.balance === null ||
-    treasury.balance === null ||
-    owner.balance.startsWith('-') ||
-    treasury.balance.startsWith('-')
-  )
-    throw new MawPilotError(409, 'DRIP could not verify both CHARM accounts.');
-  return { owner: owner.balance, treasury: treasury.balance };
-}
-
-export function charmAtoms(balance: string) {
-  const [whole, decimal = ''] = balance.split('.');
-  return BigInt(whole) * 10n ** 18n + BigInt(decimal.padEnd(18, '0'));
 }
 
 function validateCapacity(

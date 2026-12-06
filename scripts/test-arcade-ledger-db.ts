@@ -688,6 +688,7 @@ try {
         action: 'start',
         id: quizId,
         revision: beforeQuiz.revision,
+        bet: 10,
       } as const;
       await refillBudget();
       await assert.rejects(
@@ -766,6 +767,7 @@ try {
         action: 'start',
         id: randomUUID(),
         revision: afterQuiz.revision,
+        bet: 10,
       });
       const timedId = timed.run!.id;
       await assert.rejects(
@@ -803,6 +805,63 @@ try {
       assert.equal(left.balanceUnits, 10_500);
       assert.equal(await quizCreditsView(pilotAccess), null);
       assert.equal(writes, 5, 'Quiz settlement does not transfer CHARM');
+      Object.assign(process.env, {
+        ARCADE_QUIZ_REAL_CREDITS_ENABLED: '1',
+        ARCADE_TREASURY_TOP_UP_ENABLED: '1',
+      });
+      const beforeHigherBet = (await quizCreditsView(pilotAccess))!;
+      assert.deepEqual(beforeHigherBet.availableBets, [10, 25, 50, 100]);
+      const highBet = {
+        action: 'start',
+        id: randomUUID(),
+        revision: beforeHigherBet.revision,
+        bet: 100,
+      } as const;
+      await refillBudget();
+      await assert.rejects(
+        applyQuizCredits(pilotAccess, highBet),
+        /separate quiz reserve/,
+      );
+      assert.equal((await quizCreditsView(pilotAccess))?.balanceUnits, 10_500);
+      remoteTreasury = 999_996_819_367;
+      await refillBudget();
+      const higherBet = await applyQuizCredits(pilotAccess, highBet);
+      assert.equal(higherBet.run?.bet, 100);
+      assert.equal(higherBet.balanceUnits, 500);
+      assert.equal(
+        (await db().arcadeQuizReserve.findFirstOrThrow()).units,
+        25_000n,
+      );
+      await assert.rejects(
+        applyQuizCredits(pilotAccess, { ...highBet, bet: 25 }),
+        /different bet/,
+      );
+      await applyQuizCredits(pilotAccess, { action: 'leave', id: highBet.id });
+      await db().arcadeMawPilotWallet.update({
+        where: { ownerId: pilotAccess.discordId },
+        data: { units: 10_000n },
+      });
+      const higherMaw = (await mawPilotView(pilotAccess))!;
+      await refillBudget();
+      await settleMawPilotRound(pilotAccess, {
+        requestId: randomUUID(),
+        revision: higherMaw.revision,
+        bet: 10,
+        portalBoost: false,
+        buyBonus: false,
+      });
+      const afterHigherMaw = await db().arcadeMawPilotWallet.findFirstOrThrow();
+      assert.ok(afterHigherMaw.backingUnits > beforeQuiz.backingUnits);
+      assert.equal(
+        (await db().arcadeQuizReserve.findFirstOrThrow()).units,
+        25_000n,
+      );
+      const { quizPayout } =
+        await import('../src/domain/insquigniation-credits');
+      assert.equal(quizPayout(25, 8), 62.5);
+      assert.equal(quizPayout(50, 8), 125);
+      assert.equal(quizPayout(100, 8), 250);
+      assert.equal(writes, 5, 'Treasury backing does not transfer CHARM');
       console.log('InSquigniation Real Credits PostgreSQL fixture: PASS');
     } finally {
       globalThis.fetch = originalFetch;

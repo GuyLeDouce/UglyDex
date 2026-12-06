@@ -18,6 +18,15 @@ import { dripRead } from './drip-sync';
 import { assertDeploymentBinding } from './deployment';
 import { priorDripBindings } from './drip-alignment-revalidation';
 import { launchContext } from './launch';
+import {
+  arcadeTreasuryTopUpEnabled,
+  charmAtoms,
+  MawPilotError,
+  readArcadeBalances,
+  TreasuryBalanceRequired,
+} from './arcade-treasury';
+
+export { MawPilotError } from './arcade-treasury';
 
 const memberId = /^[a-f0-9]{24}$/i;
 const verifiedSources = new Set([
@@ -25,15 +34,6 @@ const verifiedSources = new Set([
   'EXACT_DRIP_CREDENTIAL',
   'EXACT_DISCORD_CREDENTIAL',
 ]);
-
-export class MawPilotError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 export function mawCharmEnabled() {
   return process.env.ARCADE_MAW_CHARM_PILOT_ENABLED === '1';
@@ -128,6 +128,7 @@ function snapshot(wallet: {
   return {
     balanceUnits: Number(wallet.units),
     availableBackingUnits: Number(wallet.backingUnits - wallet.units),
+    ...(arcadeTreasuryTopUpEnabled() && { treasuryTopUp: true }),
     revision: wallet.revision,
   };
 }
@@ -343,75 +344,104 @@ export async function settleMawPilotRound(
   const config = pilotConfig();
   if (!config) throw new MawPilotError(404, 'Real Credits are unavailable.');
   await assertDeploymentBinding();
-  return db().$transaction(async (tx) => {
-    await lockMawWallet(tx, access.discordId);
-    const wallet = await boundWallet(tx, access, config);
-    if (!wallet) throw new MawPilotError(404, 'Real Credits are unavailable.');
+  const store = db();
+  const settle = (treasuryAtoms?: bigint) =>
+    store.$transaction(async (tx) => {
+      await lockMawWallet(tx, access.discordId);
+      const wallet = await boundWallet(tx, access, config);
+      if (!wallet)
+        throw new MawPilotError(404, 'Real Credits are unavailable.');
 
-    const previous = await tx.arcadeMawPilotRound.findUnique({
-      where: {
-        ownerId_requestId: {
+      const previous = await tx.arcadeMawPilotRound.findUnique({
+        where: {
+          ownerId_requestId: {
+            ownerId: access.discordId,
+            requestId: input.requestId,
+          },
+        },
+      });
+      if (previous) {
+        const request = previous.request as Record<string, unknown>;
+        if (
+          Object.entries(input).some(([key, value]) => request[key] !== value)
+        )
+          throw new MawPilotError(409, 'Round request already used.');
+        return previous.response;
+      }
+
+      if (
+        input.revision !== wallet.revision ||
+        wallet.revision >= mawRevisionLimit
+      )
+        throw new MawPilotError(
+          409,
+          'CHARM credit balance changed. Reload the cabinet.',
+        );
+      if (await pendingMawExchange(tx, access.discordId))
+        throw new MawPilotError(
+          409,
+          'A CHARM exchange is awaiting confirmation.',
+        );
+      const stake = BigInt(roundCost(input.bet, input));
+      if (wallet.units < stake)
+        throw new MawPilotError(409, 'Insufficient CHARM-backed credits.');
+      const maximumAward = BigInt(winCap * input.bet * 100);
+      const required = wallet.units - stake + maximumAward;
+      let backingUnits = wallet.backingUnits;
+      if (required > backingUnits) {
+        if (!arcadeTreasuryTopUpEnabled() || required > 10_000_000_000n)
+          throw new MawPilotError(
+            409,
+            'The CHARM payout reserve cannot cover this bet.',
+          );
+        if (treasuryAtoms === undefined)
+          throw new TreasuryBalanceRequired(wallet);
+        const quiz = await tx.arcadeQuizReserve.findUnique({
+          where: { ownerId: access.discordId },
+        });
+        if (treasuryAtoms < (required + (quiz?.units ?? 0n)) * 10n ** 16n)
+          throw new MawPilotError(
+            409,
+            'The CHARM treasury cannot cover this bet.',
+          );
+        backingUnits = required;
+      }
+
+      const round = mawRound(undefined, input);
+      const award = BigInt(Math.round(round.total * 100) * input.bet);
+      const units = wallet.units - stake + award;
+      const revision = wallet.revision + 1;
+      const response = {
+        round,
+        stakeUnits: Number(stake),
+        awardUnits: Number(award),
+        ...snapshot({ units, backingUnits, revision }),
+      };
+      await tx.arcadeMawPilotWallet.update({
+        where: { ownerId: access.discordId },
+        data: { units, backingUnits, revision },
+      });
+      await tx.arcadeMawPilotRound.create({
+        data: {
           ownerId: access.discordId,
           requestId: input.requestId,
+          revision,
+          request: input,
+          response: JSON.parse(
+            JSON.stringify(response),
+          ) as Prisma.InputJsonValue,
+          stakeUnits: stake,
+          awardUnits: award,
+          balanceUnits: units,
         },
-      },
+      });
+      return response;
     });
-    if (previous) {
-      const request = previous.request as Record<string, unknown>;
-      if (Object.entries(input).some(([key, value]) => request[key] !== value))
-        throw new MawPilotError(409, 'Round request already used.');
-      return previous.response;
-    }
-
-    if (
-      input.revision !== wallet.revision ||
-      wallet.revision >= mawRevisionLimit
-    )
-      throw new MawPilotError(
-        409,
-        'CHARM credit balance changed. Reload the cabinet.',
-      );
-    if (await pendingMawExchange(tx, access.discordId))
-      throw new MawPilotError(
-        409,
-        'A CHARM exchange is awaiting confirmation.',
-      );
-    const stake = BigInt(roundCost(input.bet, input));
-    if (wallet.units < stake)
-      throw new MawPilotError(409, 'Insufficient CHARM-backed credits.');
-    const maximumAward = BigInt(winCap * input.bet * 100);
-    if (wallet.units - stake + maximumAward > wallet.backingUnits)
-      throw new MawPilotError(
-        409,
-        'The CHARM payout reserve cannot cover this bet.',
-      );
-
-    const round = mawRound(undefined, input);
-    const award = BigInt(Math.round(round.total * 100) * input.bet);
-    const units = wallet.units - stake + award;
-    const revision = wallet.revision + 1;
-    const response = {
-      round,
-      stakeUnits: Number(stake),
-      awardUnits: Number(award),
-      ...snapshot({ units, backingUnits: wallet.backingUnits, revision }),
-    };
-    await tx.arcadeMawPilotWallet.update({
-      where: { ownerId: access.discordId },
-      data: { units, revision },
-    });
-    await tx.arcadeMawPilotRound.create({
-      data: {
-        ownerId: access.discordId,
-        requestId: input.requestId,
-        revision,
-        request: input,
-        response: JSON.parse(JSON.stringify(response)) as Prisma.InputJsonValue,
-        stakeUnits: stake,
-        awardUnits: award,
-        balanceUnits: units,
-      },
-    });
-    return response;
-  });
+  try {
+    return await settle();
+  } catch (error) {
+    if (!(error instanceof TreasuryBalanceRequired)) throw error;
+    const balances = await readArcadeBalances(error.wallet);
+    return settle(charmAtoms(balances.treasury));
+  }
 }

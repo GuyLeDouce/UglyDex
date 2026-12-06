@@ -18,5 +18,6 @@ export type MawPilotRoundInput = z.infer<typeof mawPilotRoundInput>;
 export type MawPilotSnapshot = {
   balanceUnits: number;
   availableBackingUnits: number;
+  treasuryTopUp?: boolean;
   revision: number;
 };
