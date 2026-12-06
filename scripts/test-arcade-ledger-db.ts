@@ -981,7 +981,7 @@ try {
       // A Discord search can lack the bot credential on a legacy account. The
       // exact DRIP member bound to the wallet still has to match.
       treasuryDiscord = '777777777777777777';
-      treasuryLookupId = '999999999999999999';
+      treasuryLookupId = '9'.repeat(24);
       await refillBudget();
       await assert.rejects(
         applyMinefield(pilotAccess, mine),
