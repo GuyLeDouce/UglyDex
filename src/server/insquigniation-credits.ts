@@ -3,10 +3,12 @@ import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import {
   quizEntry,
-  quizLadder,
+  quizBets,
+  quizPayout,
   quizMaxAward,
   quizRounds,
   quizTiming,
+  type QuizBet,
   type QuizCreditCommand,
   type QuizCreditView,
 } from '@/domain/insquigniation-credits';
@@ -17,7 +19,11 @@ import type {
   Prisma,
 } from '@/generated/prisma/client';
 import type { ArcadeAccess } from './arcade-bridge';
-import { charmAtoms, readArcadeBalances } from './arcade-maw-exchange';
+import {
+  arcadeTreasuryTopUpEnabled,
+  readTreasuryBacking,
+  TreasuryBalanceRequired,
+} from './arcade-treasury';
 import {
   activeQuizRun,
   boundWallet,
@@ -30,8 +36,8 @@ import { db } from './db';
 import { assertDeploymentBinding } from './deployment';
 import bank from './insquigniation-questions.json';
 
-const stakeUnits = BigInt(quizEntry) * 100n;
-const maxAwardUnits = BigInt(quizMaxAward) * 100n;
+const creditUnits = (credits: number) => BigInt(credits * 100);
+const maxUnits = (bet: QuizBet) => creditUnits(quizPayout(bet, quizRounds));
 const walletLimitUnits = 10_000_000_000n;
 const tierOrder = [1, 1, 2, 2, 3, 3, 4, 5];
 
@@ -50,8 +56,8 @@ const runState = z.object({
     .min(0)
     .max(quizRounds - 1),
   deadline: z.number().int().positive().nullable(),
-  awards: z.array(z.number().int().nonnegative()).length(quizRounds + 1),
-  maxAward: z.number().int().positive(),
+  awards: z.array(z.number().nonnegative()).length(quizRounds + 1),
+  maxAward: z.number().positive(),
   left: z.boolean(),
 });
 
@@ -70,7 +76,7 @@ function shuffle<T>(items: readonly T[]) {
   return shuffled;
 }
 
-function newRun(): RunState {
+function newRun(bet: QuizBet): RunState {
   const choices = [1, 2, 3, 4, 5].map((tier) =>
     shuffle(bank.filter((question) => question.tier === tier)),
   );
@@ -96,11 +102,10 @@ function newRun(): RunState {
     index: 0,
     deadline: Date.now() + quizTiming * 1000,
     left: false,
-    awards: Array.from(
-      { length: quizRounds + 1 },
-      (_, count) => quizLadder.find((row) => count >= row.correct)?.award ?? 0,
+    awards: Array.from({ length: quizRounds + 1 }, (_, count) =>
+      quizPayout(bet, count),
     ),
-    maxAward: quizMaxAward,
+    maxAward: quizPayout(bet, quizRounds),
   };
 }
 
@@ -164,6 +169,7 @@ function visibleRun(run: ArcadeQuizRun): NonNullable<QuizCreditView['run']> {
           selected,
         }
       : null,
+    bet: z.literal(quizBets).parse(Number(run.stakeUnits) / 100),
     award: Number(run.awardUnits) / 100,
     left: state.left,
   };
@@ -185,18 +191,30 @@ async function view(
     }),
     pendingMawExchange(store, wallet.ownerId),
   ]);
+  const pool = reserve?.units ?? initial;
+  const availableBets =
+    pool !== null &&
+    initial !== null &&
+    !exchange &&
+    (!reserve || reserve.initialUnits === initial) &&
+    wallet.revision < mawRevisionLimit - 1
+      ? quizBets.filter((bet) => {
+          const stake = creditUnits(bet);
+          const maximum = maxUnits(bet);
+          return (
+            wallet.units >= stake &&
+            wallet.backingUnits - stake + maximum <= walletLimitUnits &&
+            pool + stake <= walletLimitUnits &&
+            (pool + stake >= maximum || arcadeTreasuryTopUpEnabled())
+          );
+        })
+      : [];
   return {
     serverTime: Date.now(),
     balanceUnits: Number(wallet.units),
     revision: wallet.revision,
-    canStart:
-      initial !== null &&
-      !exchange &&
-      wallet.units >= stakeUnits &&
-      wallet.backingUnits - stakeUnits + maxAwardUnits <= walletLimitUnits &&
-      (!reserve || reserve.initialUnits === initial) &&
-      (reserve?.units ?? initial) + stakeUnits >= maxAwardUnits &&
-      (reserve?.units ?? initial) + stakeUnits <= walletLimitUnits,
+    canStart: availableBets.includes(quizEntry),
+    availableBets,
     run: run ? visibleRun(run) : null,
   };
 }
@@ -217,13 +235,21 @@ async function startRun(
   wallet: ArcadeMawPilotWallet,
   input: Extract<QuizCreditCommand, { action: 'start' }>,
   initial: bigint,
-  checkedRevision: number | null,
+  treasuryAtoms: bigint | undefined,
 ) {
   const { ownerId } = wallet;
   const existing = await tx.arcadeQuizRun.findFirst({
     where: { id: input.id, ownerId },
   });
-  if (existing || (await activeQuizRun(tx, ownerId))) return wallet;
+  const bet = input.bet;
+  const stakeUnits = creditUnits(bet);
+  const maxAwardUnits = maxUnits(bet);
+  if (existing) {
+    if (existing.stakeUnits !== stakeUnits)
+      throw new MawPilotError(409, 'This entry already used a different bet.');
+    return wallet;
+  }
+  if (await activeQuizRun(tx, ownerId)) return wallet;
   if (
     wallet.revision !== input.revision ||
     wallet.revision >= mawRevisionLimit - 1
@@ -233,36 +259,46 @@ async function startRun(
       'The credit balance changed. Reload before starting.',
     );
   if (wallet.units < stakeUnits)
-    throw new MawPilotError(409, 'You need 10 Real Credits to start.');
+    throw new MawPilotError(409, 'You need ' + bet + ' Real Credits to start.');
   if (await pendingMawExchange(tx, ownerId))
     throw new MawPilotError(
       409,
       'Wait for your CHARM exchange to finish before starting.',
     );
-  let reserve = await tx.arcadeQuizReserve.findUnique({ where: { ownerId } });
-  if (!reserve) {
-    if (checkedRevision !== wallet.revision)
-      throw new MawPilotError(409, 'The quiz reserve must be verified again.');
-    reserve = await tx.arcadeQuizReserve.create({
-      data: { ownerId, initialUnits: initial, units: initial },
-    });
-  }
+  const reserve = await tx.arcadeQuizReserve.findUnique({ where: { ownerId } });
+  const pool = reserve?.units ?? initial;
+  const required = maxAwardUnits - stakeUnits;
+  const extra = pool >= required ? 0n : required - pool;
   if (
-    reserve.initialUnits !== initial ||
-    reserve.units + stakeUnits < maxAwardUnits ||
-    reserve.units + stakeUnits > walletLimitUnits ||
+    (reserve && reserve.initialUnits !== initial) ||
+    (extra && !arcadeTreasuryTopUpEnabled()) ||
+    pool + extra + stakeUnits > walletLimitUnits ||
     wallet.backingUnits - stakeUnits + maxAwardUnits > walletLimitUnits
   )
     throw new MawPilotError(
       409,
-      'The quiz payout reserve cannot cover a new round.',
+      'The quiz payout reserve cannot cover this bet.',
     );
-  await tx.arcadeQuizRun.create({
-    data: { id: input.id, ownerId, stakeUnits, state: newRun() },
-  });
-  await tx.arcadeQuizReserve.update({
+  if (!reserve || extra) {
+    if (treasuryAtoms === undefined)
+      throw new TreasuryBalanceRequired(wallet, extra > 0n);
+    if (treasuryAtoms < (wallet.backingUnits + pool + extra) * 10n ** 16n)
+      throw new MawPilotError(
+        409,
+        'The treasury balance cannot cover the separate quiz reserve.',
+      );
+  }
+  await tx.arcadeQuizReserve.upsert({
     where: { ownerId },
-    data: { units: { increment: stakeUnits } },
+    create: {
+      ownerId,
+      initialUnits: initial,
+      units: initial + extra + stakeUnits,
+    },
+    update: { units: { increment: extra + stakeUnits } },
+  });
+  await tx.arcadeQuizRun.create({
+    data: { id: input.id, ownerId, stakeUnits, state: newRun(bet) },
   });
   return tx.arcadeMawPilotWallet.update({
     where: { ownerId },
@@ -313,9 +349,10 @@ async function playRun(
     state.left = true;
     state.deadline = null;
   }
-  const awardUnits =
-    BigInt(state.left ? 0 : state.awards[scoreOf(state).correct]) * 100n;
-  if (awardUnits > BigInt(state.maxAward) * 100n)
+  const awardUnits = creditUnits(
+    state.left ? 0 : state.awards[scoreOf(state).correct],
+  );
+  if (awardUnits > creditUnits(state.maxAward))
     throw new Error('Quiz award exceeds the stored maximum.');
   if (awardUnits) {
     if (await pendingMawExchange(tx, ownerId))
@@ -363,45 +400,27 @@ export async function applyQuizCredits(
   const initial = quizCreditsReserve();
   await assertDeploymentBinding();
   const store = db();
-  let checkedRevision: number | null = null;
   if (input.action === 'start') {
     if (initial === null)
       throw new MawPilotError(404, 'Real Credits quiz unavailable.');
-    if (
-      !(await store.arcadeQuizReserve.findUnique({
-        where: { ownerId: access.discordId },
-      }))
-    ) {
-      const wallet = await quizWallet(store, access);
-      if (!wallet)
-        throw new MawPilotError(404, 'Real Credits wallet unavailable.');
-      if (wallet.revision !== input.revision || wallet.units < stakeUnits)
-        throw new MawPilotError(
-          409,
-          'Check your Real Credits balance before starting.',
+    const enter = (treasuryAtoms?: bigint) =>
+      store.$transaction(async (tx) => {
+        await lockMawWallet(tx, access.discordId);
+        const wallet = await quizWallet(tx, access);
+        if (!wallet)
+          throw new MawPilotError(404, 'Real Credits wallet unavailable.');
+        return view(
+          tx,
+          await startRun(tx, wallet, input, initial, treasuryAtoms),
+          initial,
         );
-      const balances = await readArcadeBalances(wallet);
-      if (
-        charmAtoms(balances.treasury) <
-        (wallet.backingUnits + initial) * 10n ** 16n
-      )
-        throw new MawPilotError(
-          409,
-          'The treasury balance cannot cover the separate quiz reserve.',
-        );
-      checkedRevision = wallet.revision;
+      });
+    try {
+      return await enter();
+    } catch (error) {
+      if (!(error instanceof TreasuryBalanceRequired)) throw error;
+      return enter(await readTreasuryBacking(error));
     }
-    return store.$transaction(async (tx) => {
-      await lockMawWallet(tx, access.discordId);
-      const wallet = await quizWallet(tx, access);
-      if (!wallet)
-        throw new MawPilotError(404, 'Real Credits wallet unavailable.');
-      return view(
-        tx,
-        await startRun(tx, wallet, input, initial, checkedRevision),
-        initial,
-      );
-    });
   }
 
   return store.$transaction(async (tx) => {

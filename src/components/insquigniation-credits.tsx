@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   quizEntry,
+  quizBets,
+  quizPayout,
+  type QuizBet,
   quizLadder,
   quizRounds,
   quizTiming,
@@ -34,6 +37,7 @@ export function InsquigniationCredits({
   initial: QuizCreditView;
 }) {
   const [view, setView] = useState(initial);
+  const [bet, setBet] = useState<QuizBet>(initial.run?.bet ?? quizEntry);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [blocked, setBlocked] = useState(false);
@@ -146,7 +150,7 @@ export function InsquigniationCredits({
     run?.phase === 'result'
       ? run.correct === quizRounds
         ? 'fullClear'
-        : run.award >= quizEntry
+        : run.award >= run.bet
           ? 'hired'
           : run.award > 0
             ? 'correct'
@@ -166,6 +170,7 @@ export function InsquigniationCredits({
       action: 'start',
       id: crypto.randomUUID(),
       revision: view.revision,
+      bet,
     });
   }
 
@@ -226,14 +231,18 @@ export function InsquigniationCredits({
                   </dd>
                 </div>
                 <div>
+                  <dt>Bet</dt>
+                  <dd>{run.bet} credits</dd>
+                </div>
+                <div>
                   <dt>Won</dt>
                   <dd>{run.award} credits</dd>
                 </div>
                 <div>
                   <dt>Net</dt>
                   <dd>
-                    {run.award > quizEntry ? '+' : ''}
-                    {run.award - quizEntry} credits
+                    {run.award > run.bet ? '+' : ''}
+                    {format.format(run.award - run.bet)} credits
                   </dd>
                 </div>
               </dl>
@@ -243,13 +252,27 @@ export function InsquigniationCredits({
                 payout is based on the number you get right.
               </p>
             )}
+            <fieldset className="quiz-bets" disabled={busy || blocked}>
+              <legend>Bet in Real Credits</legend>
+              {quizBets.map((amount) => (
+                <label key={amount}>
+                  <input
+                    type="radio"
+                    name="quiz-bet"
+                    checked={bet === amount}
+                    onChange={() => setBet(amount)}
+                  />
+                  <span>{amount}</span>
+                </label>
+              ))}
+            </fieldset>
             <div className="quiz-ladder" aria-label="Credit payouts">
               {quizLadder.map((row) => (
                 <div key={row.correct}>
                   <span>
                     {row.correct === 0 ? '0–4 right' : row.correct + ' right'}
                   </span>
-                  <strong>{row.award}</strong>
+                  <strong>{format.format(quizPayout(bet, row.correct))}</strong>
                   <small>credits</small>
                 </div>
               ))}
@@ -258,19 +281,19 @@ export function InsquigniationCredits({
               type="button"
               className="quiz-primary"
               onClick={start}
-              disabled={busy || blocked || !view.canStart}
+              disabled={busy || blocked || !view.availableBets.includes(bet)}
             >
               {busy
                 ? 'Loading…'
                 : (finished ? 'Play again' : 'Start quiz') +
                   ' · ' +
-                  quizEntry +
+                  bet +
                   ' Real Credits'}
             </button>
-            {!view.canStart && (
+            {!view.availableBets.includes(bet) && (
               <p role="status">
-                {view.balanceUnits < quizEntry * 100
-                  ? 'You need ' + quizEntry + ' Real Credits to play.'
+                {view.balanceUnits < bet * 100
+                  ? 'You need ' + bet + ' Real Credits to play.'
                   : 'The quiz cannot accept a new entry right now.'}
               </p>
             )}
@@ -281,6 +304,7 @@ export function InsquigniationCredits({
           <>
             <div className="quiz-question-header">
               <span>{question.category}</span>
+              <span>Bet {run.bet}</span>
               {run.phase === 'question' && (
                 <strong className={seconds <= 5 ? 'quiz-low' : ''}>
                   {seconds}s

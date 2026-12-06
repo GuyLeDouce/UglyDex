@@ -247,3 +247,53 @@
     font-size: 0.67rem;
   }
 }
+
+.quiz-bets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  min-inline-size: 0;
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+}
+
+.quiz-bets legend {
+  margin-bottom: 5px;
+  color: #dbc1db;
+}
+
+.quiz-bets label {
+  position: relative;
+}
+
+.quiz-bets input {
+  position: absolute;
+  opacity: 0;
+}
+
+.quiz-bets span {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  border: 1px solid #6d5081;
+  border-radius: 7px;
+  background: #30233d;
+  color: #f9e9ff;
+  cursor: pointer;
+}
+
+.quiz-bets input:checked + span {
+  border-color: #ffbd93;
+  background: #ffbd93;
+  color: #241529;
+}
+
+.quiz-bets input:focus-visible + span {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.quiz-bets:disabled {
+  opacity: 0.65;
+}

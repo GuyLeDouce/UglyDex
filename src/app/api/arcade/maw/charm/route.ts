@@ -37,6 +37,14 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof MawPilotError)
       return arcadeJson({ error: error.message }, error.status);
+    if (error instanceof Error && error.message === 'DRIP_BUDGET_WAIT')
+      return arcadeJson(
+        {
+          error:
+            'DRIP is verifying reserve coverage. Try again in a few seconds.',
+        },
+        429,
+      );
     return arcadeJson({ error: 'Round confirmation unavailable.' }, 503);
   }
 }

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
-export const quizEntry = 10;
+export const quizBets = [10, 25, 50, 100] as const;
+export const quizEntry = quizBets[0];
+export type QuizBet = (typeof quizBets)[number];
 export const quizTiming = 20;
 export const quizRounds = 8;
 export const quizLadder = [
@@ -11,12 +13,18 @@ export const quizLadder = [
   { correct: 0, award: 0 },
 ] as const;
 export const quizMaxAward = quizLadder[0].award;
+export function quizPayout(bet: QuizBet, correct: number) {
+  const baseAward =
+    quizLadder.find((row) => correct >= row.correct)?.award ?? 0;
+  return (baseAward * bet) / quizEntry;
+}
 
 export const quizCreditCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('start'),
     id: z.uuid(),
     revision: z.number().int().nonnegative(),
+    bet: z.literal(quizBets).default(quizEntry),
   }),
   z.strictObject({
     action: z.literal('answer'),
@@ -46,6 +54,7 @@ export type QuizCreditView = {
   balanceUnits: number;
   revision: number;
   canStart: boolean;
+  availableBets: QuizBet[];
   run: null | {
     id: string;
     index: number;
@@ -59,6 +68,7 @@ export type QuizCreditView = {
       correctOption: number;
       selected: number | null;
     } | null;
+    bet: QuizBet;
     award: number;
     left: boolean;
   };
