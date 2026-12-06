@@ -1,4 +1,5 @@
 import 'server-only';
+import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import { validateDripTransferReceipt } from '@/domain/arcade-economy-test';
 import { dripBudget, dripHeaderSpacing } from '@/domain/charm';
@@ -52,10 +53,6 @@ function receipt(operation: ArcadeMawExchange): MawExchangeReceipt {
     direction: operation.direction,
     amount: operation.amount,
     status: operation.status,
-    expiresAt: operation.expiresAt.toISOString(),
-    reviewAt: operation.armedAt
-      ? new Date(+operation.armedAt + reviewDelayMs).toISOString()
-      : null,
   };
 }
 
@@ -140,11 +137,29 @@ function validateCapacity(
     );
 }
 
-async function getQuote(
+async function queueExchange(
   access: ArcadeAccess,
-  command: Extract<MawExchangeCommand, { action: 'quote' }>,
+  command: Extract<MawExchangeCommand, { action: 'start' }>,
 ) {
   const store = db();
+  const existing = await store.arcadeMawExchange.findFirst({
+    where: {
+      id: command.id,
+      ownerId: access.discordId,
+      authorizedAt: { not: null },
+    },
+  });
+  if (existing) {
+    if (
+      existing.amount !== command.amount ||
+      existing.direction !== command.direction
+    )
+      throw new MawPilotError(
+        409,
+        'This exchange ID already belongs to a different request.',
+      );
+    return { operation: receipt(existing) };
+  }
   const wallet = await boundExchangeWallet(store, access);
   validateCapacity(wallet, command.direction, command.amount);
   if (await pendingMawExchange(store, access.discordId))
@@ -175,6 +190,7 @@ async function getQuote(
       throw new MawPilotError(409, 'The cabinet changed. Request a new quote.');
     const operation = await tx.arcadeMawExchange.create({
       data: {
+        id: command.id,
         ownerId: access.discordId,
         direction: command.direction,
         amount: command.amount,
@@ -182,16 +198,11 @@ async function getQuote(
         release: launchContext().commit,
         ownerBefore: balances.owner,
         treasuryBefore: balances.treasury,
+        authorizedAt: new Date(),
         expiresAt: new Date(Date.now() + 120_000),
       },
     });
-    const state = await tx.dripSyncState.findUniqueOrThrow({
-      where: { realmId: wallet.realmId },
-    });
-    return {
-      operation: receipt(operation),
-      retryAt: state.nextRequestAt.toISOString(),
-    };
+    return { operation: receipt(operation) };
   });
 }
 
@@ -222,9 +233,7 @@ async function commitExchange(
   tx: Prisma.TransactionClient,
   wallet: ArcadeMawPilotWallet,
   operation: ArcadeMawExchange,
-  proof:
-    | { responseId: string; providerStatus: number }
-    | { dashboardReceipt: string },
+  proof: { dashboardReceipt?: string } = {},
 ) {
   if (operation.revision !== wallet.revision)
     throw new MawPilotError(
@@ -333,19 +342,21 @@ async function confirmExchange(access: ArcadeAccess, id: string, key: string) {
       where: { id, ownerId: access.discordId },
     });
     if (!operation) throw new MawPilotError(404, 'Exchange not found.');
-    if (operation.status !== 'QUOTED') return { operation };
+    if (operation.status !== 'QUOTED' || !operation.authorizedAt)
+      return { operation };
     if (
       +operation.expiresAt <= Date.now() ||
       operation.release !== launchContext().commit ||
       operation.revision !== wallet.revision
-    )
-      throw new MawPilotError(
-        409,
-        'This quote expired or the balance changed. Request a new quote.',
-      );
+    ) {
+      return {
+        operation: await tx.arcadeMawExchange.update({
+          where: { id },
+          data: { status: 'REJECTED' },
+        }),
+      };
+    }
     validateCapacity(wallet, operation.direction, operation.amount);
-    if (await pendingMawExchange(tx, access.discordId))
-      throw new MawPilotError(409, 'Resolve the pending exchange first.');
     const retryAt = await reserveProviderRequest(tx, wallet.realmId);
     if (retryAt) return { operation, retryAt };
     const armed = await tx.arcadeMawExchange.update({
@@ -381,19 +392,12 @@ async function confirmExchange(access: ArcadeAccess, id: string, key: string) {
     const sent = await sendTransfer(wallet, operation, key);
     providerStatus = sent.status;
     const proof = sent.proof;
-    if (proof)
-      return await store.$transaction(async (tx) => {
-        await lockMawWallet(tx, access.discordId);
-        const current = await boundExchangeWallet(tx, access);
-        return {
-          operation: receipt(
-            await commitExchange(tx, current, operation, {
-              responseId: proof.responseId,
-              providerStatus: sent.status,
-            }),
-          ),
-        };
+    if (proof) {
+      await store.arcadeMawExchange.updateMany({
+        where: { id, status: 'ARMED' },
+        data: { responseId: proof.responseId, providerStatus },
       });
+    }
     if (sent.rejected) {
       const rejected = await store.arcadeMawExchange.update({
         where: { id },
@@ -404,17 +408,138 @@ async function confirmExchange(access: ArcadeAccess, id: string, key: string) {
   } catch {
     // DRIP might have applied a request even when its response was lost.
   }
-  const review = await store.arcadeMawExchange.updateMany({
+  // Even a complete provider receipt is followed by independent balance
+  // verification. A lost response must never authorize a second transfer.
+  await store.arcadeMawExchange.updateMany({
     where: { id, status: 'ARMED' },
-    data: { status: 'REVIEW', providerStatus },
+    data: { providerStatus: providerStatus ?? 0 },
   });
   return {
     operation: receipt(
-      review.count
-        ? { ...operation, status: 'REVIEW' }
-        : await store.arcadeMawExchange.findUniqueOrThrow({ where: { id } }),
+      await store.arcadeMawExchange.findUniqueOrThrow({ where: { id } }),
     ),
   };
+}
+
+function matchesBalanceChange(
+  operation: ArcadeMawExchange,
+  balances: Awaited<ReturnType<typeof readBalances>>,
+) {
+  const delta =
+    BigInt(operation.amount) *
+    10n ** 18n *
+    (operation.direction === 'BUY' ? 1n : -1n);
+  return (
+    atoms(balances.owner) === atoms(operation.ownerBefore) - delta &&
+    atoms(balances.treasury) === atoms(operation.treasuryBefore) + delta
+  );
+}
+
+async function verifyExchange(
+  access: ArcadeAccess,
+  operation: ArcadeMawExchange,
+) {
+  const store = db();
+  const wallet = await boundExchangeWallet(store, access);
+  const balances = await readBalances(wallet);
+  if (!matchesBalanceChange(operation, balances)) return false;
+  return store.$transaction(async (tx) => {
+    await lockMawWallet(tx, access.discordId);
+    const saved = await tx.arcadeMawExchange.findUniqueOrThrow({
+      where: { id: operation.id },
+    });
+    if (saved.status !== 'ARMED') return true;
+    const current = await boundExchangeWallet(tx, access);
+    await commitExchange(tx, current, saved);
+    return true;
+  });
+}
+
+function waitForExchangeSlot(retryAt: string | undefined, deadline: number) {
+  const ms = Math.max(
+    1000,
+    (retryAt ? Date.parse(retryAt) : Date.now() + 4000) - Date.now() + 150,
+  );
+  return Date.now() + ms < deadline
+    ? delay(ms).then(() => true)
+    : Promise.resolve(false);
+}
+
+const advancingOwners = new Set<string>();
+
+export async function advanceMawExchange(access: ArcadeAccess) {
+  if (advancingOwners.has(access.discordId)) return;
+  advancingOwners.add(access.discordId);
+  try {
+    await assertDeploymentBinding();
+    const deadline = Date.now() + 85_000;
+    let mismatches = 0;
+    while (Date.now() < deadline) {
+      const pending = await pendingMawExchange(db(), access.discordId);
+      if (!pending || pending.status === 'REVIEW') return;
+      if (pending.status === 'QUOTED') {
+        const key = exchangeKey();
+        if (!key) return;
+        const result = await confirmExchange(access, pending.id, key);
+        if (
+          result.operation.status === 'QUOTED' &&
+          !(await waitForExchangeSlot(result.retryAt, deadline))
+        )
+          return;
+        continue;
+      }
+      // A different process might still be inside the provider call. If it
+      // died after arming, only check balances once its network deadline passed.
+      if (
+        pending.providerStatus === null &&
+        pending.armedAt &&
+        Date.now() - +pending.armedAt < 20_000
+      ) {
+        if (
+          !(await waitForExchangeSlot(
+            new Date(+pending.armedAt + 20_000).toISOString(),
+            deadline,
+          ))
+        )
+          return;
+        continue;
+      }
+      try {
+        if (await verifyExchange(access, pending)) return;
+        if (++mismatches === 3) {
+          await db().arcadeMawExchange.updateMany({
+            where: { id: pending.id, status: 'ARMED' },
+            data: { status: 'REVIEW' },
+          });
+          return;
+        }
+      } catch (error) {
+        if (
+          !(error instanceof Error) ||
+          !/^DRIP_(?:BUDGET_WAIT|NETWORK|HTTP_(?:429|5\d\d))$/.test(
+            error.message,
+          )
+        )
+          return;
+      }
+      const wallet = await boundExchangeWallet(db(), access);
+      const state = await db().dripSyncState.findUnique({
+        where: { realmId: wallet.realmId },
+      });
+      if (
+        !(await waitForExchangeSlot(
+          state?.nextRequestAt.toISOString(),
+          deadline,
+        ))
+      )
+        return;
+    }
+  } catch {
+    // An interrupted worker leaves a durable pending exchange for the next
+    // status check. It can verify an armed transfer but cannot resend it.
+  } finally {
+    advancingOwners.delete(access.discordId);
+  }
 }
 
 async function reconcileExchange(
@@ -442,14 +567,7 @@ async function reconcileExchange(
   if (wallet.fundingReference.endsWith(':' + transactionId))
     throw new MawPilotError(409, 'That DRIP receipt already funded the pilot.');
   const balances = await readBalances(wallet);
-  const delta =
-    BigInt(operation.amount) *
-    10n ** 18n *
-    (operation.direction === 'BUY' ? 1n : -1n);
-  if (
-    atoms(balances.owner) !== atoms(operation.ownerBefore) - delta ||
-    atoms(balances.treasury) !== atoms(operation.treasuryBefore) + delta
-  )
+  if (!matchesBalanceChange(operation, balances))
     throw new MawPilotError(
       409,
       'The DRIP balances do not match this exchange. Leave it pending for review.',
@@ -494,7 +612,24 @@ export async function applyMawExchange(
     );
   const key = exchangeKey();
   if (!key) throw new MawPilotError(404, 'CHARM exchange unavailable.');
-  if (command.action === 'confirm')
-    return confirmExchange(access, command.id, key);
-  return getQuote(access, command);
+  const deadline = Date.now() + 35_000;
+  while (true) {
+    try {
+      return await queueExchange(access, command);
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== 'DRIP_BUDGET_WAIT')
+        throw error;
+      const wallet = await boundExchangeWallet(db(), access);
+      const state = await db().dripSyncState.findUnique({
+        where: { realmId: wallet.realmId },
+      });
+      if (
+        !(await waitForExchangeSlot(
+          state?.nextRequestAt.toISOString(),
+          deadline,
+        ))
+      )
+        throw error;
+    }
+  }
 }
