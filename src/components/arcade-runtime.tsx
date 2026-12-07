@@ -31,9 +31,9 @@ let soundOverride: boolean | undefined;
 
 export function soundAllowed() {
   try {
-    return soundOverride ?? localStorage.getItem('ugly-arcade-sound') === 'on';
+    return soundOverride ?? localStorage.getItem('ugly-arcade-sound') !== 'off';
   } catch {
-    return soundOverride ?? false;
+    return soundOverride ?? true;
   }
 }
 function subscribeSound(callback: () => void) {
@@ -45,7 +45,7 @@ function subscribeSound(callback: () => void) {
   };
 }
 export function useArcadeSoundAllowed() {
-  return useSyncExternalStore(subscribeSound, soundAllowed, () => false);
+  return useSyncExternalStore(subscribeSound, soundAllowed, () => true);
 }
 export function toggleSound() {
   soundOverride = !soundAllowed();
