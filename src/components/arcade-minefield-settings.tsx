@@ -76,7 +76,7 @@ export function ArcadeMinefieldSettings({
         </label>
         <label>
           <input type="checkbox" name="real" defaultChecked={initial.real} />{' '}
-          Real Credits for the Arcade admin
+          Enable Real Credits
         </label>
         <label>
           <input
