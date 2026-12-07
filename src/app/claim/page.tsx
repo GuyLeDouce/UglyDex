@@ -24,12 +24,21 @@ const date = new Intl.DateTimeFormat('en-CA', {
 export default async function ClaimPortalPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; sort?: string }>;
+  searchParams: Promise<{
+    page?: string;
+    sort?: string;
+    historyBefore?: string;
+  }>;
 }) {
   const actor = await claimPortalActor();
   if (!actor) notFound();
   const params = await searchParams;
-  const quote = await claimPortalQuote().catch(() => null);
+  const historyBefore =
+    typeof params.historyBefore === 'string' &&
+    /^\d{1,18}$/.test(params.historyBefore)
+      ? params.historyBefore
+      : undefined;
+  const quote = await claimPortalQuote(historyBefore).catch(() => null);
   const pageSize = 12;
   const count = quote?.totalNfts ?? 0;
   const pages = Math.max(1, Math.ceil(count / pageSize));
@@ -88,9 +97,7 @@ export default async function ClaimPortalPage({
     ]),
   );
   const daily = quote?.dailyRate ?? 0;
-  const live =
-    quote?.webClaimsEnabled === true &&
-    process.env.CHARM_CLAIM_LIVE_ENABLED === '1';
+  const live = process.env.CHARM_CLAIM_LIVE_ENABLED === '1';
   const balance = quote
     ? await charmBalance(actor.id, false).catch(() => null)
     : null;
@@ -122,10 +129,10 @@ export default async function ClaimPortalPage({
                 : 'Enable Discord tracking in your profile to view your rewards.'}
             </p>
           )}
-          {quote && live && (
+          {live && actor.discordTrackingConsent && (
             <ClaimAction
-              confirmation={quote.confirmation}
-              amount={quote.claimableAmount}
+              confirmation={quote?.webClaimsEnabled ? quote.confirmation : null}
+              amount={quote?.claimableAmount ?? 0}
               count={count}
               account={
                 actor.discord.username ?? 'your verified Discord identity'
@@ -398,9 +405,21 @@ export default async function ClaimPortalPage({
             ) : (
               <p>No recorded claims yet.</p>
             )}
-            {quote.hasOlderHistory && (
-              <p>Showing the 50 most recent recorded claims.</p>
-            )}
+            <nav className="claim-actions" aria-label="Claim history pages">
+              {historyBefore && (
+                <Link href="/claim#claim-history" prefetch={false}>
+                  Newest claims
+                </Link>
+              )}
+              {quote.hasOlderHistory && (
+                <Link
+                  href={`/claim?historyBefore=${quote.history.at(-1)?.id}#claim-history`}
+                  prefetch={false}
+                >
+                  Older claims
+                </Link>
+              )}
+            </nav>
           </section>
           <details className="claim-section">
             <summary>How it works</summary>

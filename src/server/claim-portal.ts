@@ -129,7 +129,7 @@ const operationSchema = z
 async function callClaimPortal(
   actor: NonNullable<Awaited<ReturnType<typeof claimPortalActor>>>,
   action: 'quote' | 'execute' | 'status',
-  options?: z.infer<typeof claimOperationInput>,
+  options?: z.infer<typeof claimOperationInput> | { historyBefore: string },
 ) {
   const url = new URL(process.env.CHARM_CLAIM_INTERNAL_URL ?? '');
   const secret = process.env.CHARM_CLAIM_SHARED_SECRET ?? '';
@@ -191,10 +191,16 @@ async function callClaimPortal(
   return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
 }
 
-export async function claimPortalQuote() {
+export async function claimPortalQuote(historyBefore?: string) {
   const actor = await claimPortalActor();
   if (!actor?.discordTrackingConsent) return null;
-  return quoteSchema.parse(await callClaimPortal(actor, 'quote'));
+  return quoteSchema.parse(
+    await callClaimPortal(
+      actor,
+      'quote',
+      historyBefore ? { historyBefore } : undefined,
+    ),
+  );
 }
 
 export async function claimPortalOperation(
