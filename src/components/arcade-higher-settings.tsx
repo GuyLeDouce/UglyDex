@@ -65,7 +65,7 @@ export function ArcadeHigherSettings({
         </label>
         <label>
           <input type="checkbox" name="real" defaultChecked={settings.real} />{' '}
-          Admin Real Credits
+          Enable Real Credits
         </label>
         <label>
           Entry options, comma separated{' '}

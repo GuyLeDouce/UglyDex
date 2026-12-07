@@ -60,14 +60,31 @@ collections?.on('exit', (code) => {
       'History recalculation paused; inspect provenance and collection diagnostics.',
     );
 });
+const arcadeReserve = process.env.ARCADE_HOLDER_RESERVE_CHARM
+  ? spawn(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '--conditions=react-server',
+        'scripts/arcade-holder-reserve.ts',
+      ],
+      { stdio: 'inherit', env: process.env },
+    )
+  : null;
+arcadeReserve?.on('error', () =>
+  console.error('Arcade holder reserve check could not start.'),
+);
 for (const signal of ['SIGINT', 'SIGTERM'])
   process.on(signal, () => {
     artwork?.kill(signal);
+    arcadeReserve?.kill(signal);
     collections?.kill(signal);
     child.kill(signal);
   });
 child.on('exit', (code) => {
   artwork?.kill('SIGTERM');
+  arcadeReserve?.kill('SIGTERM');
   collections?.kill('SIGTERM');
   process.exit(code ?? 1);
 });

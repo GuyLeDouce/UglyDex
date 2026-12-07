@@ -270,7 +270,7 @@ async function view(
       remainingEntry: 0,
       blocked: practice
         ? 'Open the Arcade Wallet to fund your Practice balance.'
-        : 'Open the Arcade Wallet to check your admin Real Credits access and balance.',
+        : 'Open the Arcade cashier to set up your Real Credits wallet.',
       round: null,
       history: [],
       stats: {

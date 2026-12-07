@@ -712,7 +712,7 @@ export function ArcadeMinefield({
         </p>
         <p>
           {mode === 'real'
-            ? 'Real Credits are available only to the verified Arcade admin.'
+            ? 'Visit the Arcade cashier to connect your DRIP account and buy Real Credits.'
             : 'Practice uses its own Credits balance.'}{' '}
           The target return for this {active ? 'hunt' : 'selection'} is{' '}
           {((active ? round.targetBps : settings.targetBps) / 100).toFixed(2)}%
