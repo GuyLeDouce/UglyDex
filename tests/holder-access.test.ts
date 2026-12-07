@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   balances: vi.fn(),
   attestations: vi.fn(),
   admin: vi.fn(),
+  identities: vi.fn(),
   profile: vi.fn(),
 }));
 vi.mock('server-only', () => ({}));
@@ -19,6 +20,7 @@ vi.mock('@/server/db', () => ({
     collectorWallet: { findMany: mocks.wallets },
     historicalIdentityAttribution: { findMany: mocks.attestations },
     collector: { findUnique: mocks.profile },
+    externalIdentity: { findMany: mocks.identities },
   }),
 }));
 vi.mock('@/integrations/blockchain', () => ({
@@ -30,6 +32,7 @@ import { currentSquigHolder } from '@/server/holder-access';
 import {
   arcadeAccess,
   arcadeAdminAccess,
+  arcadeCanUseRealCredits,
   arcadePracticeOwner,
   callArcade,
 } from '@/server/arcade-bridge';
@@ -49,6 +52,8 @@ beforeEach(() => {
   vi.stubEnv('CHARM_CLAIM_PORTAL_ENABLED', '1');
   vi.stubEnv('CHARM_CLAIM_HOLDERS_ENABLED', '0');
   vi.stubEnv('ARCADE_HOLDERS_ENABLED', '0');
+  vi.stubEnv('ARCADE_REAL_HOLDERS_ENABLED', '0');
+  vi.stubEnv('ARCADE_HOLDER_RESERVE_CHARM', '0');
   mocks.admin.mockResolvedValue(null);
   mocks.session.mockResolvedValue(session);
   mocks.wallets.mockResolvedValue([{ source: 'SIWE', walletAddress }]);
@@ -161,4 +166,28 @@ it('requires a signature for a support-linked wallet', async () => {
       }),
     }),
   );
+});
+
+it('requires the holder Real Credits switch, an approved cap and the matching Discord session', async () => {
+  vi.stubEnv('ARCADE_HOLDERS_ENABLED', '1');
+  vi.stubEnv('ARCADE_REAL_HOLDERS_ENABLED', '1');
+  expect(arcadeCanUseRealCredits((await arcadeAccess())!)).toBe(false);
+  expect(mocks.identities).not.toHaveBeenCalled();
+
+  vi.stubEnv('ARCADE_HOLDER_RESERVE_CHARM', '10000000');
+  mocks.identities.mockResolvedValue([{ externalId: discordId }]);
+  const holder = (await arcadeAccess())!;
+  expect(arcadeCanUseRealCredits(holder)).toBe(true);
+  expect(arcadePracticeOwner(holder)).not.toEqual(discordId);
+  expect(await arcadeAdminAccess()).toBeNull();
+
+  mocks.session.mockResolvedValue({
+    ...session,
+    credentialFingerprint: 'other',
+  });
+  expect(arcadeCanUseRealCredits((await arcadeAccess())!)).toBe(false);
+  mocks.session.mockResolvedValue({ ...session, authMethod: 'WALLET_SIWE' });
+  expect(arcadeCanUseRealCredits((await arcadeAccess())!)).toBe(false);
+  mocks.balances.mockResolvedValue([{ status: 'success', result: 0n }]);
+  expect(await arcadeAccess()).toBeNull();
 });

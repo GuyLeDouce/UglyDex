@@ -12,7 +12,11 @@ import {
   type MawPilotRoundInput,
 } from '@/domain/arcade-maw-pilot';
 import { mawRound, roundCost, winCap } from '../../public/arcade/maw/engine.js';
-import type { ArcadeAccess } from './arcade-bridge';
+import {
+  arcadeCanUseRealCredits,
+  holderReserveLimit,
+  type ArcadeAccess,
+} from './arcade-bridge';
 import { db } from './db';
 import { dripRead } from './drip-sync';
 import { assertDeploymentBinding } from './deployment';
@@ -20,6 +24,10 @@ import { priorDripBindings } from './drip-alignment-revalidation';
 import { launchContext } from './launch';
 import {
   arcadeTreasuryTopUpEnabled,
+  assertArcadeCoverage,
+  arcadeLiabilities,
+  openTreasuryExchange,
+  isHolderWallet,
   MawPilotError,
   readTreasuryBacking,
   TreasuryBalanceRequired,
@@ -103,7 +111,7 @@ export async function boundWallet(
   access: ArcadeAccess,
   config: PilotConfig,
 ) {
-  if (access.practiceId) return null;
+  if (!arcadeCanUseRealCredits(access)) return null;
   const wallet = await store.arcadeMawPilotWallet.findUnique({
     where: { ownerId: access.discordId },
   });
@@ -112,12 +120,61 @@ export async function boundWallet(
     wallet.realmId !== config.realm ||
     wallet.currencyId !== config.currency ||
     wallet.treasuryMemberId !== config.treasury ||
-    wallet.initialBackingUnits !==
-      config.reserveUnits + BigInt(economyTestAmount) * 100n ||
+    (access.practiceId
+      ? !isHolderWallet(wallet) || wallet.initialBackingUnits !== 0n
+      : isHolderWallet(wallet) ||
+        wallet.initialBackingUnits !==
+          config.reserveUnits + BigInt(economyTestAmount) * 100n) ||
     wallet.memberId !== (await boundMember(store, access, config))
   )
     return null;
   return wallet;
+}
+
+export async function holderWalletSetup(access: ArcadeAccess) {
+  if (!access.practiceId || !access.discordId) return null;
+  const config = pilotConfig();
+  if (!config) return null;
+  const member = await boundMember(db(), access, config);
+  return member ? { config, member } : null;
+}
+
+export async function openHolderRealWallet(access: ArcadeAccess) {
+  const setup = await holderWalletSetup(access);
+  if (!setup) return null;
+  const { config, member } = setup;
+  return db().$transaction(async (tx) => {
+    await lockMawWallet(tx, access.discordId);
+    const prior = await tx.arcadeMawPilotWallet.findUnique({
+      where: { ownerId: access.discordId },
+    });
+    if (prior) return boundWallet(tx, access, config);
+    if (
+      (await boundMember(tx, access, config)) !== member ||
+      (await tx.arcadeMawPilotWallet.findFirst({
+        where: {
+          realmId: config.realm,
+          currencyId: config.currency,
+          memberId: member,
+        },
+        select: { ownerId: true },
+      }))
+    )
+      return null;
+    return tx.arcadeMawPilotWallet.create({
+      data: {
+        ownerId: access.discordId,
+        realmId: config.realm,
+        currencyId: config.currency,
+        memberId: member,
+        treasuryMemberId: config.treasury,
+        units: 0n,
+        backingUnits: 0n,
+        initialBackingUnits: 0n,
+        fundingReference: 'holder:' + access.discordId,
+      },
+    });
+  });
 }
 
 function snapshot(wallet: {
@@ -225,7 +282,7 @@ export async function canReconcileMawDeposit(access: ArcadeAccess) {
 
 export async function reconcileMawDeposit(access: ArcadeAccess) {
   const config = pilotConfig();
-  if (!config)
+  if (access.practiceId || !config)
     throw new MawPilotError(404, 'Deposit reconciliation unavailable.');
   await assertDeploymentBinding();
   const store = db();
@@ -282,6 +339,21 @@ export async function reconcileMawDeposit(access: ArcadeAccess) {
         409,
         'The deposit evidence changed during reconciliation.',
       );
+    const channel = {
+      realmId: config.realm,
+      currencyId: config.currency,
+      treasuryMemberId: config.treasury,
+    };
+    const liabilities = await arcadeLiabilities(tx, channel);
+    if (
+      (await openTreasuryExchange(tx, channel)) ||
+      BigInt(treasury.balance!.split('.')[0]) * 100n <
+        liabilities.backing + backingUnits
+    )
+      throw new MawPilotError(
+        409,
+        'The treasury cannot cover the pilot reserve.',
+      );
     const wallet = await tx.arcadeMawPilotWallet.create({
       data: {
         ownerId: access.discordId,
@@ -312,7 +384,11 @@ export async function reconcileMawDeposit(access: ArcadeAccess) {
   });
 }
 
-export function lockMawWallet(tx: Prisma.TransactionClient, ownerId: string) {
+export async function lockMawWallet(
+  tx: Prisma.TransactionClient,
+  ownerId: string,
+) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('arcade-charm-treasury',0))`;
   return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'arcade-maw-pilot:' + ownerId},0))`;
 }
 
@@ -427,14 +503,13 @@ export async function settleMawPilotRound(
           );
         if (treasuryAtoms === undefined)
           throw new TreasuryBalanceRequired(wallet, true);
-        const quiz = await tx.arcadeQuizReserve.findUnique({
-          where: { ownerId: access.discordId },
-        });
-        if (treasuryAtoms < (required + (quiz?.units ?? 0n)) * 10n ** 16n)
-          throw new MawPilotError(
-            409,
-            'The CHARM treasury cannot cover this bet.',
-          );
+        await assertArcadeCoverage(
+          tx,
+          wallet,
+          required - backingUnits,
+          treasuryAtoms,
+          holderReserveLimit(),
+        );
         backingUnits = required;
       }
 

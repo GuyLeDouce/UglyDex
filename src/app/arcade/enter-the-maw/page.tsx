@@ -1,3 +1,4 @@
+import { arcadeCanUseRealCredits } from '@/server/arcade-bridge';
 import '../arcade.css';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
@@ -40,7 +41,7 @@ export default async function Page({
     redirect(practiceCabinet);
   }
   if (charm === '1') redirect(practice === '1' ? practiceCabinet : cabinet);
-  const liveEnabled = !access.practiceId && mawCharmEnabled();
+  const liveEnabled = arcadeCanUseRealCredits(access) && mawCharmEnabled();
   const practiceMode = !liveEnabled || practice === '1';
   const practiceAvailable = persistentPracticeEnabled();
   const practiceWallet =

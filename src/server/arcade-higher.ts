@@ -28,7 +28,12 @@ import {
   practiceMaxRevision,
   practiceMaxUnits,
 } from '@/domain/arcade-practice-ledger';
-import { arcadePracticeOwner, type ArcadeAccess } from './arcade-bridge';
+import {
+  arcadeCanUseRealCredits,
+  arcadePracticeOwner,
+  holderReserveLimit,
+  type ArcadeAccess,
+} from './arcade-bridge';
 import {
   activeHigherRound,
   activeMinefieldRound,
@@ -47,6 +52,7 @@ import {
 } from './arcade-practice-ledger';
 import {
   arcadeTreasuryTopUpEnabled,
+  assertArcadeCoverage,
   MawPilotError,
   readTreasuryBacking,
   TreasuryBalanceRequired,
@@ -275,8 +281,8 @@ export async function higherViewTx(
   mode: HigherMode,
   selected?: ArcadeHigherRound,
 ): Promise<HigherView> {
-  const ownerId = arcadePracticeOwner(access);
   const practice = mode === 'practice';
+  const ownerId = practice ? arcadePracticeOwner(access) : access.discordId;
   const where = { ownerId, practice };
   const [settings, wallet] = await Promise.all([
     readHigherSettings(tx),
@@ -416,8 +422,8 @@ async function enter(
   wallet: GameWallet,
   treasury?: bigint,
 ) {
-  const ownerId = arcadePracticeOwner(access);
   const practice = input.mode === 'practice';
+  const ownerId = practice ? arcadePracticeOwner(access) : access.discordId;
   const entryUnits = BigInt(input.entry * scale(practice));
   const existing = await tx.arcadeHigherRound.findFirst({
     where: { id: input.id, ownerId },
@@ -471,12 +477,13 @@ async function enter(
       );
     if (treasury === undefined)
       throw new TreasuryBalanceRequired(wallet.real, false);
-    const quiz = await tx.arcadeQuizReserve.findUnique({ where: { ownerId } });
-    if (treasury < (required + (quiz?.units ?? 0n)) * 10n ** 16n)
-      throw new MawPilotError(
-        409,
-        'The CHARM treasury cannot cover the configured payout limit.',
-      );
+    await assertArcadeCoverage(
+      tx,
+      wallet.real,
+      required - backing,
+      treasury,
+      holderReserveLimit(),
+    );
     backing = required;
   }
   const terms = { id: input.id, entryUnits, maxAwardUnits, deckId: version };
@@ -642,12 +649,17 @@ async function advance(
 }
 
 export async function applyHigher(access: ArcadeAccess, input: HigherCommand) {
-  const ownerId = arcadePracticeOwner(access);
   const saved =
     input.action === 'start'
       ? null
       : await db().arcadeHigherRound.findFirst({
-          where: { id: input.id, ownerId },
+          where: {
+            id: input.id,
+            OR: [
+              { practice: true, ownerId: arcadePracticeOwner(access) },
+              { practice: false, ownerId: access.discordId },
+            ],
+          },
           select: { practice: true },
         });
   if (input.action !== 'start' && !saved)
@@ -659,7 +671,8 @@ export async function applyHigher(access: ArcadeAccess, input: HigherCommand) {
         ? 'practice'
         : 'real';
   const practice = mode === 'practice';
-  if (access.practiceId && !practice)
+  const ownerId = practice ? arcadePracticeOwner(access) : access.discordId;
+  if (!arcadeCanUseRealCredits(access) && !practice)
     throw new MawPilotError(404, 'Round unavailable.');
   if (!practice) await assertDeploymentBinding();
   const run = (treasury?: bigint) =>

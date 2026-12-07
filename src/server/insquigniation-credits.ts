@@ -18,9 +18,14 @@ import type {
   ArcadeQuizRun,
   Prisma,
 } from '@/generated/prisma/client';
-import { arcadePracticeOwner, type ArcadeAccess } from './arcade-bridge';
+import {
+  arcadePracticeOwner,
+  holderReserveLimit,
+  type ArcadeAccess,
+} from './arcade-bridge';
 import {
   arcadeTreasuryTopUpEnabled,
+  assertArcadeCoverage,
   readTreasuryBacking,
   TreasuryBalanceRequired,
 } from './arcade-treasury';
@@ -312,11 +317,13 @@ async function startRun(
   if (!reserve || extra) {
     if (treasuryAtoms === undefined)
       throw new TreasuryBalanceRequired(wallet, extra > 0n);
-    if (treasuryAtoms < (wallet.backingUnits + pool + extra) * 10n ** 16n)
-      throw new MawPilotError(
-        409,
-        'The treasury balance cannot cover the separate quiz reserve.',
-      );
+    await assertArcadeCoverage(
+      tx,
+      wallet,
+      (reserve ? 0n : pool) + extra,
+      treasuryAtoms,
+      holderReserveLimit(),
+    );
   }
   await tx.arcadeQuizReserve.upsert({
     where: { ownerId },

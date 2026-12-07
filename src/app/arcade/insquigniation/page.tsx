@@ -1,3 +1,4 @@
+import { arcadeCanUseRealCredits } from '@/server/arcade-bridge';
 import '../arcade.css';
 import './quiz.css';
 import Link from 'next/link';
@@ -18,11 +19,12 @@ export default async function Page({
 }) {
   const access = await requireArcade();
   const { practice } = await searchParams;
-  const credits = access.practiceId
+  const credits = !arcadeCanUseRealCredits(access)
     ? null
     : await quizCreditsView(access).catch(() => null);
   const showReal =
-    !access.practiceId && (credits || quizCreditsReserve() !== null);
+    arcadeCanUseRealCredits(access) &&
+    (credits || quizCreditsReserve() !== null);
   if (showReal && practice !== '1') {
     return (
       <div

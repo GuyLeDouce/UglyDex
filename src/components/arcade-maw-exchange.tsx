@@ -32,7 +32,13 @@ async function readWallet(signal?: AbortSignal): Promise<MawExchangeView> {
   return response.json();
 }
 
-export function ArcadeMawExchange({ initial }: { initial: MawExchangeView }) {
+export function ArcadeMawExchange({
+  initial,
+  withdrawOnly = false,
+}: {
+  initial: MawExchangeView;
+  withdrawOnly?: boolean;
+}) {
   const [view, setView] = useState(initial);
   const [amount, setAmount] = useState('1');
   const [busy, setBusy] = useState(false);
@@ -142,8 +148,10 @@ export function ArcadeMawExchange({ initial }: { initial: MawExchangeView }) {
           available
         </p>
         <p>
-          Buy and sell whole credits at 1 credit per CHARM. Any fraction stays
-          in your wallet.
+          {withdrawOnly
+            ? 'Sell whole credits at 1 CHARM per credit.'
+            : 'Buy and sell whole credits at 1 credit per CHARM.'}{' '}
+          Any fraction stays in your wallet.
         </p>
         {allowExchange && (
           <>
@@ -161,16 +169,18 @@ export function ArcadeMawExchange({ initial }: { initial: MawExchangeView }) {
               />
             </label>
             <div className="arcade-controls">
-              <button
-                type="button"
-                className="button"
-                disabled={busy || !parsed.success}
-                onClick={() =>
-                  parsed.success && void exchange('BUY', parsed.data)
-                }
-              >
-                Buy Credits
-              </button>
+              {!withdrawOnly && (
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy || !parsed.success}
+                  onClick={() =>
+                    parsed.success && void exchange('BUY', parsed.data)
+                  }
+                >
+                  Buy Credits
+                </button>
+              )}
               <button
                 type="button"
                 className="button"
@@ -196,7 +206,7 @@ export function ArcadeMawExchange({ initial }: { initial: MawExchangeView }) {
         {pending?.status === 'REVIEW' && (
           <p role="status">
             DRIP balances did not confirm the exchange. It is on hold for
-            treasury review.
+            treasury review. Reference {pending.id}.
           </p>
         )}
         {!view.available && !pending && (

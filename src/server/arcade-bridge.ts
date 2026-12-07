@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash, randomBytes } from 'node:crypto';
 import { adminActor } from './admin';
-import { currentSession } from './auth';
+import { authHash, currentSession } from './auth';
 import { db } from './db';
 import { readEnv } from './env';
 import { configuredAdminOwner } from '@/domain/admin-profiles';
@@ -27,6 +27,14 @@ export type ArcadeAccess = {
 
 export const arcadePracticeOwner = (access: ArcadeAccess) =>
   access.practiceId ?? access.discordId;
+
+export const arcadeCanUseRealCredits = (access: ArcadeAccess) =>
+  !access.practiceId || !!access.discordId;
+
+export function holderReserveLimit() {
+  const cap = process.env.ARCADE_HOLDER_RESERVE_CHARM ?? '';
+  return /^\d{1,8}$/.test(cap) && BigInt(cap) > 0n ? BigInt(cap) * 100n : null;
+}
 
 /**
  * Re-verified on EVERY call: server-side admin owner session, then the current
@@ -67,11 +75,52 @@ export async function arcadeAccess(): Promise<ArcadeAccess | null> {
   const key = createHash('sha256')
     .update(holder.collectorId)
     .digest('base64url');
+  const discordId =
+    process.env.ARCADE_REAL_HOLDERS_ENABLED === '1' &&
+    holderReserveLimit() !== null
+      ? await verifiedArcadeDiscord(holder)
+      : '';
   return {
     collectorId: holder.collectorId,
-    discordId: '',
+    discordId,
     practiceId: 'w' + key.slice(0, 19),
   };
+}
+
+async function verifiedArcadeDiscord(
+  session: NonNullable<Awaited<ReturnType<typeof currentSession>>>,
+) {
+  if (session.authMethod !== 'DISCORD_OAUTH') return '';
+  const identities = await db().externalIdentity.findMany({
+    where: {
+      collectorId: session.collectorId,
+      collector: { mergedIntoCollectorId: null },
+      provider: 'DISCORD',
+      authenticatedAt: { not: null },
+    },
+    select: { externalId: true },
+    take: 2,
+  });
+  const identity = identities.length === 1 ? identities[0].externalId : '';
+  return /^\d{17,20}$/.test(identity) &&
+    session.credentialFingerprint === authHash('DISCORD_OAUTH:' + identity)
+    ? identity
+    : '';
+}
+
+/** A former holder can recover a funded wallet without opening the Arcade. */
+export async function arcadeWithdrawalAccess(): Promise<ArcadeAccess | null> {
+  const session = await currentSession();
+  if (!session) return null;
+  const discordId = await verifiedArcadeDiscord(session);
+  if (!discordId) return null;
+  const wallet = await db().arcadeMawPilotWallet.findUnique({
+    where: { ownerId: discordId },
+    select: { fundingReference: true },
+  });
+  return wallet?.fundingReference === 'holder:' + discordId
+    ? { collectorId: session.collectorId, discordId, practiceId: 'withdrawal' }
+    : null;
 }
 
 /** Streams the body and aborts as soon as the UTF-8 byte cap is exceeded. */

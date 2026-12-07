@@ -27,7 +27,12 @@ import {
   practiceMaxRevision,
   practiceMaxUnits,
 } from '@/domain/arcade-practice-ledger';
-import { arcadePracticeOwner, type ArcadeAccess } from './arcade-bridge';
+import {
+  arcadeCanUseRealCredits,
+  arcadePracticeOwner,
+  holderReserveLimit,
+  type ArcadeAccess,
+} from './arcade-bridge';
 import {
   activeHigherRound,
   activeMinefieldRound,
@@ -42,6 +47,7 @@ import {
 } from './arcade-practice-ledger';
 import {
   arcadeTreasuryTopUpEnabled,
+  assertArcadeCoverage,
   readTreasuryBacking,
   TreasuryBalanceRequired,
 } from './arcade-treasury';
@@ -248,8 +254,8 @@ async function view(
   mode: MinefieldMode,
   selected?: ArcadeMinefieldRound,
 ): Promise<MinefieldView> {
-  const ownerId = arcadePracticeOwner(access);
   const practice = mode === 'practice';
+  const ownerId = practice ? arcadePracticeOwner(access) : access.discordId;
   const historyWhere = { ownerId, practice };
   const [settings, wallet] = await Promise.all([
     readMinefieldSettings(tx),
@@ -350,8 +356,8 @@ async function enter(
   wallet: GameWallet,
   treasury?: bigint,
 ) {
-  const ownerId = arcadePracticeOwner(access);
   const practice = command.mode === 'practice';
+  const ownerId = practice ? arcadePracticeOwner(access) : access.discordId;
   const existing = await tx.arcadeMinefieldRound.findFirst({
     where: { id: command.id, ownerId },
   });
@@ -435,12 +441,13 @@ async function enter(
     // The wallet is bound to the DRIP member on the reviewed treasury deposit.
     if (treasury === undefined)
       throw new TreasuryBalanceRequired(wallet.real, false);
-    const quiz = await tx.arcadeQuizReserve.findUnique({ where: { ownerId } });
-    if (treasury < (required + (quiz?.units ?? 0n)) * 10n ** 16n)
-      throw new MawPilotError(
-        409,
-        'The CHARM treasury cannot cover this full-board payout.',
-      );
+    await assertArcadeCoverage(
+      tx,
+      wallet.real,
+      required - backing,
+      treasury,
+      holderReserveLimit(),
+    );
     backing = required;
   }
   const board = newBoard(command.hazards);
@@ -534,12 +541,17 @@ export async function applyMinefield(
   access: ArcadeAccess,
   command: MinefieldCommand,
 ) {
-  const ownerId = arcadePracticeOwner(access);
   const existing =
     command.action === 'start'
       ? null
       : await db().arcadeMinefieldRound.findFirst({
-          where: { id: command.id, ownerId },
+          where: {
+            id: command.id,
+            OR: [
+              { practice: true, ownerId: arcadePracticeOwner(access) },
+              { practice: false, ownerId: access.discordId },
+            ],
+          },
           select: { practice: true },
         });
   if (command.action !== 'start' && !existing)
@@ -549,7 +561,8 @@ export async function applyMinefield(
       ? command.mode === 'practice'
       : existing!.practice;
   const mode = practice ? 'practice' : 'real';
-  if (access.practiceId && !practice)
+  const ownerId = practice ? arcadePracticeOwner(access) : access.discordId;
+  if (!arcadeCanUseRealCredits(access) && !practice)
     throw new MawPilotError(404, 'Round unavailable.');
   if (!practice) await assertDeploymentBinding();
   const run = (treasury?: bigint) =>

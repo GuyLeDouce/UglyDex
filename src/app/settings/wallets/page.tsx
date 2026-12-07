@@ -1,3 +1,4 @@
+import { arcadeWithdrawalAccess } from '@/server/arcade-bridge';
 import { onboardingState } from '@/server/onboarding';
 import { OnboardingChoice } from '@/components/onboarding-choice';
 import Link from 'next/link';
@@ -22,7 +23,10 @@ export default async function Wallets() {
     }),
     db().dripIdentity.count({ where: { collectorId: id } }),
   ]);
-  const setup = await onboardingState(id);
+  const [setup, arcadeWithdrawal] = await Promise.all([
+    onboardingState(id),
+    arcadeWithdrawalAccess().catch(() => null),
+  ]);
   return (
     <>
       <section className="page-heading">
@@ -63,6 +67,9 @@ export default async function Wallets() {
       </div>
       <section className="panel">
         <h2>Account connections</h2>
+        {arcadeWithdrawal && (
+          <Link href="/settings/arcade-credits">Withdraw Arcade credits</Link>
+        )}
         <p>
           Discord: {discord ? 'Connected' : 'Not connected'} · DRIP:{' '}
           {drip ? 'Connected' : 'Not connected'}

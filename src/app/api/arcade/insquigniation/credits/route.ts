@@ -1,3 +1,4 @@
+import { arcadeCanUseRealCredits } from '@/server/arcade-bridge';
 import { quizCreditCommand } from '@/domain/insquigniation-credits';
 import { arcadeApiGuard, arcadeJson } from '@/server/arcade-http';
 import {
@@ -18,7 +19,7 @@ export async function GET(request: Request) {
   try {
     const practice =
       new URL(request.url).searchParams.get('mode') === 'practice';
-    if (access.practiceId && !practice)
+    if (!arcadeCanUseRealCredits(access) && !practice)
       return arcadeJson({ error: 'Not found' }, 404);
     const view = practice
       ? await quizPracticeView(access)
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
   try {
     const practice =
       new URL(request.url).searchParams.get('mode') === 'practice';
-    if (access.practiceId && !practice)
+    if (!arcadeCanUseRealCredits(access) && !practice)
       return arcadeJson({ error: 'Not found' }, 404);
     return arcadeJson(
       practice
