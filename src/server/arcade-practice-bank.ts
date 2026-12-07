@@ -6,7 +6,7 @@ import {
   practiceGameState,
   practiceMaxRevision,
 } from '@/domain/arcade-practice-ledger';
-import type { ArcadeAccess } from './arcade-bridge';
+import { arcadePracticeOwner, type ArcadeAccess } from './arcade-bridge';
 import { db } from './db';
 
 const floor = creditUnits(10);
@@ -100,8 +100,9 @@ export async function refillPracticeWallet(
 
 export async function openPracticeWallet(access: ArcadeAccess) {
   if (!persistentPracticeEnabled()) return null;
+  const ownerId = arcadePracticeOwner(access);
   return db().$transaction(async (tx) => {
-    await lockPracticeWallet(tx, access.discordId);
-    return refillPracticeWallet(tx, access.discordId);
+    await lockPracticeWallet(tx, ownerId);
+    return refillPracticeWallet(tx, ownerId);
   });
 }

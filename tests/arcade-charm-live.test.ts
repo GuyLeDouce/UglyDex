@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   commit: vi.fn(),
 }));
 vi.mock('server-only', () => ({}));
-vi.mock('@/server/arcade-bridge', () => ({ arcadeAccess: mocks.access }));
+vi.mock('@/server/arcade-bridge', () => ({ arcadeAdminAccess: mocks.access }));
 vi.mock('@/server/db', () => ({
   db: () => ({
     collector: { findUnique: mocks.consent },

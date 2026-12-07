@@ -40,7 +40,7 @@ export default async function Page({
     redirect(practiceCabinet);
   }
   if (charm === '1') redirect(practice === '1' ? practiceCabinet : cabinet);
-  const liveEnabled = mawCharmEnabled();
+  const liveEnabled = !access.practiceId && mawCharmEnabled();
   const practiceMode = !liveEnabled || practice === '1';
   const practiceAvailable = persistentPracticeEnabled();
   const practiceWallet =

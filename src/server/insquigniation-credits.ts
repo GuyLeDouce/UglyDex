@@ -18,7 +18,7 @@ import type {
   ArcadeQuizRun,
   Prisma,
 } from '@/generated/prisma/client';
-import type { ArcadeAccess } from './arcade-bridge';
+import { arcadePracticeOwner, type ArcadeAccess } from './arcade-bridge';
 import {
   arcadeTreasuryTopUpEnabled,
   readTreasuryBacking,
@@ -492,7 +492,7 @@ async function practiceView(
   const wallet = await gameWallet(tx, access, true);
   if (!wallet) return null;
   const run = await tx.arcadePracticeQuizRun.findFirst({
-    where: { ownerId: access.discordId },
+    where: { ownerId: arcadePracticeOwner(access) },
     orderBy: [
       { closedAt: { sort: 'desc', nulls: 'first' } },
       { createdAt: 'desc' },
@@ -501,7 +501,7 @@ async function practiceView(
   const availableBets =
     persistentPracticeEnabled() &&
     wallet.revision < practiceMaxRevision - 1 &&
-    !(await practiceObstruction(tx, access.discordId))
+    !(await practiceObstruction(tx, arcadePracticeOwner(access)))
       ? quizBets.filter(
           (bet) =>
             wallet.units >= practiceUnits(bet) &&
@@ -531,7 +531,7 @@ export async function applyQuizPractice(
   access: ArcadeAccess,
   input: QuizCreditCommand,
 ) {
-  const ownerId = access.discordId;
+  const ownerId = arcadePracticeOwner(access);
   return db().$transaction(async (tx) => {
     await lockPracticeWallet(tx, ownerId);
     const wallet = await gameWallet(tx, access, true);

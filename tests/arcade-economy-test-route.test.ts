@@ -61,7 +61,7 @@ describe('owner economy diagnostic route', () => {
     const command = { action: 'prepare', leg: 'out' };
     const request = post(command);
     expect((await POST(request)).status).toBe(200);
-    expect(m.guard).toHaveBeenCalledWith(request, true);
+    expect(m.guard).toHaveBeenCalledWith(request, true, 'owner');
     expect(m.run).toHaveBeenCalledWith(owner, command);
   });
   it('does not disclose arbitrary provider or credential errors', async () => {

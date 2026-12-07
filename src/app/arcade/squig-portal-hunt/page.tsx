@@ -16,7 +16,10 @@ export default async function SquigPortalHuntPage({
   searchParams: Promise<{ practice?: string }>;
 }) {
   const access = await requireArcade();
-  const mode = (await searchParams).practice === '1' ? 'practice' : 'real';
+  const mode =
+    access.practiceId || (await searchParams).practice === '1'
+      ? 'practice'
+      : 'real';
   if (mode === 'practice')
     await openPracticeWallet(access).catch(() => undefined);
   const view = await minefieldView(access, mode).catch(() => null);
@@ -35,14 +38,16 @@ export default async function SquigPortalHuntPage({
           </div>
         </div>
         <nav aria-label="Portal Hunt mode" className="mine-modes">
-          <Link
-            aria-current={mode === 'real' ? 'page' : undefined}
-            className="button"
-            href="/arcade/squig-portal-hunt"
-            prefetch={false}
-          >
-            Real Credits
-          </Link>
+          {!access.practiceId && (
+            <Link
+              aria-current={mode === 'real' ? 'page' : undefined}
+              className="button"
+              href="/arcade/squig-portal-hunt"
+              prefetch={false}
+            >
+              Real Credits
+            </Link>
+          )}
           <Link
             aria-current={mode === 'practice' ? 'page' : undefined}
             className="button"

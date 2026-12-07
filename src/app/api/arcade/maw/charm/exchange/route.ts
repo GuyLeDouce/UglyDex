@@ -14,7 +14,7 @@ export const runtime = 'nodejs';
 export const maxDuration = 120;
 
 export async function GET(request: Request) {
-  const access = await arcadeApiGuard(request, false);
+  const access = await arcadeApiGuard(request, false, 'owner');
   if (access instanceof Response) return access;
   try {
     const view = await mawExchangeView(access);
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const access = await arcadeApiGuard(request, true);
+  const access = await arcadeApiGuard(request, true, 'owner');
   if (access instanceof Response) return access;
   let input;
   try {

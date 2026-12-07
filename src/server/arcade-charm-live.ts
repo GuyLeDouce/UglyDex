@@ -5,7 +5,7 @@ import {
   exactDripMembers,
   exactMembers,
 } from '@/integrations/drip';
-import { arcadeAccess, type ArcadeAccess } from './arcade-bridge';
+import { arcadeAdminAccess, type ArcadeAccess } from './arcade-bridge';
 import { db } from './db';
 import { dripConfig, dripRead } from './drip-sync';
 import { priorDripBindings } from './drip-alignment-revalidation';
@@ -128,7 +128,7 @@ export async function liveArcadeCharm(access: ArcadeAccess) {
 
     // Revalidate after the network await: logout, consent withdrawal,
     // conflicting identities or a changed alignment must discard the result.
-    const current = await arcadeAccess();
+    const current = await arcadeAdminAccess();
     if (
       current?.collectorId !== access.collectorId ||
       current.discordId !== access.discordId ||

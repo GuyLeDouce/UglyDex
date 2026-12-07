@@ -103,6 +103,7 @@ export async function boundWallet(
   access: ArcadeAccess,
   config: PilotConfig,
 ) {
+  if (access.practiceId) return null;
   const wallet = await store.arcadeMawPilotWallet.findUnique({
     where: { ownerId: access.discordId },
   });
@@ -214,6 +215,7 @@ async function reviewedDeposit(
 }
 
 export async function canReconcileMawDeposit(access: ArcadeAccess) {
+  if (access.practiceId) return false;
   const config = pilotConfig();
   if (!config) return false;
   const store = db();

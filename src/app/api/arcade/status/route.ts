@@ -2,7 +2,7 @@ import { arcadeApiGuard, arcadeJson } from '@/server/arcade-http';
 import { callArcade } from '@/server/arcade-bridge';
 export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
-  const access = await arcadeApiGuard(request, false);
+  const access = await arcadeApiGuard(request, false, 'owner');
   if (access instanceof Response) return access;
   const r = await callArcade(access, 'status');
   return r.ok

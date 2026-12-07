@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export default async function Page() {
   const access = await requireArcade();
   const [drip, practice, exchange] = await Promise.all([
-    dripBalanceView(access.collectorId),
+    access.practiceId ? null : dripBalanceView(access.collectorId),
     openPracticeWallet(access)
       .then(() => practiceWalletView(access))
       .catch(() => null),
@@ -28,8 +28,9 @@ export default async function Page() {
           <p className="arcade-kicker">Ugly Labs credit exchange</p>
           <h1>Arcade cashier</h1>
           <p>
-            Exchange $CHARM and Real Credits, check your Practice balance, and
-            review recent activity.
+            {access.practiceId
+              ? 'Check your Practice balance and review recent activity.'
+              : 'Exchange $CHARM and Real Credits, check your Practice balance, and review recent activity.'}
           </p>
         </div>
         <Image
@@ -40,7 +41,7 @@ export default async function Page() {
         />
       </section>
       {exchange && <ArcadeMawExchange initial={exchange} />}
-      <ArcadeLiveCharm initial={drip} />
+      {drip && <ArcadeLiveCharm initial={drip} />}
       <ArcadePracticeWallet initial={practice} showCounter={!exchange} />
     </div>
   );

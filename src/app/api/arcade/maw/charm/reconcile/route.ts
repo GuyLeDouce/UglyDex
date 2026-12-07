@@ -11,7 +11,7 @@ const confirmation = z.strictObject({
 });
 
 export async function POST(request: Request) {
-  const access = await arcadeApiGuard(request, true);
+  const access = await arcadeApiGuard(request, true, 'owner');
   if (access instanceof Response) return access;
   try {
     confirmation.parse(await jsonBody(request, 128));

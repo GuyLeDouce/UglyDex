@@ -4,7 +4,7 @@ import { arcadeApiGuard, arcadeJson } from '@/server/arcade-http';
 import { jsonBody } from '@/server/http';
 
 export async function POST(request: Request) {
-  const access = await arcadeApiGuard(request, true);
+  const access = await arcadeApiGuard(request, true, 'owner');
   if (access instanceof Response) return access;
   const input = higherSettings.safeParse(
     await jsonBody(request, 2048).catch(() => null),
