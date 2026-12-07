@@ -159,7 +159,6 @@
     const reactor = root.querySelector('.reactor');
     const betPicker = $('bet');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    const intervals = new Set();
     let disposed = false;
     let timer;
     let finishPause;
@@ -365,27 +364,20 @@
 
     async function roll(board, reduced) {
       // Only the server-provided board survives the reel landing transition.
-      const stops = reels.map((reel, column) => {
+      for (const [column, reel] of reels.entries()) {
         reel.classList.remove('mutated');
         reel.classList.add('rolling');
-        if (reduced || skipAnimation) return null;
-        let frame = column;
-        const id = window.setInterval(() => {
-          frame++;
-          reel.replaceChildren(
-            ...opening[column].map((_, row) =>
-              tile({ id: (frame * 3 + row + column) % 5 }),
-            ),
-          );
-        }, 95);
-        intervals.add(id);
-        return id;
-      });
+        if (reduced || skipAnimation) continue;
+        const strip = document.createElement('div');
+        strip.className = 'rolling-strip';
+        strip.setAttribute('aria-hidden', 'true');
+        const preview = opening[column].map((id) => id % 5);
+        strip.append(...[...preview, ...preview].map((id) => tile({ id })));
+        reel.append(strip);
+      }
       tone(185, 0.2, 'sine', 370);
       if (!(await pause(reduced ? 40 : 350))) return false;
       for (const [column, reel] of reels.entries()) {
-        window.clearInterval(stops[column]);
-        intervals.delete(stops[column]);
         reel.replaceChildren(...board[column].map(tile));
         reel.classList.remove('rolling');
         if (!reduced && !skipAnimation) {
@@ -1072,11 +1064,12 @@
           message('The spin could not finish. Your practice bet was returned.');
         return false;
       } finally {
-        for (const id of intervals) window.clearInterval(id);
-        intervals.clear();
         busy = false;
         if (!disposed) {
-          reels.forEach((reel) => reel.classList.remove('rolling', 'feast'));
+          for (const reel of reels) {
+            reel.classList.remove('rolling', 'feast');
+            reel.querySelector('.rolling-strip')?.remove();
+          }
           cabinet.classList.remove('nudge-active');
           reactor.classList.remove('frenzy-active', 'skip-motion');
           $('skip').hidden = true;
@@ -1174,8 +1167,6 @@
       lifetime.abort();
       window.clearTimeout(autoTimer);
       window.clearTimeout(timer);
-      for (const id of intervals) window.clearInterval(id);
-      intervals.clear();
       finishPause?.(false);
       audio?.close().catch(() => {});
       root.replaceChildren();

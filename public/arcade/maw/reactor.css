@@ -4,7 +4,6 @@
   --readout: #cafff8;
   --plate: #11191c;
   --edge: #53646a;
-  --bolt: #997553;
   --reactor-width: clamp(540px, 82dvh, 810px);
   position: relative;
   isolation: isolate;
@@ -47,6 +46,7 @@
 .reactor-set .reactor-lab {
   background-image: url('/arcade/maw/reactor/lab.webp');
   animation: maw-breath 10s ease-in-out infinite alternate;
+  will-change: transform;
 }
 
 .reactor-set .reactor-frenzy {
@@ -384,6 +384,7 @@
 }
 
 .reactor .reel {
+  position: relative;
   gap: 3px;
 }
 
@@ -476,7 +477,30 @@
 }
 
 .reactor .reel.rolling img {
-  animation: maw-reel-travel 95ms linear infinite;
+  animation: none;
+}
+.reactor .reel:has(.rolling-strip) > .tile {
+  visibility: hidden;
+}
+.reactor .rolling-strip {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+  height: calc(200% + 3px);
+  animation: maw-reel-travel 260ms linear infinite;
+  will-change: transform;
+}
+.reactor .rolling-strip .tile {
+  min-height: 0;
+  aspect-ratio: auto;
+}
+.reactor .rolling-strip .tile img {
+  filter: blur(0.8px);
+}
+.reactor.skip-motion .rolling-strip {
+  visibility: hidden;
 }
 .reactor .tile.reel-landed {
   animation: maw-recoil 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -655,12 +679,10 @@
 }
 @keyframes maw-reel-travel {
   from {
-    transform: translateY(-44%);
-    filter: blur(1px);
+    transform: translateY(calc(-50% - 1.5px));
   }
   to {
-    transform: translateY(50%);
-    filter: blur(2.5px);
+    transform: translateY(0);
   }
 }
 
