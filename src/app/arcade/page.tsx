@@ -1,276 +1,183 @@
-import './arcade.css';
 import './lobby.css';
 import Image from 'next/image';
 import Link from 'next/link';
 import { requireArcade } from '@/server/arcade-page';
-import { arcadeConfigured, callArcade } from '@/server/arcade-bridge';
-import { mawCharmEnabled, mawPilotView } from '@/server/arcade-maw-pilot';
+import { mawPilotView } from '@/server/arcade-maw-pilot';
 import { quizCreditsReserve } from '@/server/insquigniation-credits';
 import { readHigherSettings } from '@/server/arcade-higher';
-import { Artwork } from '@/components/artwork';
-import { squigArtwork } from '@/domain/assets';
 import { readMinefieldSettings } from '@/server/arcade-minefield';
+import { persistentPracticeEnabled } from '@/server/arcade-practice-bank';
+import { ArcadeCreditReading } from '@/components/arcade-runtime';
 import { practiceWalletView } from '@/server/arcade-practice-ledger';
 
-export const dynamic = 'force-dynamic';
-
-function PlayModes({
-  real,
-  practice,
-  paused = false,
-}: {
-  real: boolean;
-  practice: boolean;
-  paused?: boolean;
-}) {
-  if (paused) return <span>Entries paused</span>;
-  return (
-    <>
-      {real && <span>Real Credits</span>}
-      {practice && <span>Practice</span>}
-      {!real && !practice && <span>Currently unavailable</span>}
-    </>
-  );
-}
+const machines = [
+  {
+    path: 'insquigniation',
+    theme: 'broadcast',
+    name: 'InSquigniation',
+    type: 'Trivia',
+    image: '/arcade/lobby/interview.webp',
+    description:
+      'Survive InSquignito’s questions and keep what’s left of your dignity.',
+  },
+  {
+    path: 'enter-the-maw',
+    theme: 'maw',
+    name: 'Enter the Maw',
+    type: 'Slots',
+    image: '/arcade/lobby/maw.webp',
+    description: 'Spin for cascades, Maw Wilds and a shot at Feeding Frenzy.',
+  },
+  {
+    path: 'squig-portal-hunt',
+    theme: 'portal',
+    name: 'Squig Portal Hunt',
+    type: 'Risk & reward',
+    image: '/arcade/minefield/portal-hunt-collection.webp',
+    description:
+      'Find Squigs in unstable portals. Cash out before the Mysterious One finds you.',
+  },
+  {
+    path: 'higher-or-uglier',
+    theme: 'specimen',
+    name: 'Higher or Uglier',
+    type: 'Card game',
+    image: '/arcade/higher/chamber.webp',
+    description:
+      'Call the next specimen’s Ugly Points. Collect your reward or go for another.',
+  },
+] as const;
 
 export default async function ArcadePage() {
   const access = await requireArcade();
-  const liveEnabled = mawCharmEnabled();
-  const [status, wallet, liveWallet, minefield, higher] = await Promise.all([
-    arcadeConfigured() ? callArcade(access, 'status') : null,
-    practiceWalletView(access).catch(() => null),
-    liveEnabled ? mawPilotView(access).catch(() => null) : null,
+  const [wallet, minefield, higher, practiceWallet] = await Promise.all([
+    mawPilotView(access).catch(() => null),
     readMinefieldSettings().catch(() => null),
     readHigherSettings().catch(() => null),
+    practiceWalletView(access).catch(() => null),
   ]);
-  const connected = !!liveWallet || status?.ok === true;
+  const practice = persistentPracticeEnabled();
+  const availability = {
+    insquigniation: {
+      real: !!wallet && quizCreditsReserve() !== null,
+      practice,
+    },
+    'enter-the-maw': { real: !!wallet, practice },
+    'squig-portal-hunt': {
+      real: !!wallet && minefield?.enabled && minefield.real,
+      practice: practice && minefield?.enabled && minefield.practice,
+    },
+    'higher-or-uglier': {
+      real: !!wallet && higher?.enabled && higher.real,
+      practice: practice && higher?.enabled && higher.practice,
+    },
+  };
 
   return (
     <div className="arcade-lobby">
-      <section className="lobby-marquee" aria-labelledby="lobby-title">
-        <Image
-          src="/arcade/lobby/arcade.webp"
-          alt="Rows of colorful arcade cabinets in a neon-lit Ugly Labs arcade"
-          width={1536}
-          height={512}
-          unoptimized
-          priority
-          className="lobby-marquee-art"
-        />
-        <div className="lobby-marquee-copy">
-          <p className="lobby-eyebrow">UGLY LABS PRESENTS</p>
-          <h1 id="lobby-title">
-            UGLY <em>ARCADE</em>
-          </h1>
-          <p>Home of the Squigs Online Games</p>
-          <span className="lobby-status" role="status">
-            <i
-              className={connected ? 'lobby-online' : 'lobby-offline'}
-              aria-hidden="true"
-            />
-            {connected ? 'Arcade online' : 'Arcade service unavailable'}
-          </span>
-        </div>
-      </section>
-
-      <section
-        className="lobby-wallet"
-        aria-label={
-          liveEnabled
-            ? 'Real Credits wallet summary'
-            : 'Practice wallet summary'
+      <ArcadeCreditReading
+        mode={wallet ? 'real' : 'practice'}
+        balance={
+          wallet
+            ? wallet.balanceUnits / 100
+            : practiceWallet?.enabled
+              ? practiceWallet.state.balance
+              : null
         }
-      >
-        <div>
-          <p className="lobby-eyebrow">
-            {liveEnabled ? 'Real Credits Wallet' : 'PRACTICE WALLET'}
-          </p>
-          <strong>
-            {liveEnabled
-              ? liveWallet
-                ? (liveWallet.balanceUnits / 100).toLocaleString('en-US')
-                : 'Unavailable'
-              : wallet
-                ? wallet.state.balance.toLocaleString('en-US')
-                : 'Unavailable'}
-          </strong>
-          <span>
-            {liveEnabled ? 'CHARM-backed credits' : 'Non-redeemable credits'}
-          </span>
+      />
+      <section className="arcade-entrance" aria-labelledby="lobby-title">
+        <div className="arcade-entrance-copy">
+          <p className="arcade-kicker">Ugly Labs presents</p>
+          <h1 id="lobby-title">
+            Ugly <em>Arcade</em>
+          </h1>
+          <p>Ugly City · Below street level</p>
+          <a className="arcade-entrance-button" href="#machines">
+            Enter the arcade <span aria-hidden="true">↓</span>
+          </a>
         </div>
-        <div>
-          <p className="lobby-eyebrow">MAW ARCHIVE</p>
-          <strong>
-            {wallet ? (wallet.state.archive?.length ?? 0) + ' / 5' : '—'}
-          </strong>
-          <span>Portraits recovered</span>
-        </div>
-        <Link
-          className="lobby-wallet-link"
-          href={liveEnabled ? '/arcade/wallet#charm-credits' : '/arcade/wallet'}
-        >
-          Open wallet <span aria-hidden="true">↗</span>
-        </Link>
+        <span className="arcade-warning-sign" aria-hidden="true">
+          CAUTION
+          <br />
+          PORTAL LEAK
+        </span>
       </section>
-
-      <section aria-labelledby="lobby-games">
-        <div className="lobby-section-heading">
-          <div>
-            <p className="lobby-eyebrow">CHOOSE YOUR CABINET</p>
-            <h2 id="lobby-games">The games</h2>
-          </div>
-          <span>
-            {String(
-              2 + Number(!!minefield?.enabled) + Number(!!higher?.enabled),
-            ).padStart(2, '0')}{' '}
-            / Available
-          </span>
-        </div>
-        <div className="lobby-game-grid">
-          <article className="lobby-game lobby-interview">
-            <Link
-              href="/arcade/insquigniation"
-              className="lobby-game-art"
-              aria-label="Open InSquigniation"
-            >
-              <Image
-                src="/arcade/lobby/interview.webp"
-                alt="InSquignito in his neon-lit interview office, surrounded by cameras and applicant files"
-                width={1536}
-                height={768}
-                unoptimized
-              />
-              <span className="lobby-game-number">01 / THE INTERVIEW</span>
-            </Link>
-            <div className="lobby-game-copy">
-              <div className="lobby-game-tags">
-                <span>TRIVIA</span>
-                <PlayModes
-                  real={quizCreditsReserve() !== null && !!liveWallet}
-                  practice={!!wallet?.enabled}
-                />
-              </div>
-              <h3>InSquigniation</h3>
-              <p>
-                Sit across from InSquignito, survive the questions and try to
-                leave with your dignity intact.
-              </p>
-              <Link className="lobby-play" href="/arcade/insquigniation">
-                Enter the interview <span aria-hidden="true">→</span>
-              </Link>
-            </div>
-          </article>
-          <article className="lobby-game lobby-maw">
-            <Link
-              href="/arcade/enter-the-maw"
-              className="lobby-game-art"
-              aria-label="Open Enter the Maw"
-            >
-              <Image
-                src="/arcade/lobby/maw.webp"
-                alt="The four-eyed Maw looming above the pixel-art Ugly City skyline"
-                width={1536}
-                height={768}
-                unoptimized
-              />
-              <span className="lobby-game-number">02 / THE MAW MACHINE</span>
-            </Link>
-            <div className="lobby-game-copy">
-              <div className="lobby-game-tags">
-                <span>ARCADE</span>
-                <PlayModes
-                  real={liveEnabled && !!liveWallet}
-                  practice={!!wallet?.enabled}
-                />
-              </div>
-              <h3>Enter the Maw</h3>
-              <p>
-                Clear matching Squigs, ride the Maw Wild nudges and unlock
-                Feeding Frenzy with three Portals.
-              </p>
-              <Link className="lobby-play" href="/arcade/enter-the-maw">
-                Open the Maw <span aria-hidden="true">→</span>
-              </Link>
-            </div>
-          </article>
-          {minefield && (
-            <article className="lobby-game lobby-minefield">
-              <Link
-                href="/arcade/squig-portal-hunt"
-                className="lobby-game-art"
-                aria-label="Open Squig Portal Hunt"
+      <section
+        className="arcade-floor"
+        id="machines"
+        aria-labelledby="floor-title"
+      >
+        <h2 id="floor-title">Choose your machine</h2>
+        <div className="arcade-machine-row">
+          {machines.map((machine) => {
+            const modes = availability[machine.path];
+            const href = '/arcade/' + machine.path;
+            return (
+              <article
+                key={machine.path}
+                className="arcade-floor-machine"
+                data-machine={machine.theme}
+                aria-labelledby={machine.path}
               >
-                <Image
-                  src="/arcade/minefield/portal-hunt-collection.webp"
-                  alt="Squigs Reloaded #1 and #4 peek through glowing portals as the Mysterious One watches"
-                  width={1368}
-                  height={684}
-                  unoptimized
-                />
-                <span className="lobby-game-number">03 / PORTAL HUNT</span>
-              </Link>
-              <div className="lobby-game-copy">
-                <div className="lobby-game-tags">
-                  <span>Risk &amp; Reward</span>
-                  <span>Portal Hunt</span>
-                  <PlayModes
-                    real={minefield.real && !!liveWallet}
-                    practice={minefield.practice && !!wallet?.enabled}
-                    paused={!minefield.enabled}
-                  />
+                <div className="arcade-cabinet-marquee">
+                  <p>{machine.type}</p>
+                  <h3 id={machine.path}>{machine.name}</h3>
                 </div>
-                <h3>Squig Portal Hunt</h3>
-                <p>
-                  Find Squigs behind hidden portals. Cash out when you’re ready
-                  or keep looking and risk meeting the Mysterious One.
-                </p>
-                <Link className="lobby-play" href="/arcade/squig-portal-hunt">
-                  Enter Portal Hunt <span aria-hidden="true">→</span>
-                </Link>
-              </div>
-            </article>
-          )}
-          {higher && (
-            <article className="lobby-game lobby-higher">
-              <Link
-                href="/arcade/higher-or-uglier"
-                className="lobby-game-art"
-                aria-label="Open Higher or Uglier"
-              >
-                <Image
-                  src="/arcade/higher/chamber.webp"
-                  alt=""
-                  width={1368}
-                  height={684}
-                  unoptimized
-                />
-                <span className="lobby-higher-specimen" aria-hidden="true">
-                  <Artwork src={squigArtwork(2)} alt="" sizes="140px" />
-                </span>
-                <span className="lobby-higher-specimen" aria-hidden="true">
-                  <Artwork src={squigArtwork(69)} alt="" sizes="140px" />
-                </span>
-              </Link>
-              <div className="lobby-game-copy">
-                <div className="lobby-game-tags">
-                  <span>Card Games</span>
-                  <PlayModes
-                    real={higher.real && !!liveWallet}
-                    practice={higher.practice && !!wallet?.enabled}
-                    paused={!higher.enabled}
+                <div className="arcade-cabinet-screen" aria-hidden="true">
+                  <Image
+                    src={machine.image}
+                    alt=""
+                    fill
+                    sizes="(max-width: 500px) 85vw, (max-width: 850px) 42vw, 22vw"
                   />
+                  {machine.theme === 'specimen' && (
+                    <div className="arcade-floor-specimens">
+                      <Image
+                        src="/arcade/higher/specimen-2.webp"
+                        alt=""
+                        width={128}
+                        height={128}
+                      />
+                      <span className="arcade-floor-unknown">?</span>
+                    </div>
+                  )}
                 </div>
-                <h3>Higher or Uglier</h3>
-                <p>
-                  Think you know ugly? Prove it. Predict the next Squig’s Ugly
-                  Points and collect your reward or risk another card.
-                </p>
-                <Link className="lobby-play" href="/arcade/higher-or-uglier">
-                  Play Higher or Uglier <span aria-hidden="true">→</span>
-                </Link>
-              </div>
-            </article>
-          )}
+                <div className="arcade-cabinet-controls">
+                  <p>{machine.description}</p>
+                  <div className="arcade-floor-modes">
+                    {modes.practice && (
+                      <Link
+                        href={href + '?practice=1'}
+                        prefetch={false}
+                        aria-label={'Play ' + machine.name + ' in Practice'}
+                      >
+                        Practice
+                      </Link>
+                    )}
+                    {modes.real && (
+                      <Link
+                        href={href}
+                        prefetch={false}
+                        aria-label={
+                          'Play ' + machine.name + ' with Real Credits'
+                        }
+                      >
+                        Real Credits
+                      </Link>
+                    )}
+                    {!modes.practice && !modes.real && (
+                      <Link href={href} prefetch={false}>
+                        Machine status
+                      </Link>
+                    )}
+                  </div>
+                </div>
+                <div className="arcade-cabinet-base" aria-hidden="true">
+                  <i />
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
     </div>

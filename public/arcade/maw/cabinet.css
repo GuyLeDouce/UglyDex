@@ -775,3 +775,72 @@
     animation: none;
   }
 }
+
+/* The reactor cabinet inherits the concourse typography through its shadow host. */
+.maw-root.nudge {
+  max-width: 1110px;
+}
+.nudge .mawtools {
+  min-height: 37px;
+  padding: 0.2rem 0.4rem;
+  color: #ffd4b8;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+:host([data-arcade-muted='true']) #sound {
+  display: none;
+}
+.nudge .scene {
+  min-height: clamp(7rem, 15vw, 11rem);
+  border-color: #ff8e89;
+  background: #241324;
+}
+.nudge .sceneart {
+  background-image:
+    linear-gradient(90deg, #241222 4%, #241222c9 41%, transparent 80%),
+    url('/arcade/lobby/maw.webp'), url('/arcade/city.webp');
+  background-position: center 48%;
+}
+.nudge .scene h1 {
+  font: 400 clamp(2rem, 7vw, 5.3rem)/1 var(--arcade-display, Impact, system-ui);
+  letter-spacing: -0.035em;
+}
+.nudge .cabinet {
+  background: linear-gradient(145deg, #562836, #211724 32%, #17131e 80%);
+  border: 1px solid #ff938b;
+  border-radius: 1.1rem;
+  box-shadow:
+    inset 0 0 0 0.32rem #0e0b16,
+    0 0 24px #f97c7042;
+}
+.nudge .playfield {
+  position: relative;
+  padding-block: clamp(0.35rem, 1vw, 1rem);
+  background:
+    repeating-linear-gradient(90deg, #c6535133 0 2px, transparent 2px 14px),
+    #140d19;
+  box-shadow: inset 0 0 1.35rem #f3525340;
+}
+.nudge .reelbox {
+  border: 2px solid #bb7575;
+  border-radius: 0.65rem;
+  background: #1d1325;
+}
+.nudge .nudge-rules {
+  overflow-x: auto;
+}
+@media (max-width: 540px) {
+  .nudge .mawtools {
+    min-height: 26px;
+    font-size: 0.62rem;
+  }
+  .nudge .scene {
+    min-height: 5.8rem;
+  }
+  .nudge .scene p {
+    font-size: 0.7rem;
+  }
+  .nudge .cabinet {
+    margin-top: 0.5rem;
+  }
+}

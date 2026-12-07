@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mawBets } from './arcade-maw-pilot';
 
 export const practiceBets = [5, 10, 25, 50, 100, 250, 500, 1000] as const;
 export const practiceMaxUnits = 8000000000;
@@ -32,6 +33,16 @@ export const practiceOperation = z.discriminatedUnion('kind', [
     confirm: z.literal('PRACTICE_ONLY'),
   }),
   z.strictObject({ kind: z.literal('SPIN'), revision, bet }),
+  z
+    .strictObject({
+      kind: z.literal('MAW_ROUND'),
+      revision,
+      requestId: z.uuid(),
+      bet: z.literal(mawBets),
+      portalBoost: z.boolean(),
+      buyBonus: z.boolean(),
+    })
+    .refine((round) => !(round.portalBoost && round.buyBonus)),
   z.strictObject({
     kind: z.literal('BUY_BONUS'),
     revision,
@@ -49,6 +60,7 @@ export const practiceGameState = z.object({
   charges: z.record(z.string(), z.number().int().min(0).max(2)),
   portalWaves: z.number().int().min(0).max(10000),
   roundPaid: z.number().nonnegative().max(4444000),
+  mawRemainder: z.number().int().min(0).max(24).optional(),
   archive: z.array(z.number().int().min(0).max(4)).max(5).optional(),
 });
 export type PracticeGameState = z.infer<typeof practiceGameState>;

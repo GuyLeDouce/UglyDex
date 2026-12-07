@@ -1,31 +1,40 @@
+import './arcade.css';
+import './concourse.css';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { requireArcade } from '@/server/arcade-page';
+import { mawPilotView } from '@/server/arcade-maw-pilot';
+import { practiceWalletView } from '@/server/arcade-practice-ledger';
+import { ArcadeShell } from '@/components/arcade-hud';
+
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Ugly Arcade — UglyDex',
   robots: { index: false, follow: false },
 };
+
 export default async function ArcadeLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  await requireArcade();
+  const access = await requireArcade();
+  const [real, practice] = await Promise.all([
+    mawPilotView(access).catch(() => null),
+    practiceWalletView(access).catch(() => null),
+  ]);
+
   return (
-    <>
-      <nav className="arcade-tabs" aria-label="Arcade">
-        <Link href="/arcade">Lobby</Link>
-        <Link href="/arcade/insquigniation">InSquigniation</Link>
-        <Link href="/arcade/enter-the-maw">Enter the Maw</Link>
-        <Link href="/arcade/squig-portal-hunt">Portal Hunt</Link>
-        <Link href="/arcade/higher-or-uglier">Higher or Uglier</Link>
-        <Link href="/arcade/wallet">Wallet</Link>
-      </nav>
-      <p className="arcade-banner" role="note">
-        Arcade admin only. Real Credits and Practice use separate balances.
-      </p>
+    <ArcadeShell
+      initial={
+        real
+          ? { mode: 'real', balance: real.balanceUnits / 100 }
+          : {
+              mode: 'practice',
+              balance: practice?.enabled ? practice.state.balance : null,
+            }
+      }
+    >
       {children}
-    </>
+    </ArcadeShell>
   );
 }

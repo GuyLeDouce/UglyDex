@@ -1,5 +1,11 @@
 'use client';
 
+import {
+  ArcadeCreditReading,
+  useArcadeSoundAllowed,
+  soundAllowed as arcadeSoundAllowed,
+} from './arcade-runtime';
+
 import { ArcadeWagerSteps } from './arcade-wager-steps';
 
 import { useEffect, useRef, useState } from 'react';
@@ -103,6 +109,7 @@ function tone(
 }
 
 function useMineAudio() {
+  const soundAllowed = useArcadeSoundAllowed();
   const audio = useRef<AudioContext | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const [settings, setSettings] = useState({ effects: false, music: false });
@@ -131,7 +138,8 @@ function useMineAudio() {
     const context = activate();
     if (!context) return;
     const phrase = () => {
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== 'visible' || !arcadeSoundAllowed())
+        return;
       [55, 82.4, 65.4, 49].forEach((note, index) =>
         tone(context, note, index * 0.65, 0.58, 'sine', 0.025),
       );
@@ -165,7 +173,8 @@ function useMineAudio() {
     if (name === 'music') music(next.music);
     else if (next.effects) {
       const context = activate();
-      if (context) tone(context, 420, 0, 0.1, 'triangle', 0.115);
+      if (context && soundAllowed)
+        tone(context, 420, 0, 0.1, 'triangle', 0.115);
     }
     try {
       localStorage.setItem(
@@ -177,7 +186,7 @@ function useMineAudio() {
     }
   }
   function play(event: Sound) {
-    if (!settings.effects || !audio.current) return;
+    if (!soundAllowed || !settings.effects || !audio.current) return;
     const context = audio.current;
     if (event === 'hazard') {
       tone(context, 120, 0, 0.38, 'sawtooth', 0.12, 35);
@@ -207,8 +216,8 @@ function useMineAudio() {
 export function MinefieldRecords({ view }: { view: MinefieldView }) {
   const stats = view.stats;
   return (
-    <section className="mine-records">
-      <h2>Hunt records</h2>
+    <details className="mine-records" id="hunt-records">
+      <summary>Hunt records</summary>
       <dl className="mine-stats">
         <div>
           <dt>Rounds</dt>
@@ -288,7 +297,7 @@ export function MinefieldRecords({ view }: { view: MinefieldView }) {
       ) : (
         <p>No recent rounds.</p>
       )}
-    </section>
+    </details>
   );
 }
 
@@ -436,6 +445,10 @@ export function ArcadeMinefield({
 
   return (
     <>
+      <ArcadeCreditReading
+        mode={mode}
+        balance={view.available ? view.balance : null}
+      />
       <div
         className="mine-cabinet"
         data-result={round?.status ?? 'READY'}

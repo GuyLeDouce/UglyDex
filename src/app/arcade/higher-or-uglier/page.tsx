@@ -1,6 +1,7 @@
 import '../arcade.css';
 import './higher.css';
 import Link from 'next/link';
+import { ArcadeCreditReading } from '@/components/arcade-runtime';
 import type { Metadata } from 'next';
 import { ArcadeHigher } from '@/components/arcade-higher';
 import { requireArcade } from '@/server/arcade-page';
@@ -27,7 +28,10 @@ export default async function HigherPage({
     ? await higherView(access, mode).catch(() => null)
     : null;
   return (
-    <main className="higher arcade-world">
+    <div
+      className="higher arcade-world arcade-machine-room"
+      data-machine="specimen"
+    >
       <header className="higher-header">
         <div>
           <h1>
@@ -51,17 +55,20 @@ export default async function HigherPage({
             Real Credits
           </Link>
           <Link href="/arcade/wallet" className="button">
-            Wallet
+            Cashier
           </Link>
         </nav>
       </header>
       {view ? (
         <ArcadeHigher mode={mode} initial={view} key={mode} />
       ) : (
-        <p role="status">
-          The cabinet is temporarily unavailable. Reload to reconnect.
-        </p>
+        <>
+          <ArcadeCreditReading mode={mode} balance={null} />
+          <p role="status">
+            The cabinet is temporarily unavailable. Reload to reconnect.
+          </p>
+        </>
       )}
-    </main>
+    </div>
   );
 }

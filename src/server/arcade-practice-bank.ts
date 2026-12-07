@@ -74,9 +74,14 @@ export async function refillPracticeWallet(
   )
     return row;
 
+  const state = practiceGameState.parse(row.gameState);
   const reset = await tx.arcadePracticeWallet.update({
     where: { ownerId },
-    data: { units: bankroll, revision: { increment: 1 } },
+    data: {
+      units: bankroll,
+      revision: { increment: 1 },
+      ...(state.mawRemainder && { gameState: { ...state, mawRemainder: 0 } }),
+    },
   });
   await tx.arcadePracticeEntry.create({
     data: {
@@ -94,8 +99,8 @@ export async function refillPracticeWallet(
 }
 
 export async function openPracticeWallet(access: ArcadeAccess) {
-  if (!persistentPracticeEnabled()) return;
-  await db().$transaction(async (tx) => {
+  if (!persistentPracticeEnabled()) return null;
+  return db().$transaction(async (tx) => {
     await lockPracticeWallet(tx, access.discordId);
     return refillPracticeWallet(tx, access.discordId);
   });

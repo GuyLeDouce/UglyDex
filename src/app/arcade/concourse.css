@@ -1,0 +1,415 @@
+body:has(> #main > .ugly-arcade) {
+  background: #100c18;
+}
+body:has(> #main > .ugly-arcade) > :is(.site-header, footer, .holder-zone-bar) {
+  display: none;
+}
+body > #main:has(> .ugly-arcade) {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.ugly-arcade {
+  --side: clamp(0.65rem, 3vw, 3.25rem);
+  --arcade-display: var(--font-lilita-one, system-ui);
+  --arcade-mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  color: #f6eaf8;
+  min-height: 100svh;
+  background:
+    radial-gradient(ellipse at 28% 28%, #372244 0%, transparent 50rem), #100c18;
+}
+.ugly-arcade [data-machine='broadcast'] {
+  --machine: #ffac72;
+  --machine-dark: #62304c;
+}
+.ugly-arcade [data-machine='maw'] {
+  --machine: #ff8492;
+  --machine-dark: #632036;
+}
+.ugly-arcade [data-machine='portal'] {
+  --machine: #bd9aff;
+  --machine-dark: #42266b;
+}
+.ugly-arcade [data-machine='specimen'] {
+  --machine: #7fecff;
+  --machine-dark: #174660;
+}
+.ugly-arcade [data-machine='cashier'] {
+  --machine: #f9d381;
+  --machine-dark: #553520;
+}
+.ugly-arcade [data-machine='records'] {
+  --machine: #aee9a1;
+  --machine-dark: #253c37;
+}
+.arcade-concourse {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  padding: 0.42rem var(--side);
+  min-height: 64px;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  border-bottom: 1px solid #8f628d;
+  background: #130d1fee;
+  box-shadow: 0 0.3rem 1.4rem #08051080;
+}
+.arcade-concourse a,
+.arcade-concourse button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  color: #f9eafb;
+  text-align: center;
+}
+.arcade-concourse :is(a, button):hover,
+.arcade-concourse a[aria-current] {
+  color: #ffc7e6;
+}
+.arcade-concourse .arcade-sign {
+  gap: 0.45rem;
+  font: 400 clamp(0.95rem, 2.2vw, 1.42rem)/1 var(--arcade-display);
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+  white-space: nowrap;
+}
+.arcade-sign span {
+  color: #ff99d4;
+}
+.arcade-credit-counter {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.38rem 0.65rem;
+  border: 1px solid #ffbf7c9e;
+  background: #271719;
+  border-radius: 0.36rem;
+  color: #ffcf95;
+  white-space: nowrap;
+  font: 700 0.72rem/1.25 var(--arcade-mono);
+  text-transform: uppercase;
+}
+.arcade-credit-counter[data-mode='practice'] {
+  border-color: #8ee8ec9c;
+  background: #10272e;
+  color: #b6fbff;
+}
+.arcade-credit-counter strong {
+  font-size: clamp(0.8rem, 2.5vw, 1.2rem);
+  font-variant-numeric: tabular-nums;
+}
+.arcade-concourse-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.12rem clamp(0.28rem, 1.5vw, 1.2rem);
+}
+.arcade-concourse-links :is(a, button) {
+  padding-inline: 0.3rem;
+  font: 750 0.78rem/1 var(--font-montserrat, system-ui);
+}
+.arcade-concourse-links button {
+  background: transparent;
+  border: 0;
+}
+.arcade-concourse-links button[aria-pressed='true'] {
+  color: #b6efab;
+}
+.arcade-interior {
+  width: min(100%, 105rem);
+  min-height: calc(100svh - 64px);
+  margin-inline: auto;
+  padding-inline: var(--side);
+  padding-bottom: 2rem;
+}
+.arcade-kicker {
+  color: var(--machine, #ffc4e3);
+  font: 750 0.78rem/1.3 var(--arcade-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  margin: 0;
+}
+.ugly-arcade .arcade-machine-room {
+  padding-top: clamp(0.7rem, 2vw, 1.6rem);
+  margin-inline: auto;
+  max-width: 92rem;
+  min-width: 0;
+}
+.ugly-arcade .arcade-machine-room .arcade-hero,
+.ugly-arcade .arcade-machine-room > :is(.higher-header, .mine-header) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1.4rem;
+  min-height: 0;
+  padding: 0.65rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--machine);
+  border-radius: 0;
+  height: auto;
+  width: 100%;
+  max-width: none;
+  background: transparent;
+}
+.ugly-arcade
+  .arcade-machine-room
+  :is(.arcade-hero, .higher-header, .mine-header)
+  h1,
+.arcade-station h1 {
+  color: #fff2df;
+  font: 400 clamp(2rem, 5.8vw, 5rem)/0.94 var(--arcade-display);
+  margin: 0.2rem 0;
+  text-shadow: 0 3px var(--machine-dark);
+}
+.ugly-arcade
+  .arcade-machine-room
+  :is(.arcade-hero, .higher-header, .mine-header)
+  h1
+  small {
+  color: var(--machine);
+}
+.ugly-arcade
+  .arcade-machine-room
+  :is(.arcade-hero, .higher-header, .mine-header)
+  p:not(.arcade-kicker) {
+  margin: 0.38rem 0;
+  color: #dfd2e7;
+  font-size: 0.84rem;
+}
+.ugly-arcade :is(.arcade-controls, .mine-modes) {
+  gap: 0.35rem;
+}
+.ugly-arcade :is(.arcade-controls, .mine-modes) .button {
+  min-height: 44px;
+  border-radius: 0.37rem;
+  border: 1px solid #a593b3;
+  color: #f3e7fa;
+  background: #211a30;
+  font-weight: 800;
+}
+.ugly-arcade :is(.arcade-controls, .mine-modes) .button[aria-current] {
+  background: #2b191b;
+  color: #ffd596;
+  border-color: #ffca8b;
+}
+.ugly-arcade
+  :is(.arcade-controls, .mine-modes)
+  .button[href*='practice'][aria-current] {
+  background: #12272e;
+  color: #b6fbff;
+  border-color: #9fe7f3;
+}
+.ugly-arcade
+  .arcade-machine-room
+  :is(.quiz-cabinet, .higher-cabinet, .mine-cabinet) {
+  border: 1px solid var(--machine);
+  border-radius: 1.2rem;
+  box-shadow:
+    inset 0 0 0 0.3rem #0c0a16,
+    0 0 2rem color-mix(in srgb, var(--machine) 15%, transparent);
+}
+.ugly-arcade
+  .arcade-machine-room
+  :is(.quiz-console, .higher-actions, .mine-controls) {
+  min-width: 0;
+}
+.ugly-arcade .arcade-machine-room .quiz-cabinet {
+  background:
+    radial-gradient(ellipse at 50% 0%, #a948484d, transparent 65%),
+    linear-gradient(150deg, #28192e, #100d1e);
+}
+.ugly-arcade .arcade-machine-room .quiz-scene img {
+  object-fit: cover;
+  max-height: 30rem;
+}
+.ugly-arcade .arcade-machine-room .quiz-console {
+  background: #151122;
+}
+.ugly-arcade .arcade-machine-room .quiz-options button {
+  box-shadow: inset 0 -0.24rem #08081188;
+  border-radius: 0.45rem;
+  min-height: 48px;
+}
+.ugly-arcade .arcade-machine-room .higher-table {
+  border-radius: 0.8rem;
+  background-image:
+    linear-gradient(#0a132248, #0a1322d9), url('/arcade/higher/chamber.webp');
+  background-position: center;
+  background-size: cover;
+}
+.ugly-arcade .arcade-machine-room .higher-card {
+  box-shadow:
+    0 0 1.4rem #6fdfff50,
+    inset 0 0 1rem #60ceff40;
+}
+.ugly-arcade .arcade-machine-room .higher-choice {
+  min-height: 70px;
+}
+.ugly-arcade .arcade-machine-room .mine-cabinet {
+  background:
+    radial-gradient(ellipse at 30% 50%, #63369d45, transparent 50%),
+    linear-gradient(140deg, #20162f, #10111d);
+}
+.ugly-arcade .arcade-machine-room .mine-board {
+  box-shadow:
+    0 0 1.5rem #9958ff35,
+    inset 0 0 1.3rem #1c1029;
+}
+.ugly-arcade
+  .arcade-machine-room
+  :is(.mine-rules, .higher-panel, .quiz-cabinet > details) {
+  border-color: #6c557c;
+  background: #1a1528;
+}
+.ugly-arcade summary {
+  cursor: pointer;
+}
+.ugly-arcade summary:focus-visible {
+  outline: 2px solid #ffe2a3;
+  outline-offset: 3px;
+}
+.ugly-arcade .arcade-station {
+  max-width: 78rem;
+  padding-top: clamp(0.75rem, 2.5vw, 2rem);
+  margin-inline: auto;
+}
+.arcade-station-sign {
+  position: relative;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.55fr);
+  min-height: 11rem;
+  padding: clamp(0.85rem, 4vw, 2.6rem);
+  gap: 0.65rem;
+  border: 1px solid var(--machine);
+  border-bottom: 0.38rem solid var(--machine-dark);
+  background:
+    repeating-linear-gradient(0deg, #080a1270 0 1px, transparent 1px 5px),
+    radial-gradient(ellipse at 100% 0%, var(--machine-dark), #1c1427 80%);
+}
+.arcade-station-sign p:not(.arcade-kicker) {
+  margin: 0.64rem 0 0;
+  color: #f3e1dc;
+}
+.arcade-station-sign > img {
+  width: min(100%, 15rem);
+  height: auto;
+  justify-self: end;
+}
+.arcade-station .panel,
+.arcade-records-terminal {
+  border: 1px solid color-mix(in srgb, var(--machine) 43%, #1b1422);
+  background: #171322;
+  border-radius: 0.45rem;
+  padding: clamp(0.7rem, 2vw, 1.45rem);
+}
+.arcade-station .panel h2,
+.arcade-records-terminal h2 {
+  color: var(--machine);
+  margin-top: 0;
+}
+.arcade-station #charm-credits {
+  scroll-margin-top: 9rem;
+  border-top: 0.28rem solid var(--machine);
+}
+.arcade-station #charm-credits strong {
+  color: var(--machine);
+  font: 800 clamp(1.3rem, 4vw, 2.9rem)/1 var(--arcade-mono);
+}
+.arcade-records-terminal dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem 2rem;
+}
+.arcade-records-terminal dd {
+  margin: 0.3rem 0 0;
+  color: var(--machine);
+  font: 800 1.55rem/1 var(--arcade-mono);
+}
+.arcade-records-terminal a {
+  text-decoration: underline;
+}
+@media (max-width: 790px) {
+  .arcade-concourse {
+    flex-wrap: wrap;
+    column-gap: 0.4rem;
+    row-gap: 0;
+    padding-block: 0.12rem;
+  }
+  .arcade-concourse-links {
+    justify-content: space-between;
+    flex-basis: 100%;
+    gap: 0.1rem;
+  }
+  .arcade-concourse-links :is(a, button) {
+    min-height: 40px;
+    font-size: 0.7rem;
+  }
+  .ugly-arcade
+    .arcade-machine-room
+    :is(.arcade-hero, .higher-header, .mine-header)
+    h1 {
+    font-size: clamp(1.75rem, 7vw, 3rem);
+  }
+}
+@media (max-width: 420px) {
+  .arcade-credit-counter {
+    gap: 0.3rem;
+    padding-inline: 0.36rem;
+  }
+  .arcade-credit-counter span {
+    font-size: 0.62rem;
+  }
+  .arcade-station-sign {
+    grid-template-columns: 1fr minmax(4rem, 24%);
+    min-height: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ugly-arcade :is(*, *::before, *::after) {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+.ugly-arcade .maw-room {
+  max-width: 70rem;
+}
+.ugly-arcade .maw-room > .arcade-controls {
+  margin-bottom: 0.5rem;
+}
+.ugly-arcade
+  .arcade-machine-room
+  .mine-tile[data-tile='stone']:not(:disabled):hover {
+  box-shadow: inset 0 0 0.9rem #c6a8ff90;
+}
+
+.ugly-arcade .quiz-scene {
+  position: relative;
+  border: 0.38rem solid #110b1a;
+  box-shadow: 0 0 0 1px #b76a56;
+}
+.ugly-arcade .quiz-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 1.6rem #14091a;
+}
+.ugly-arcade .quiz-scene:is([data-state='feedback'], [data-state='result']) {
+  animation: quiz-studio-reveal 0.45s ease-out both;
+}
+@keyframes quiz-studio-reveal {
+  from {
+    filter: brightness(1.45);
+  }
+  to {
+    filter: brightness(1);
+  }
+}

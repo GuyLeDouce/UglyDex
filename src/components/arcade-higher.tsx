@@ -1,5 +1,7 @@
 'use client';
 
+import { ArcadeCreditReading, useArcadeSoundAllowed } from './arcade-runtime';
+
 import { ArcadeWagerSteps } from './arcade-wager-steps';
 
 import { useEffect, useRef, useState } from 'react';
@@ -47,6 +49,7 @@ const sounds = {
 };
 
 function useHigherAudio() {
+  const soundAllowed = useArcadeSoundAllowed();
   const audio = useRef<AudioContext | null>(null);
   const [prefs, setPrefs] = useState({ effects: true, music: false });
   const [armed, setArmed] = useState(false);
@@ -74,7 +77,7 @@ function useHigherAudio() {
   }
 
   function play(event: keyof typeof sounds) {
-    if (!prefs.effects || !audio.current) return;
+    if (!soundAllowed || !prefs.effects || !audio.current) return;
     sounds[event].forEach((note, index) =>
       tone(audio.current!, note, index * 0.063, 0.045),
     );
@@ -82,7 +85,7 @@ function useHigherAudio() {
 
   useEffect(() => {
     const context = audio.current;
-    if (!prefs.music || !armed || !context) return;
+    if (!soundAllowed || !prefs.music || !armed || !context) return;
     let step = 0;
     const timer = window.setInterval(() => {
       if (!document.hidden)
@@ -94,7 +97,7 @@ function useHigherAudio() {
         );
     }, 640);
     return () => window.clearInterval(timer);
-  }, [armed, prefs.music]);
+  }, [armed, prefs.music, soundAllowed]);
 
   function toggle(key: keyof typeof prefs) {
     arm();
@@ -246,7 +249,7 @@ export function HigherRecords({ view }: { view: HigherView }) {
   const review = view.history.find((round) => round.id === reviewId);
   return (
     <>
-      <details className="higher-panel">
+      <details className="higher-panel" id="specimen-records">
         <summary>Personal history and stats</summary>
         <dl className="higher-stats">
           {(
@@ -472,6 +475,7 @@ export function ArcadeHigher({
 
   return (
     <>
+      <ArcadeCreditReading mode={mode} balance={view.balance} />
       <div className="higher-cabinet">
         <dl className="higher-meter">
           <div>

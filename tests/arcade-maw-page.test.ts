@@ -45,7 +45,19 @@ beforeEach(() => {
   });
   mocks.enabled.mockReturnValue(true);
   mocks.persistent.mockReturnValue(true);
-  mocks.openPracticeWallet.mockResolvedValue(undefined);
+  mocks.openPracticeWallet.mockResolvedValue({
+    units: 8000n,
+    revision: 2,
+    gameState: {
+      bet: 25,
+      free: 0,
+      last: 0,
+      bonusTotal: 0,
+      charges: {},
+      portalWaves: 0,
+      roundPaid: 0,
+    },
+  });
   mocks.wallet.mockResolvedValue({
     balanceUnits: 580,
     revision: 4,

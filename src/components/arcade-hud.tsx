@@ -1,0 +1,88 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useState, type ReactNode } from 'react';
+import {
+  Counter,
+  toggleSound,
+  useArcadeSoundAllowed,
+  type Reading,
+} from './arcade-runtime';
+
+const number = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 3 });
+
+export function ArcadeShell({
+  children,
+  initial,
+}: {
+  children: ReactNode;
+  initial: Reading;
+}) {
+  const [reading, setReading] = useState<Reading | null>(null);
+  const path = usePathname();
+  const query = useSearchParams();
+  const sound = useArcadeSoundAllowed();
+  const practiceRequested =
+    query.get('practice') === '1' ||
+    (path === '/arcade/higher-or-uglier' && query.get('mode') === 'practice');
+  const { mode, balance } =
+    practiceRequested && reading?.mode !== 'practice'
+      ? { mode: 'practice', balance: null }
+      : (reading ?? initial);
+  return (
+    <Counter.Provider value={setReading}>
+      <div className="ugly-arcade">
+        <nav className="arcade-concourse" aria-label="Ugly Arcade">
+          <Link
+            href="/arcade"
+            prefetch={false}
+            className="arcade-sign"
+            aria-current={path === '/arcade' ? 'page' : undefined}
+          >
+            <span aria-hidden="true">✦</span> Arcade floor
+          </Link>
+          <div
+            className="arcade-credit-counter"
+            data-mode={mode}
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            <span>{mode === 'real' ? 'Real Credits' : 'Practice'}</span>
+            <strong>{balance === null ? '—' : number.format(balance)}</strong>
+          </div>
+          <div className="arcade-concourse-links">
+            <Link
+              href="/arcade/wallet"
+              prefetch={false}
+              aria-current={path === '/arcade/wallet' ? 'page' : undefined}
+            >
+              Cashier
+            </Link>
+            <Link
+              href="/arcade/records"
+              prefetch={false}
+              aria-current={path === '/arcade/records' ? 'page' : undefined}
+            >
+              Records
+            </Link>
+            <Link
+              href="/arcade/help"
+              prefetch={false}
+              aria-current={path === '/arcade/help' ? 'page' : undefined}
+            >
+              Help
+            </Link>
+            <button type="button" onClick={toggleSound} aria-pressed={sound}>
+              {sound ? 'Sound on' : 'Muted'}
+            </button>
+            <Link href="/">
+              UglyDex <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
+        </nav>
+        <div className="arcade-interior">{children}</div>
+      </div>
+    </Counter.Provider>
+  );
+}

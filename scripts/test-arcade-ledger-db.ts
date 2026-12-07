@@ -1602,6 +1602,45 @@ try {
         (await higherView(pilotAccess, 'real')).balance,
         settledHigher[0].balance,
       );
+      const nudge = {
+        kind: 'MAW_ROUND',
+        requestId: randomUUID(),
+        revision: leftHigher.revision,
+        bet: 5,
+        portalBoost: true,
+        buyBonus: false,
+      } as const;
+      const [firstNudge, repeatedNudge] = await Promise.all([
+        applyPracticeOperation(crossPlayer, nudge),
+        applyPracticeOperation(crossPlayer, nudge),
+      ]);
+      assert.deepEqual(
+        firstNudge,
+        repeatedNudge,
+        'A repeated nudge request cannot debit twice',
+      );
+      const afterNudge = await practiceWalletView(crossPlayer);
+      assert.equal(afterNudge.state.revision, leftHigher.revision + 1);
+      assert.equal(afterNudge.entries[0].kind, 'MAW_ROUND');
+      assert.equal(afterNudge.entries[0].stake, 6.25);
+      assert.equal(
+        (await minefieldView(crossPlayer, 'practice')).balance,
+        afterNudge.state.balance,
+      );
+      assert.equal(
+        (await higherView(pilotAccess, 'real')).balance,
+        settledHigher[0].balance,
+      );
+      await assert.rejects(
+        applyPracticeOperation(crossPlayer, {
+          ...nudge,
+          requestId: randomUUID(),
+        }),
+        /wallet changed/i,
+      );
+      console.log(
+        'Current Maw cabinet Practice settlement, replay and isolation: PASS',
+      );
       console.log(
         'Shared 1,000-Credit Practice reset across all four games: PASS',
       );

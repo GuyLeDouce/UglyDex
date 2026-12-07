@@ -1,5 +1,6 @@
 import 'server-only';
 import { db } from './db';
+import { mawRound, roundCost } from '../../public/arcade/maw/engine.js';
 import { activeHigherRound, activeMinefieldRound } from './arcade-maw-pilot';
 import { callArcade, type ArcadeAccess } from './arcade-bridge';
 import type { Prisma } from '@/generated/prisma/client';
@@ -82,6 +83,14 @@ function entryKind(kind: string, request: unknown) {
     request.kind === 'RESET'
   )
     return 'RESET';
+  if (
+    kind === 'SPIN' &&
+    request &&
+    typeof request === 'object' &&
+    'kind' in request &&
+    request.kind === 'MAW_ROUND'
+  )
+    return 'MAW_ROUND';
   return kind === 'SPIN' &&
     request &&
     typeof request === 'object' &&
@@ -97,7 +106,10 @@ export async function practiceStatistics(access: ArcadeAccess) {
   const spinWhere = {
     ownerId,
     kind: 'SPIN',
-    request: { path: ['kind'], equals: 'SPIN' },
+    OR: [
+      { request: { path: ['kind'], equals: 'SPIN' } },
+      { request: { path: ['kind'], equals: 'MAW_ROUND' } },
+    ],
   };
   const [spins, purchases, totals, best] = await Promise.all([
     db().arcadePracticeEntry.count({ where: spinWhere }),
@@ -105,7 +117,15 @@ export async function practiceStatistics(access: ArcadeAccess) {
       where: {
         ownerId,
         kind: 'SPIN',
-        request: { path: ['kind'], equals: 'BUY_BONUS' },
+        OR: [
+          { request: { path: ['kind'], equals: 'BUY_BONUS' } },
+          {
+            AND: [
+              { request: { path: ['kind'], equals: 'MAW_ROUND' } },
+              { request: { path: ['buyBonus'], equals: true } },
+            ],
+          },
+        ],
       },
     }),
     db().arcadePracticeEntry.aggregate({
@@ -259,6 +279,21 @@ export async function applyPracticeOperation(
       if (op.kind === 'FUND') {
         // Explicit, owner-confirmed, isolated test funding; no automatic credit.
         award = creditUnits(op.amount);
+      } else if (op.kind === 'MAW_ROUND') {
+        if (state.free > 0)
+          fail(409, 'Finish the original Maw practice bonus first.');
+        const cost = roundCost(op.bet, op);
+        stake = creditUnits(cost / 100);
+        if (row.units < stake)
+          fail(409, 'Insufficient Practice Credits for this wager.');
+        const round = mawRound(undefined, op);
+        const winCents = Math.round(round.total * 100) * op.bet;
+        // One eighth-credit is 25 two-hundredths. Keep the exact slot award
+        // across spins while the shared ledger settles in whole eighths.
+        const subunits = winCents * 2 + (state.mawRemainder ?? 0);
+        award = BigInt(Math.floor(subunits / 25));
+        state = { ...state, mawRemainder: subunits % 25 };
+        packet = { round, stakeUnits: cost, awardUnits: winCents };
       } else if (op.kind === 'BUY_BONUS') {
         if (state.free > 0)
           fail(409, 'Finish the current practice bonus first.');
@@ -319,7 +354,13 @@ export async function applyPracticeOperation(
         practice: true,
         nonRedeemable: true,
         rules: persistentPracticeRules,
-        state: practiceStateView(final.units, final.revision, state),
+        state: practiceStateView(
+          final.units,
+          final.revision,
+          final.revision === revision
+            ? state
+            : practiceGameState.parse(final.gameState),
+        ),
       };
       await tx.arcadePracticeEntry.create({
         data: {
