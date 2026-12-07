@@ -9,8 +9,6 @@ import { readMinefieldSettings } from '@/server/arcade-minefield';
 import { persistentPracticeEnabled } from '@/server/arcade-practice-bank';
 import { ArcadeCreditReading } from '@/components/arcade-runtime';
 import { practiceWalletView } from '@/server/arcade-practice-ledger';
-import { Artwork } from '@/components/artwork';
-import { squigArtwork } from '@/domain/assets';
 
 const machines = [
   {
@@ -134,8 +132,13 @@ export default async function ArcadePage() {
                   />
                   {machine.theme === 'specimen' && (
                     <div className="arcade-floor-specimens">
-                      <Artwork src={squigArtwork(2)} alt="" sizes="100px" />
-                      <Artwork src={squigArtwork(69)} alt="" sizes="100px" />
+                      <Image
+                        src="/arcade/higher/specimen-2.webp"
+                        alt=""
+                        width={128}
+                        height={128}
+                      />
+                      <span className="arcade-floor-unknown">?</span>
                     </div>
                   )}
                 </div>

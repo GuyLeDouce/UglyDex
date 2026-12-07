@@ -211,6 +211,16 @@
   border: 1px solid #abdfff9c;
   border-radius: 0.6rem;
 }
+.arcade-floor-unknown {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  color: #aaf0ff;
+  background: repeating-linear-gradient(0deg, #192a44 0 2px, #152539 2px 4px);
+  box-shadow: inset 0 0 1rem #71c8ff45;
+  font: 400 clamp(1rem, 3vw, 3rem)/1 var(--arcade-display);
+  text-shadow: 0 0 0.8rem #9be6ff;
+}
 .arcade-cabinet-controls {
   display: flex;
   flex-direction: column;
