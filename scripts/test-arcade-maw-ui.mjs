@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { mawRound, roundCost } from '../public/arcade/maw/engine.js';
@@ -314,8 +314,19 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 let browser;
+const captureDir = process.env.MAW_SCREENSHOTS_DIR;
+async function capture(page, name) {
+  if (!captureDir) return;
+  await mkdir(captureDir, { recursive: true });
+  await page.locator('.reactor').screenshot({
+    path: resolve(captureDir, 'maw-' + name + '.png'),
+  });
+}
 try {
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.MAW_TEST_CHROMIUM || undefined,
+  });
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 },
     reducedMotion: 'reduce',
@@ -442,9 +453,9 @@ try {
   );
   assert.match(
     await maw
-      .locator('.sceneart')
+      .locator('.reactor-lab')
       .evaluate((element) => getComputedStyle(element).backgroundImage),
-    /\/arcade\/city\.webp/,
+    /\/arcade\/maw\/reactor\/lab\.webp/,
   );
   assert.equal(await maw.locator('#board .tile').count(), 20);
   for (const width of [320, 390, 1280]) {
@@ -455,7 +466,10 @@ try {
         .evaluate((cabinet) => cabinet.scrollWidth <= cabinet.clientWidth + 1),
     );
   }
+  await capture(maw, 'desktop');
   await maw.setViewportSize({ width: 390, height: 844 });
+  await capture(maw, 'mobile');
+  if (captureDir) await maw.setViewportSize({ width: 1280, height: 900 });
   await maw.getByLabel('Bet size').selectOption('10');
   await maw.evaluate(() => {
     const root = document.getElementById('host').shadowRoot;
@@ -508,6 +522,13 @@ try {
   });
   await maw.locator('#spin').click();
   assert.equal(await maw.locator('#balance').innerText(), '990');
+  if (captureDir) {
+    await maw.locator('.tile.group-win').first().waitFor();
+    await capture(maw, 'active');
+    await maw.locator('.frenzy-active').waitFor({ timeout: 60000 });
+    await maw.locator('#freeLeft').filter({ hasText: '4' }).waitFor();
+    await capture(maw, 'feeding-frenzy');
+  }
   await status
     .filter({ hasText: 'Feeding Frenzy complete · Bet 10 · Won 33.3' })
     .waitFor({ timeout: 60_000 });
@@ -569,7 +590,7 @@ try {
   await charmStatus.filter({ hasText: 'Ready to spin' }).waitFor();
   assert.equal(
     await charm.locator('.scenecontent .eyebrow').innerText(),
-    'Real Credits',
+    'REAL CREDITS',
   );
   assert.equal(await charm.locator('#balance').innerText(), '10');
   assert.equal(await charm.getByLabel('Bet size').inputValue(), '5');
@@ -663,11 +684,41 @@ try {
     .filter({ hasText: 'Feeding Frenzy complete · Bonus cost 300 · Won 308.5' })
     .waitFor();
   assert.deepEqual(await controls.evaluate(() => window.mawBigWin), [
-    'mega',
-    'MEGA WIN',
-    '308.5',
+    'frenzy',
+    'FEEDING FRENZY COMPLETE',
+    '308.5 payout',
   ]);
   assert.equal(await controls.locator('#balance').innerText(), '1,008.5');
+  await controls.locator('#board[aria-busy]').waitFor({ state: 'hidden' });
+  await controls.locator('#spin').click();
+  await controls.getByRole('button', { name: 'Skip animation' }).click();
+  await controls.locator('#board[aria-busy]').waitFor({ state: 'hidden' });
+  assert.equal(await controls.locator('#board .tile').count(), 20);
+  assert.equal(await controls.locator('#skip').isVisible(), false);
+  assert.equal(await controls.locator('.frenzy-active').count(), 0);
+
+  await controls.locator('.reactor-audio summary').click();
+  await controls.getByLabel('Effects volume').fill('33');
+  assert.equal(await controls.getByLabel('Effects volume').inputValue(), '33');
+  await controls.getByRole('button', { name: 'Maw sound effects' }).click();
+  assert.equal(
+    await controls.locator('#sound').getAttribute('aria-pressed'),
+    'true',
+  );
+  await controls.getByRole('button', { name: 'Maw sound effects' }).click();
+  assert.equal(
+    await controls.locator('#sound').getAttribute('aria-pressed'),
+    'false',
+  );
+  await controls.locator('.reactor-audio summary').click();
+  if (await controls.locator('#fullscreen').isVisible()) {
+    await controls.locator('#fullscreen').click();
+    await controls.getByRole('button', { name: 'Exit fullscreen' }).waitFor();
+    await controls.locator('#fullscreen').click();
+    await controls
+      .getByRole('button', { name: 'Fullscreen', exact: true })
+      .waitFor();
+  }
 
   const automatic = await browser.newPage({ reducedMotion: 'reduce' });
   automatic.on('pageerror', (error) => gameErrors.push(error.message));

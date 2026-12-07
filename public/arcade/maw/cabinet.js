@@ -9,9 +9,10 @@
     ['Beige Half Cut #1497', '1497', '#e4c17d'],
     ['Mutation Wild', 'wild', '#553e5b'],
     ['Maw Wild', 'maw', '#54405f'],
-    ['Portal Arrow', 'scatter', '#54405f'],
+    ['Portal Arrow', 'arrow', '#54405f'],
     ['Portal Scatter', 'scatter', '#54405f'],
   ];
+  const artPath = '/arcade/maw/reactor/';
   const opening = [
     [0, 2, 1, 3],
     [3, 1, 5, 2],
@@ -33,44 +34,62 @@
     template.innerHTML = `
       <link rel="stylesheet" href="/arcade/maw/original.css">
       <link rel="stylesheet" href="/arcade/maw/cabinet.css">
-      <div class="maw-root nudge">
+      <link rel="stylesheet" href="/arcade/maw/reactor.css">
+      <div class="maw-root nudge reactor" data-mode="${pilot ? 'real' : 'practice'}">
+        <div class="reactor-set" aria-hidden="true">
+          <div class="reactor-lab"></div>
+          <div class="reactor-frenzy"></div>
+          <div class="reactor-breath"></div>
+        </div>
         <nav class="mawtools" aria-label="Maw navigation">
           <span>Ugly Labs · Maw reactor</span>
-          <button type="button" id="sound" aria-label="Maw sound effects" aria-pressed="false">♫</button>
+          <div class="reactor-tools">
+            <details class="reactor-audio">
+              <summary>Audio</summary>
+              <div>
+                <button type="button" id="sound" aria-label="Maw sound effects" aria-pressed="false">Effects off</button>
+                <label for="effectsLevel">Effects volume</label>
+                <input id="effectsLevel" type="range" min="0" max="100" value="65">
+              </div>
+            </details>
+            <button type="button" id="fullscreen" aria-pressed="false" hidden>Fullscreen</button>
+          </div>
         </nav>
-        <div class="scene" aria-label="Ugly City skyline">
-          <div class="sceneart"></div>
+        <header class="scene">
           <div class="scenecontent">
             <div class="eyebrow peach">${pilot ? 'Real Credits' : 'PRACTICE'}</div>
-            <h1>ENTER THE <em>MAW</em></h1>
-            <p>Cascades · Maw Wilds · Feeding Frenzy</p>
+            <h1><span>ENTER THE</span><em>MAW</em></h1>
           </div>
-        </div>
+        </header>
         <section class="cabinet" aria-label="The Maw Machine">
           <div class="marquee">
             <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
-            <strong id="marquee">THE MAW MACHINE</strong>
+            <strong id="marquee">REACTOR ONLINE</strong>
             <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
           </div>
           <div class="stats nudge-meters" aria-label="${pilot ? 'CHARM-backed credits' : 'Practice Credits'}">
             <div><span>Balance</span><strong id="balance">1,000</strong></div>
             <div><span>Bet</span><strong id="stake">25</strong></div>
-            <div class="win-meter"><span>Round win</span><strong id="total">0</strong></div>
+            <div class="win-meter"><span>Round payout</span><strong id="total">0</strong></div>
           </div>
           <div class="maw-featurebar">
             <span id="featureLabel">Portals <b id="portals">0 / 3</b></span>
             <span id="bonusMeter" hidden>Free spins <b id="freeLeft">0</b> · Bonus <b id="bonusMultiplier">1×</b></span>
-            <div class="maw-ladder" id="ladder" aria-label="Cascade multiplier ladder"></div>
+            <span id="bonusPaid" hidden>Bonus payout <b id="bonusTotal">0</b></span>
+            <div class="reactor-ladder">
+              <span>Cascade multiplier</span>
+              <div class="maw-ladder" id="ladder" aria-label="Cascade multiplier ladder"></div>
+            </div>
           </div>
           <div class="playfield">
             <div class="reelbox" id="board" role="img" aria-label="Five reels, four rows"></div>
             <div id="effect" class="nudge-effect" aria-hidden="true" hidden>
-              <img id="effectArt" src="/arcade/maw.webp" alt="">
+              <img id="effectArt" src="${artPath}maw.webp" alt="">
               <strong id="effectText"></strong>
             </div>
             <div id="bigWin" class="maw-big-win" aria-hidden="true" hidden>
               <div class="maw-big-win-card">
-                <img src="/arcade/maw.webp" alt="">
+                <img src="${artPath}maw.webp" alt="">
                 <span id="bigWinTitle"></span>
                 <strong id="bigWinAmount"></strong>
                 <small id="bigWinMultiple"></small>
@@ -86,7 +105,10 @@
             </div>
           </div>
           <div class="console">
-            <div class="ticker" id="status" role="status">Loading the Maw…</div>
+            <div class="reactor-status">
+              <div class="ticker" id="status" role="status">Loading the Maw…</div>
+              <button type="button" id="skip" hidden>Skip animation</button>
+            </div>
             <div class="controlrow">
               <div class="maw-bet-stepper">
                 <button type="button" id="betDown" aria-label="Decrease bet" disabled>−</button>
@@ -134,14 +156,17 @@
     const $ = (id) => root.getElementById(id);
     const lifetime = new AbortController();
     const cabinet = root.querySelector('.cabinet');
-    const scene = root.querySelector('.scene');
+    const reactor = root.querySelector('.reactor');
     const betPicker = $('bet');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    const intervals = new Set();
     let disposed = false;
     let timer;
     let finishPause;
     let audio;
+    let hum;
+    let effectsVolume = 0.65;
+    let skipAnimation = false;
+    let bonusStartTotal = 0;
     let engine;
     let ladderNodes = [];
     let busy = false;
@@ -173,10 +198,13 @@
     const pause = (ms) =>
       new Promise((resolve) => {
         finishPause = resolve;
-        timer = window.setTimeout(() => {
-          finishPause = undefined;
-          resolve(true);
-        }, ms);
+        timer = window.setTimeout(
+          () => {
+            finishPause = undefined;
+            resolve(true);
+          },
+          skipAnimation ? 0 : ms,
+        );
       });
 
     function tile({ id, mult }) {
@@ -184,8 +212,14 @@
       const node = document.createElement('div');
       const image = new Image();
       node.className = 'tile';
+      node.dataset.symbol = file;
       node.style.setProperty('--bg', background);
-      image.src = '/arcade/' + file + '.webp';
+      image.src = artPath + (file === 'arrow' ? 'scatter' : file) + '.webp';
+      image.onerror = () => {
+        image.onerror = null;
+        image.src =
+          '/arcade/' + (file === 'arrow' ? 'scatter' : file) + '.webp';
+      };
       image.alt = name;
       node.append(image);
       if (id === 4) node.classList.add('legend');
@@ -209,6 +243,58 @@
     });
     $('board').append(...reels);
 
+    const fullscreen = $('fullscreen');
+    if (document.fullscreenEnabled && reactor.requestFullscreen) {
+      fullscreen.hidden = false;
+      fullscreen.onclick = async () => {
+        try {
+          if (root.fullscreenElement === reactor)
+            await document.exitFullscreen();
+          else await reactor.requestFullscreen();
+        } catch {
+          message('Fullscreen is unavailable on this device.');
+        }
+      };
+      document.addEventListener(
+        'fullscreenchange',
+        () => {
+          const active = root.fullscreenElement === reactor;
+          fullscreen.setAttribute('aria-pressed', String(active));
+          fullscreen.textContent = active ? 'Exit fullscreen' : 'Fullscreen';
+        },
+        { signal: lifetime.signal },
+      );
+    }
+    $('skip').onclick = () => {
+      skipAnimation = true;
+      reactor.classList.add('skip-motion');
+      $('skip').hidden = true;
+      window.clearTimeout(timer);
+      const resume = finishPause;
+      finishPause = undefined;
+      resume?.(true);
+    };
+    $('effectsLevel').oninput = () => {
+      effectsVolume = Number($('effectsLevel').value) / 100;
+      hum?.gain.setTargetAtTime(effectsVolume * 0.008, audio.currentTime, 0.08);
+    };
+    function updateSoundButton() {
+      const active = audio?.state === 'running';
+      $('sound').setAttribute('aria-pressed', String(active));
+      $('sound').textContent = active ? 'Effects on' : 'Effects off';
+    }
+    function startReactorHum() {
+      hum = audio.createGain();
+      hum.gain.value = effectsVolume * 0.008;
+      hum.connect(audio.destination);
+      for (const frequency of [47, 49.5]) {
+        const coil = audio.createOscillator();
+        coil.type = 'sine';
+        coil.frequency.value = frequency;
+        coil.connect(hum);
+        coil.start();
+      }
+    }
     $('sound').onclick = async () => {
       const button = $('sound');
       if (presentation.soundAllowed && !presentation.soundAllowed()) return;
@@ -216,15 +302,18 @@
       try {
         const Context = window.AudioContext || window.webkitAudioContext;
         if (!Context) throw Error('Audio unavailable');
-        audio ||= new Context();
+        if (!audio) {
+          audio = new Context();
+          startReactorHum();
+        }
         if (button.getAttribute('aria-pressed') === 'true') {
           await audio.suspend();
         } else {
           await audio.resume();
         }
-        button.setAttribute('aria-pressed', String(audio.state === 'running'));
+        updateSoundButton();
       } catch {
-        button.setAttribute('aria-pressed', 'false');
+        updateSoundButton();
       } finally {
         button.disabled = false;
       }
@@ -235,8 +324,10 @@
         'ugly-arcade-sound-change',
         () => {
           if (!presentation.soundAllowed() && audio?.state === 'running') {
-            void audio.suspend().catch(() => {});
-            $('sound').setAttribute('aria-pressed', 'false');
+            void audio
+              .suspend()
+              .then(updateSoundButton)
+              .catch(() => {});
           }
         },
         { signal: lifetime.signal },
@@ -244,7 +335,12 @@
     }
 
     function tone(hz, seconds, wave, endPitch = hz, delay = 0) {
-      if (audio?.state !== 'running' || presentation.soundAllowed?.() === false)
+      if (
+        audio?.state !== 'running' ||
+        presentation.soundAllowed?.() === false ||
+        skipAnimation ||
+        effectsVolume === 0
+      )
         return;
       const start = audio.currentTime + delay;
       const oscillator = audio.createOscillator();
@@ -256,7 +352,10 @@
         start + seconds,
       );
       volume.gain.setValueAtTime(0.0001, start);
-      volume.gain.exponentialRampToValueAtTime(0.075, start + 0.009);
+      volume.gain.exponentialRampToValueAtTime(
+        0.1 * effectsVolume,
+        start + 0.009,
+      );
       volume.gain.exponentialRampToValueAtTime(0.0001, start + seconds);
       oscillator.connect(volume).connect(audio.destination);
       oscillator.start(start);
@@ -264,30 +363,26 @@
     }
 
     async function roll(board, reduced) {
-      // Classic Maw rolls the portrait tiles and stops each reel left to right.
-      const stops = reels.map((reel, column) => {
+      // Only the server-provided board survives the reel landing transition.
+      for (const [column, reel] of reels.entries()) {
         reel.classList.remove('mutated');
         reel.classList.add('rolling');
-        if (reduced) return null;
-        let frame = column;
-        const id = window.setInterval(() => {
-          frame++;
-          reel.replaceChildren(
-            ...opening[column].map((_, row) =>
-              tile({ id: (frame * 3 + row + column) % 5 }),
-            ),
-          );
-        }, 95);
-        intervals.add(id);
-        return id;
-      });
+        if (reduced || skipAnimation) continue;
+        const strip = document.createElement('div');
+        strip.className = 'rolling-strip';
+        strip.setAttribute('aria-hidden', 'true');
+        const preview = opening[column].map((id) => id % 5);
+        strip.append(...[...preview, ...preview].map((id) => tile({ id })));
+        reel.append(strip);
+      }
       tone(185, 0.2, 'sine', 370);
       if (!(await pause(reduced ? 40 : 350))) return false;
       for (const [column, reel] of reels.entries()) {
-        window.clearInterval(stops[column]);
-        intervals.delete(stops[column]);
         reel.replaceChildren(...board[column].map(tile));
         reel.classList.remove('rolling');
+        if (!reduced && !skipAnimation) {
+          for (const tile of reel.children) tile.classList.add('reel-landed');
+        }
         tone(415, 0.06, 'triangle', 290);
         if (!(await pause(reduced ? 10 : 115))) return false;
       }
@@ -308,9 +403,13 @@
     }
 
     function showLadder(mult) {
-      ladderNodes.forEach((node, i) =>
-        node.classList.toggle('current', engine.ladder[i] === mult),
-      );
+      ladderNodes.forEach((node, i) => {
+        const current = engine.ladder[i] === mult;
+        node.classList.toggle('current', current);
+        node.classList.toggle('charged', engine.ladder[i] < mult);
+        if (current) node.setAttribute('aria-current', 'step');
+        else node.removeAttribute('aria-current');
+      });
     }
 
     function showGroup(index, matchingCells = []) {
@@ -404,6 +503,9 @@
         : frame.portals + ' / 3';
       if (frame.freeSpin) {
         $('freeLeft').textContent = frame.freeRemaining;
+        $('bonusTotal').textContent = credits(
+          Math.max(0, Math.round((frame.total - bonusStartTotal) * 100)) * bet,
+        );
         $('bonusMultiplier').textContent = frame.bonusMult + '×';
       }
       showLadder(frame.cascadeMult);
@@ -417,7 +519,7 @@
       const layer = $('effect');
       $('effectText').textContent = title;
       $('effectArt').src =
-        effect === 'portal' ? '/arcade/scatter.webp' : '/arcade/maw.webp';
+        artPath + (effect === 'portal' ? 'scatter.webp' : 'maw.webp');
       layer.dataset.scene = effect;
       layer.hidden = false;
       tone(98, 0.3, 'triangle', 62);
@@ -431,6 +533,8 @@
       showGroup(-1);
       for (const reel of reels) reel.classList.remove('mutated');
       message('Winning Squigs clear · New symbols drop in');
+      tone(145, 0.2, 'triangle', 61);
+      tone(480, 0.15, 'sine', 690, 0.06);
       if (!reduced) {
         const cleared = new Set(frame.cleared.map((cell) => cell.join(',')));
         for (const [x, y] of frame.cleared)
@@ -527,8 +631,9 @@
       return pause(reduced ? 120 : 380);
     }
 
-    async function playRound(round, bet, reduced) {
+    async function playRound(round, bet) {
       for (const [step, frame] of round.frames.entries()) {
+        const reduced = reducedMotion.matches || skipAnimation;
         const previous = round.frames[step - 1];
         const next = round.frames[step + 1];
         if (frame.phase === 'cascade') {
@@ -545,7 +650,9 @@
           showGroup(-1);
           cabinet.classList.remove('nudge-active');
           if (frame.freeSpin === 1) {
-            scene.classList.add('portal-night');
+            reactor.classList.add('frenzy-active');
+            bonusStartTotal = previous?.total ?? 0;
+            $('bonusPaid').hidden = false;
             $('featureLabel').hidden = true;
             $('bonusMeter').hidden = false;
             $('freeLeft').textContent = engine.bonusSpins;
@@ -562,7 +669,7 @@
           }
           $('marquee').textContent = frame.freeSpin
             ? 'FEEDING FRENZY'
-            : 'THE MAW MACHINE';
+            : 'REACTOR ONLINE';
           message(
             frame.freeSpin
               ? 'Free spin ' +
@@ -747,23 +854,33 @@
       void playBet(true);
     };
 
-    async function showBigWin(win, bet, reduced) {
+    async function showResult(win, bet, cost, bonus) {
       const multiple = win / (bet * 100);
-      const title =
-        multiple >= 100 ? 'EPIC WIN' : multiple >= 25 ? 'MEGA WIN' : 'BIG WIN';
+      const title = bonus
+        ? 'FEEDING FRENZY COMPLETE'
+        : multiple >= 100
+          ? 'EPIC WIN'
+          : multiple >= 25
+            ? 'MEGA WIN'
+            : 'BIG WIN';
       const layer = $('bigWin');
-      layer.dataset.tier = title.split(' ')[0].toLowerCase();
+      layer.dataset.tier = bonus ? 'frenzy' : title.split(' ')[0].toLowerCase();
       $('bigWinTitle').textContent = title;
-      $('bigWinAmount').textContent = credits(win);
+      $('bigWinAmount').textContent = credits(win) + ' payout';
       $('bigWinMultiple').textContent =
-        format(multiple) +
-        '× your bet · ' +
-        (pilot ? 'CHARM credits' : 'Practice credits');
+        (pilot ? 'Real Credits' : 'Practice Credits') +
+        ' · Cost ' +
+        credits(cost) +
+        ' · Net ' +
+        (win > cost ? '+' : '') +
+        credits(win - cost);
       layer.hidden = false;
-      tone(330, 0.3, 'triangle', 660);
-      tone(660, 0.38, 'triangle', 880, 0.09);
-      tone(880, 0.5, 'sine', 1047, 0.18);
-      await pause(reduced ? 700 : 1800);
+      if (win > cost) {
+        tone(330, 0.3, 'triangle', 660);
+        tone(660, 0.38, 'triangle', 880, 0.09);
+        tone(880, 0.5, 'sine', 1047, 0.18);
+      }
+      await pause(reducedMotion.matches ? 700 : 1800);
       layer.hidden = true;
     }
 
@@ -858,21 +975,23 @@
       $('portals').textContent = '0 / 3';
       $('stageDetail').textContent = '';
       $('bonusMeter').hidden = true;
+      $('bonusPaid').hidden = true;
+      $('bonusTotal').textContent = '0';
       $('featureLabel').hidden = false;
       $('bonusMultiplier').textContent = '1×';
       results = [];
       showGroup(-1);
-      ladderNodes.forEach((node) => node.classList.remove('current'));
+      showLadder(undefined);
       cabinet.classList.remove('has-win');
       for (const reel of reels) reel.classList.remove('mutated');
-      scene.classList.remove('portal-night');
+      skipAnimation = false;
+      reactor.classList.remove('frenzy-active', 'skip-motion');
       refreshBet();
       $('board').setAttribute('aria-busy', 'true');
       $('spinText').textContent = buyBonus ? 'BONUS' : 'SPINNING';
       $('spinCost').textContent = 'Spent ' + credits(cost);
       let settled;
       try {
-        const reduced = reducedMotion.matches;
         if (pilot || practice) {
           message(
             pilot
@@ -885,12 +1004,14 @@
           if (practice) practiceRevision = settled.state.revision;
         }
         const round = settled?.round ?? engine.mawRound(undefined, options);
-        if (!(await playRound(round, bet, reduced))) return false;
+        $('skip').hidden = false;
+        if (!(await playRound(round, bet))) return false;
         const win = settled?.awardUnits ?? Math.round(round.total * 100) * bet;
         balance = practice
           ? settled.state.balance * 100
           : (settled?.balanceUnits ?? balance + win);
         $('balance').textContent = credits(balance);
+        $('total').textContent = credits(win);
         presentation.onBalance?.(balance / 100);
         const complete = round.capped
           ? 'Round cap reached'
@@ -912,9 +1033,12 @@
               ? ' · Practice credits refilled'
               : ''),
         );
-        if (win >= 1000 * bet) {
-          await showBigWin(win, bet, reduced);
-        } else if (win > 0) {
+        if (
+          !skipAnimation &&
+          (round.feature || (win > cost && win >= 1000 * bet))
+        ) {
+          await showResult(win, bet, cost, round.feature);
+        } else if (win > cost) {
           tone(523, 0.2, 'triangle');
           tone(784, 0.22, 'triangle', 784, 0.09);
         }
@@ -940,13 +1064,16 @@
           message('The spin could not finish. Your practice bet was returned.');
         return false;
       } finally {
-        for (const id of intervals) window.clearInterval(id);
-        intervals.clear();
         busy = false;
         if (!disposed) {
-          reels.forEach((reel) => reel.classList.remove('rolling', 'feast'));
+          for (const reel of reels) {
+            reel.classList.remove('rolling', 'feast');
+            reel.querySelector('.rolling-strip')?.remove();
+          }
           cabinet.classList.remove('nudge-active');
-          $('marquee').textContent = 'THE MAW MACHINE';
+          reactor.classList.remove('frenzy-active', 'skip-motion');
+          $('skip').hidden = true;
+          $('marquee').textContent = 'REACTOR ONLINE';
           $('board').removeAttribute('aria-busy');
           refreshBet();
           $('spinText').textContent = 'SPIN';
@@ -1040,8 +1167,6 @@
       lifetime.abort();
       window.clearTimeout(autoTimer);
       window.clearTimeout(timer);
-      for (const id of intervals) window.clearInterval(id);
-      intervals.clear();
       finishPause?.(false);
       audio?.close().catch(() => {});
       root.replaceChildren();
