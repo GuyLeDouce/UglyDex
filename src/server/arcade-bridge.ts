@@ -1,5 +1,5 @@
 import 'server-only';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { adminActor } from './admin';
 import { currentSession } from './auth';
 import { db } from './db';
@@ -17,15 +17,23 @@ import {
   type ArcadeOperation,
 } from '@/domain/arcade-contract';
 import { arcadeConfig } from './arcade-config';
+import { currentSquigHolder } from './holder-access';
 
-export type ArcadeAccess = { collectorId: string; discordId: string };
+export type ArcadeAccess = {
+  collectorId: string;
+  discordId: string;
+  practiceId?: string;
+};
+
+export const arcadePracticeOwner = (access: ArcadeAccess) =>
+  access.practiceId ?? access.discordId;
 
 /**
  * Re-verified on EVERY call: server-side admin owner session, then the current
  * collector's authenticated Discord identity. Never derived from headers,
  * request bodies or public collector discovery.
  */
-export async function arcadeAccess(): Promise<ArcadeAccess | null> {
+export async function arcadeAdminAccess(): Promise<ArcadeAccess | null> {
   const actor = await adminActor();
   if (!actor?.startsWith('collector:')) return null;
   const session = await currentSession();
@@ -48,6 +56,22 @@ export async function arcadeAccess(): Promise<ArcadeAccess | null> {
   return identity
     ? { collectorId: session.collectorId, discordId: identity.externalId }
     : null;
+}
+
+export async function arcadeAccess(): Promise<ArcadeAccess | null> {
+  const admin = await arcadeAdminAccess();
+  if (admin || process.env.ARCADE_HOLDERS_ENABLED !== '1') return admin;
+  const holder = await currentSquigHolder();
+  if (!holder) return null;
+  // The w prefix keeps collector-scoped Practice keys separate from Discord IDs.
+  const key = createHash('sha256')
+    .update(holder.collectorId)
+    .digest('base64url');
+  return {
+    collectorId: holder.collectorId,
+    discordId: '',
+    practiceId: 'w' + key.slice(0, 19),
+  };
 }
 
 /** Streams the body and aborts as soon as the UTF-8 byte cap is exceeded. */
@@ -91,6 +115,7 @@ export async function callArcade(
   fetchImpl: typeof fetch = fetch,
   now = Date.now(),
 ): Promise<ArcadeResult> {
+  if (access.practiceId) return { ok: false, reason: 'rejected', status: 403 };
   const cfg = arcadeConfig();
   if (!cfg) return { ok: false, reason: 'unavailable', status: 503 };
   const def = arcadeOperations[op];

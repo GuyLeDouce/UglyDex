@@ -17,12 +17,17 @@ export default async function ArcadeRecordsPage({
   searchParams: Promise<{ practice?: string }>;
 }) {
   const access = await requireArcade();
-  const mode = (await searchParams).practice === '1' ? 'practice' : 'real';
+  const mode =
+    access.practiceId || (await searchParams).practice === '1'
+      ? 'practice'
+      : 'real';
   const [higher, hunt, legacy, realWallet, practiceWallet, exchange] =
     await Promise.all([
       higherView(access, mode).catch(() => null),
       minefieldView(access, mode).catch(() => null),
-      arcadeConfigured() ? callArcade(access, 'insquigniationSummary') : null,
+      !access.practiceId && arcadeConfigured()
+        ? callArcade(access, 'insquigniationSummary')
+        : null,
       mode === 'real' ? mawPilotView(access).catch(() => null) : null,
       mode === 'practice' && persistentPracticeEnabled()
         ? practiceWalletView(access).catch(() => null)
@@ -115,13 +120,15 @@ export default async function ArcadeRecordsPage({
         </div>
       </section>
       <nav className="arcade-controls" aria-label="Records mode">
-        <Link
-          className="button"
-          href="/arcade/records"
-          aria-current={mode === 'real' ? 'page' : undefined}
-        >
-          Real Credits
-        </Link>
+        {!access.practiceId && (
+          <Link
+            className="button"
+            href="/arcade/records"
+            aria-current={mode === 'real' ? 'page' : undefined}
+          >
+            Real Credits
+          </Link>
+        )}
         <Link
           className="button"
           href="/arcade/records?practice=1"
@@ -130,29 +137,34 @@ export default async function ArcadeRecordsPage({
           Practice
         </Link>
       </nav>
-      {terminals.map(({ title, rows, href }) => (
-        <section className="arcade-records-terminal" key={title}>
-          <h2>{title}</h2>
-          {rows ? (
-            <dl>
-              {rows.map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>
-                    {typeof value === 'number' && Number.isFinite(value)
-                      ? number.format(value) +
-                        (label === 'Best multiplier' ? '×' : '')
-                      : '—'}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-            <p>Records are currently unavailable.</p>
-          )}
-          <Link href={href}>Visit cabinet</Link>
-        </section>
-      ))}
+      {terminals
+        .filter(
+          ({ title }) =>
+            !access.practiceId || title !== 'InSquigniation · Original game',
+        )
+        .map(({ title, rows, href }) => (
+          <section className="arcade-records-terminal" key={title}>
+            <h2>{title}</h2>
+            {rows ? (
+              <dl>
+                {rows.map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>
+                      {typeof value === 'number' && Number.isFinite(value)
+                        ? number.format(value) +
+                          (label === 'Best multiplier' ? '×' : '')
+                        : '—'}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p>Records are currently unavailable.</p>
+            )}
+            <Link href={href}>Visit cabinet</Link>
+          </section>
+        ))}
       <section className="arcade-records-terminal">
         <h2>Credit activity</h2>
         <p>See recent wagers, payouts and wallet exchanges at the cashier.</p>

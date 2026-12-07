@@ -6,7 +6,7 @@ import { jsonBody } from '@/server/http';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
-  const access = await arcadeApiGuard(request, true);
+  const access = await arcadeApiGuard(request, true, 'owner');
   if (access instanceof Response) return access;
   let input;
   try {

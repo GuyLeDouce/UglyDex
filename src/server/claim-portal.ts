@@ -3,14 +3,24 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { cache } from 'react';
 import { z } from 'zod';
 import { adminActor } from './admin';
-import { currentSession } from './auth';
+import { authHash, currentSession } from './auth';
+import { currentSquigHolder } from './holder-access';
 import { db } from './db';
 
-export const claimPortalActor = cache(async () => {
+export const claimPortalViewer = cache(async () => {
   if (process.env.CHARM_CLAIM_PORTAL_ENABLED !== '1') return null;
   const session = await currentSession();
-  if (session?.authMethod !== 'DISCORD_OAUTH') return null;
-  if ((await adminActor()) !== `collector:${session.collectorId}`) return null;
+  if (!session) return null;
+  const admin =
+    session.authMethod === 'DISCORD_OAUTH' &&
+    (await adminActor()) === `collector:${session.collectorId}`;
+  if (
+    !admin &&
+    (process.env.CHARM_CLAIM_HOLDERS_ENABLED !== '1' ||
+      (await currentSquigHolder())?.collectorId !== session.collectorId)
+  )
+    return null;
+
   const profile = await db().collector.findUnique({
     where: { id: session.collectorId },
     select: {
@@ -24,8 +34,23 @@ export const claimPortalActor = cache(async () => {
       },
     },
   });
-  if (!profile || profile.identities.length !== 1) return null;
-  return { ...profile, discord: profile.identities[0] };
+  if (!profile) return null;
+  const { identities, ...viewer } = profile;
+  const identity = identities.length === 1 ? identities[0] : null;
+  const discord =
+    identity &&
+    session.authMethod === 'DISCORD_OAUTH' &&
+    (admin ||
+      session.credentialFingerprint ===
+        authHash(`DISCORD_OAUTH:${identity.externalId}`))
+      ? identity
+      : null;
+  return admin && !discord ? null : { ...viewer, admin, discord };
+});
+
+export const claimPortalActor = cache(async () => {
+  const viewer = await claimPortalViewer();
+  return viewer?.discord ? { ...viewer, discord: viewer.discord } : null;
 });
 
 const nftSchema = z.object({

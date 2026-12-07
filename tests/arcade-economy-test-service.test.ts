@@ -22,7 +22,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/server/db', () => ({ db: m.db }));
 vi.mock('@/server/arcade-bridge', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/server/arcade-bridge')>()),
-  arcadeAccess: m.access,
+  arcadeAdminAccess: m.access,
 }));
 vi.mock('@/server/deployment', () => ({ assertDeploymentBinding: m.binding }));
 vi.mock('@/server/launch', () => ({

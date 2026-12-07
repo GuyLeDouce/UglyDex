@@ -28,7 +28,7 @@ const safeCodes = new Set([
 ]);
 
 export async function GET(request: Request) {
-  const access = await arcadeApiGuard(request, false);
+  const access = await arcadeApiGuard(request, false, 'owner');
   if (access instanceof Response) return access;
   try {
     return arcadeJson(await economyTestView(access));
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const access = await arcadeApiGuard(request, true);
+  const access = await arcadeApiGuard(request, true, 'owner');
   if (access instanceof Response) return access;
   let raw: unknown;
   try {

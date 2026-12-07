@@ -18,6 +18,8 @@ export async function GET(request: Request) {
   try {
     const practice =
       new URL(request.url).searchParams.get('mode') === 'practice';
+    if (access.practiceId && !practice)
+      return arcadeJson({ error: 'Not found' }, 404);
     const view = practice
       ? await quizPracticeView(access)
       : await quizCreditsView(access);
@@ -41,6 +43,8 @@ export async function POST(request: Request) {
   try {
     const practice =
       new URL(request.url).searchParams.get('mode') === 'practice';
+    if (access.practiceId && !practice)
+      return arcadeJson({ error: 'Not found' }, 404);
     return arcadeJson(
       practice
         ? await applyQuizPractice(access, input)

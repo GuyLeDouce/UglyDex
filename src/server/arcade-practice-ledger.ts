@@ -2,7 +2,11 @@ import 'server-only';
 import { db } from './db';
 import { mawRound, roundCost } from '../../public/arcade/maw/engine.js';
 import { activeHigherRound, activeMinefieldRound } from './arcade-maw-pilot';
-import { callArcade, type ArcadeAccess } from './arcade-bridge';
+import {
+  arcadePracticeOwner,
+  callArcade,
+  type ArcadeAccess,
+} from './arcade-bridge';
 import type { Prisma } from '@/generated/prisma/client';
 import {
   creditUnits,
@@ -102,7 +106,7 @@ function entryKind(kind: string, request: unknown) {
 
 /** Private personal-best board; no other collector, public ranks or prizes. */
 export async function practiceStatistics(access: ArcadeAccess) {
-  const ownerId = access.discordId;
+  const ownerId = arcadePracticeOwner(access);
   const spinWhere = {
     ownerId,
     kind: 'SPIN',
@@ -156,12 +160,13 @@ export async function practiceStatistics(access: ArcadeAccess) {
 /** Read-only, never creates a wallet or credits. Stable owner key survives
  * a collector profile merge. No link to DRIP or marketplace balances. */
 export async function practiceWalletView(access: ArcadeAccess) {
+  const ownerId = arcadePracticeOwner(access);
   const row = await db().arcadePracticeWallet.findUnique({
-    where: { ownerId: access.discordId },
+    where: { ownerId },
   });
   const entries = row
     ? await db().arcadePracticeEntry.findMany({
-        where: { ownerId: access.discordId },
+        where: { ownerId },
         orderBy: { revision: 'desc' },
         take: 20,
         select: {
@@ -185,7 +190,7 @@ export async function practiceWalletView(access: ArcadeAccess) {
       row
         ? await withPracticeArchive(
             db(),
-            access.discordId,
+            ownerId,
             practiceGameState.parse(row.gameState),
           )
         : emptyPracticeState(),
@@ -207,19 +212,20 @@ export async function applyPracticeOperation(
   access: ArcadeAccess,
   op: PracticeOperation,
 ) {
+  const ownerId = arcadePracticeOwner(access);
   if (!persistentPracticeEnabled())
     fail(503, 'Persistent practice is disabled.');
   // One lock per authenticated Discord owner. The stateless engine call has
   // no outside mutation; a lost response or rolled-back tx cannot debit twice.
   return db().$transaction(
     async (tx) => {
-      await lockPracticeWallet(tx, access.discordId);
+      await lockPracticeWallet(tx, ownerId);
       if (!persistentPracticeEnabled())
         fail(503, 'Persistent practice is disabled.');
       const row = await tx.arcadePracticeWallet.upsert({
-        where: { ownerId: access.discordId },
+        where: { ownerId },
         create: {
-          ownerId: access.discordId,
+          ownerId,
           gameState: json(emptyPracticeState()),
         },
         update: {},
@@ -231,7 +237,7 @@ export async function applyPracticeOperation(
             ? await tx.arcadePracticeEntry.findUnique({
                 where: {
                   ownerId_revision: {
-                    ownerId: access.discordId,
+                    ownerId,
                     revision: row.revision,
                   },
                 },
@@ -244,7 +250,7 @@ export async function applyPracticeOperation(
           const entry = await tx.arcadePracticeEntry.findUnique({
             where: {
               ownerId_revision: {
-                ownerId: access.discordId,
+                ownerId,
                 revision: op.revision + 1,
               },
             },
@@ -262,15 +268,15 @@ export async function applyPracticeOperation(
       }
       if (row.revision >= practiceMaxRevision)
         fail(409, 'Practice ledger limit reached.');
-      if (await activeMinefieldRound(tx, access.discordId, true))
+      if (await activeMinefieldRound(tx, ownerId, true))
         fail(409, 'Finish your practice Portal Hunt round first.');
-      if (await activeHigherRound(tx, access.discordId, true))
+      if (await activeHigherRound(tx, ownerId, true))
         fail(409, 'Finish your practice Higher or Uglier round first.');
-      if (await activePracticeQuiz(tx, access.discordId))
+      if (await activePracticeQuiz(tx, ownerId))
         fail(409, 'Finish your Practice interview first.');
       let state = await withPracticeArchive(
         tx,
-        access.discordId,
+        ownerId,
         practiceGameState.parse(row.gameState),
       );
       let stake = 0n,
@@ -342,12 +348,12 @@ export async function applyPracticeOperation(
       if (!persistentPracticeEnabled())
         fail(503, 'Persistent practice is disabled.');
       const saved = await tx.arcadePracticeWallet.update({
-        where: { ownerId: access.discordId },
+        where: { ownerId },
         data: { units: balance, revision, gameState: json(state) },
       });
       const final =
         op.kind !== 'FUND'
-          ? ((await refillPracticeWallet(tx, access.discordId, saved)) ?? saved)
+          ? ((await refillPracticeWallet(tx, ownerId, saved)) ?? saved)
           : saved;
       const response = {
         ...packet,
@@ -364,7 +370,7 @@ export async function applyPracticeOperation(
       };
       await tx.arcadePracticeEntry.create({
         data: {
-          ownerId: access.discordId,
+          ownerId,
           revision,
           kind: op.kind === 'FUND' ? 'FUND' : 'SPIN',
           stakeUnits: stake,

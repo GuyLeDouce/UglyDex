@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 /** Explicit owner action; actual DRIP read, no balance mutation. */
 export async function POST(request: Request) {
-  const access = await arcadeApiGuard(request, true);
+  const access = await arcadeApiGuard(request, true, 'owner');
   if (access instanceof Response) return access;
   try {
     const body = await jsonBody(request, 128);

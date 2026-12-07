@@ -1,6 +1,11 @@
 import 'server-only';
 import { requireOrigin, rateLimit } from './auth';
-import { arcadeAccess, callArcade, type ArcadeAccess } from './arcade-bridge';
+import {
+  arcadeAccess,
+  arcadeAdminAccess,
+  callArcade,
+  type ArcadeAccess,
+} from './arcade-bridge';
 import { practiceDto, type ArcadeOperation } from '@/domain/arcade-contract';
 import { jsonBody } from './http';
 
@@ -8,12 +13,15 @@ const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' };
 export const arcadeJson = (body: unknown, status = 200) =>
   Response.json(body, { status, headers });
 
-/** Fails closed: anything but a verified admin gets an indistinguishable 404. */
+/** Fails closed: an unauthorized session gets an indistinguishable 404. */
 export async function arcadeApiGuard(
   request: Request,
   mutating: boolean,
+  scope: 'player' | 'owner' = 'player',
 ): Promise<ArcadeAccess | Response> {
-  const access = await arcadeAccess();
+  const access = await (
+    scope === 'owner' ? arcadeAdminAccess() : arcadeAccess()
+  ).catch(() => null);
   if (!access) return arcadeJson({ error: 'Not found' }, 404);
   if (mutating) {
     try {
@@ -40,7 +48,7 @@ export async function practiceRoute<T extends Record<string, unknown>>(
   op: ArcadeOperation,
   parse?: (input: unknown) => T | null,
 ) {
-  const access = await arcadeApiGuard(request, !!parse);
+  const access = await arcadeApiGuard(request, !!parse, 'owner');
   if (access instanceof Response) return access;
   let body: T | undefined;
   if (parse) {

@@ -30,9 +30,7 @@ const resumable = new Set([
   'unknown',
 ]);
 const number = new Intl.NumberFormat('en-CA');
-const pendingKey = 'uglydex-claim-operation';
 const changed = 'claim-operation-changed';
-const requestSnapshot = () => localStorage.getItem(pendingKey) || '';
 const emptySnapshot = () => '';
 function subscribe(callback: () => void) {
   window.addEventListener(changed, callback);
@@ -42,7 +40,7 @@ function subscribe(callback: () => void) {
     window.removeEventListener('storage', callback);
   };
 }
-function storeRequest(id?: string) {
+function storeRequest(pendingKey: string, id?: string) {
   if (id) localStorage.setItem(pendingKey, id);
   else localStorage.removeItem(pendingKey);
   window.dispatchEvent(new Event(changed));
@@ -53,18 +51,20 @@ export function ClaimAction({
   amount,
   count,
   account,
+  pendingKey,
 }: {
   confirmation: string | null;
   amount: number;
   count: number;
   account: string;
+  pendingKey: string;
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const inFlight = useRef(false);
   const requestId = useSyncExternalStore(
     subscribe,
-    requestSnapshot,
+    () => localStorage.getItem(pendingKey) || '',
     emptySnapshot,
   );
   const [busy, setBusy] = useState(false);
@@ -88,7 +88,7 @@ export function ClaimAction({
         return;
       }
       setOperation(result);
-      if (!resumable.has(result.status)) storeRequest();
+      if (!resumable.has(result.status)) storeRequest(pendingKey);
       if (result.status === 'completed') router.refresh();
     } catch {
       setOperation({ status: 'unknown' });
@@ -139,7 +139,7 @@ export function ClaimAction({
                   operation?.status === 'unknown' && requestId
                     ? requestId
                     : crypto.randomUUID();
-                storeRequest(id);
+                storeRequest(pendingKey, id);
                 dialog.current?.close();
                 void send({ requestId: id, confirmed: confirmation });
               }}

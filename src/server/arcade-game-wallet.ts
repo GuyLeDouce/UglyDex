@@ -5,7 +5,7 @@ import {
   practiceMaxRevision,
   practiceMaxUnits,
 } from '@/domain/arcade-practice-ledger';
-import type { ArcadeAccess } from './arcade-bridge';
+import { arcadePracticeOwner, type ArcadeAccess } from './arcade-bridge';
 import { boundWallet, MawPilotError, pilotConfig } from './arcade-maw-pilot';
 
 export type GameWallet = {
@@ -26,7 +26,7 @@ export async function gameWallet(
 ): Promise<GameWallet | null> {
   if (practice)
     return tx.arcadePracticeWallet.findUnique({
-      where: { ownerId: access.discordId },
+      where: { ownerId: arcadePracticeOwner(access) },
       select: { units: true, revision: true },
     });
   const config = pilotConfig();

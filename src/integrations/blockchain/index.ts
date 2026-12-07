@@ -8,6 +8,7 @@ import {
   squigToken,
 } from '@/domain/validation';
 export const squigsAbi = parseAbi([
+  'function balanceOf(address owner) view returns (uint256)',
   'function ownerOf(uint256 tokenId) view returns (address)',
   'function supportsInterface(bytes4 interfaceId) view returns (bool)',
   'event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)',

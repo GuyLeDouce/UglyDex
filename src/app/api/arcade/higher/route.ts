@@ -14,6 +14,8 @@ export async function GET(request: Request) {
     new URL(request.url).searchParams.get('mode') ?? 'practice',
   );
   if (!mode.success) return arcadeJson({ error: 'Invalid mode.' }, 400);
+  if (access.practiceId && mode.data !== 'practice')
+    return arcadeJson({ error: 'Not found' }, 404);
   try {
     return arcadeJson(await higherView(access, mode.data));
   } catch {

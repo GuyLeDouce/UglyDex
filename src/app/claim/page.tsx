@@ -3,7 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Artwork } from '@/components/artwork';
-import { claimPortalActor, claimPortalQuote } from '@/server/claim-portal';
+import { claimPortalViewer, claimPortalQuote } from '@/server/claim-portal';
 import { db } from '@/server/db';
 import { ClaimAction } from './claim-action';
 import { charmBalance } from '@/server/drip-sync';
@@ -31,7 +31,7 @@ export default async function ClaimPortalPage({
     historyBefore?: string;
   }>;
 }) {
-  const actor = await claimPortalActor();
+  const actor = await claimPortalViewer().catch(() => null);
   if (!actor) notFound();
   const params = await searchParams;
   const historyBefore =
@@ -98,6 +98,7 @@ export default async function ClaimPortalPage({
     ]),
   );
   const daily = quote?.dailyRate ?? 0;
+  const canQuote = !!actor.discord && actor.discordTrackingConsent;
   const live = process.env.CHARM_CLAIM_LIVE_ENABLED === '1';
   const balance = quote
     ? await charmBalance(actor.id, false).catch(() => null)
@@ -116,8 +117,8 @@ export default async function ClaimPortalPage({
               <Artwork src={actor.avatar} alt="" avatar sizes="32px" />
             )}
             <p>
-              {actor.displayName || actor.discord.username || 'Collector'}, your
-              Squigs have been busy.
+              {actor.displayName || actor.discord?.username || 'Collector'},
+              your Squigs have been busy.
             </p>
           </div>
         </div>
@@ -178,36 +179,54 @@ export default async function ClaimPortalPage({
             </dl>
           ) : (
             <p role="status">
-              {actor.discordTrackingConsent
-                ? 'UglyBot rewards are temporarily unavailable.'
-                : 'Enable Discord tracking in your profile to view your rewards.'}
+              {!actor.discord
+                ? 'Sign in with your connected Discord account to view and collect rewards.'
+                : !actor.discordTrackingConsent
+                  ? 'Enable Discord tracking to view your rewards.'
+                  : 'UglyBot rewards are temporarily unavailable.'}
             </p>
           )}
-          {live && actor.discordTrackingConsent && (
+          {quote?.walletCount === 0 && (
+            <p>
+              Link your reward wallet in the{' '}
+              <a href="https://squigs.io/discord">Squigs Discord</a> to collect
+              $CHARM.
+            </p>
+          )}
+          {live && canQuote && (
             <ClaimAction
+              key={actor.id}
+              pendingKey={
+                actor.admin
+                  ? 'uglydex-claim-operation'
+                  : 'uglydex-claim-operation:' + actor.id
+              }
               confirmation={quote?.webClaimsEnabled ? quote.confirmation : null}
               amount={quote?.claimableAmount ?? 0}
               count={count}
               account={
-                actor.discord.username ?? 'your verified Discord identity'
+                actor.discord?.username ?? 'your verified Discord identity'
               }
             />
           )}
           <div className="claim-actions">
+            {!actor.discord && (
+              <form method="post" action="/api/auth/discord">
+                <button className="button" type="submit">
+                  Continue with Discord
+                </button>
+              </form>
+            )}
             {quote && !live && (
               <Link href="/claim" prefetch={false}>
                 Refresh quote
               </Link>
             )}
             <Link
-              href={
-                actor.discordTrackingConsent ? '/charm' : '/settings/profile'
-              }
+              href={canQuote ? '/charm' : '/settings/wallets'}
               prefetch={false}
             >
-              {actor.discordTrackingConsent
-                ? 'View DRIP balance'
-                : 'Open profile settings'}
+              {canQuote ? 'View DRIP balance' : 'Manage Discord connection'}
             </Link>
           </div>
           <div className="claim-ledger">
@@ -232,11 +251,9 @@ export default async function ClaimPortalPage({
                 'Reward quote unavailable'
               )}
             </p>
-            <p>
-              {live
-                ? 'Administrator access'
-                : 'Admin preview · Collect through Discord'}
-            </p>
+            {!live && (
+              <p>Collect through Discord while web claims are paused.</p>
+            )}
           </div>
         </div>
       </section>

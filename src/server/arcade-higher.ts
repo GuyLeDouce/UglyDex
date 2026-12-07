@@ -28,7 +28,7 @@ import {
   practiceMaxRevision,
   practiceMaxUnits,
 } from '@/domain/arcade-practice-ledger';
-import type { ArcadeAccess } from './arcade-bridge';
+import { arcadePracticeOwner, type ArcadeAccess } from './arcade-bridge';
 import {
   activeHigherRound,
   activeMinefieldRound,
@@ -275,7 +275,7 @@ export async function higherViewTx(
   mode: HigherMode,
   selected?: ArcadeHigherRound,
 ): Promise<HigherView> {
-  const ownerId = access.discordId;
+  const ownerId = arcadePracticeOwner(access);
   const practice = mode === 'practice';
   const where = { ownerId, practice };
   const [settings, wallet] = await Promise.all([
@@ -416,7 +416,7 @@ async function enter(
   wallet: GameWallet,
   treasury?: bigint,
 ) {
-  const ownerId = access.discordId;
+  const ownerId = arcadePracticeOwner(access);
   const practice = input.mode === 'practice';
   const entryUnits = BigInt(input.entry * scale(practice));
   const existing = await tx.arcadeHigherRound.findFirst({
@@ -642,7 +642,7 @@ async function advance(
 }
 
 export async function applyHigher(access: ArcadeAccess, input: HigherCommand) {
-  const ownerId = access.discordId;
+  const ownerId = arcadePracticeOwner(access);
   const saved =
     input.action === 'start'
       ? null
@@ -659,6 +659,8 @@ export async function applyHigher(access: ArcadeAccess, input: HigherCommand) {
         ? 'practice'
         : 'real';
   const practice = mode === 'practice';
+  if (access.practiceId && !practice)
+    throw new MawPilotError(404, 'Round unavailable.');
   if (!practice) await assertDeploymentBinding();
   const run = (treasury?: bigint) =>
     db().$transaction(async (tx) => {

@@ -1,12 +1,12 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { arcadeAccess } from '@/server/arcade-bridge';
+import { arcadeAdminAccess } from '@/server/arcade-bridge';
 import { ArcadeEconomyTest } from '@/components/arcade-economy-test';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Page() {
-  if (!(await arcadeAccess())) notFound();
+  if (!(await arcadeAdminAccess())) notFound();
   return (
     <>
       <section className="page-heading">

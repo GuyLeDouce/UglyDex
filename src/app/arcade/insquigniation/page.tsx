@@ -18,8 +18,12 @@ export default async function Page({
 }) {
   const access = await requireArcade();
   const { practice } = await searchParams;
-  const credits = await quizCreditsView(access).catch(() => null);
-  if ((credits || quizCreditsReserve() !== null) && practice !== '1') {
+  const credits = access.practiceId
+    ? null
+    : await quizCreditsView(access).catch(() => null);
+  const showReal =
+    !access.practiceId && (credits || quizCreditsReserve() !== null);
+  if (showReal && practice !== '1') {
     return (
       <div
         className="arcade-world arcade-machine-room"
@@ -71,7 +75,7 @@ export default async function Page({
           <h1>InSquigniation</h1>
         </div>
         <nav className="arcade-controls" aria-label="InSquigniation mode">
-          {(credits || quizCreditsReserve() !== null) && (
+          {showReal && (
             <Link className="button" href="/arcade/insquigniation">
               Real Credits
             </Link>

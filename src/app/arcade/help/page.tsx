@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireArcade } from '@/server/arcade-page';
 
 export default async function ArcadeHelpPage() {
-  await requireArcade();
+  const access = await requireArcade();
   return (
     <div className="arcade-world arcade-station" data-machine="records">
       <section className="arcade-station-sign">
@@ -18,11 +18,13 @@ export default async function ArcadeHelpPage() {
           Credits and it replenishes to 1,000 when the balance drops below 10.
           Practice Credits cannot be exchanged.
         </p>
-        <p>
-          Real Credits use your Arcade wallet. You can exchange whole Credits
-          and $CHARM at the <Link href="/arcade/wallet">cashier</Link>. Both are
-          off-chain virtual credits with no monetary value.
-        </p>
+        {!access.practiceId && (
+          <p>
+            Real Credits use your Arcade wallet. You can exchange whole Credits
+            and $CHARM at the <Link href="/arcade/wallet">cashier</Link>. Both
+            are off-chain virtual credits with no monetary value.
+          </p>
+        )}
       </section>
       <section className="arcade-records-terminal">
         <h2>Play a machine</h2>

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { adminActor } from '@/server/admin';
-import { arcadeAccess, callArcade } from '@/server/arcade-bridge';
+import { arcadeAdminAccess, callArcade } from '@/server/arcade-bridge';
 import { arcadeConfig, arcadeConfigStatus } from '@/server/arcade-config';
 import { persistentPracticeEnabled } from '@/server/arcade-practice-ledger';
 import { arcadeDripDiagnostics } from '@/server/arcade-drip-diagnostics';
@@ -9,7 +9,7 @@ import { ARCADE_CONTRACT_VERSION } from '@/domain/arcade-contract';
 export const dynamic = 'force-dynamic';
 export default async function Page() {
   if (!(await adminActor())) notFound();
-  const access = await arcadeAccess();
+  const access = await arcadeAdminAccess();
   const cfg = arcadeConfig();
   const r = access && cfg ? await callArcade(access, 'status') : null;
   const flags = arcadeConfigStatus();

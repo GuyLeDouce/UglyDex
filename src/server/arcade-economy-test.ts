@@ -23,7 +23,11 @@ import {
   parseDripJson,
   rateHeaders,
 } from '@/integrations/drip';
-import { arcadeAccess, readCapped, type ArcadeAccess } from './arcade-bridge';
+import {
+  arcadeAdminAccess,
+  readCapped,
+  type ArcadeAccess,
+} from './arcade-bridge';
 import { db } from './db';
 import { dripConfig, dripRead } from './drip-sync';
 import { assertDeploymentBinding } from './deployment';
@@ -65,7 +69,7 @@ function fail(code: string): never {
 
 async function verifiedOwner(access: ArcadeAccess, c: Config) {
   await assertDeploymentBinding();
-  const current = await arcadeAccess();
+  const current = await arcadeAdminAccess();
   if (
     current?.collectorId !== access.collectorId ||
     current.discordId !== access.discordId
@@ -174,7 +178,7 @@ async function recordDashboardReview(
   cmd: Extract<EconomyTestCommand, { action: 'record_dashboard' }>,
 ) {
   await assertDeploymentBinding();
-  const current = await arcadeAccess();
+  const current = await arcadeAdminAccess();
   if (
     current?.collectorId !== access.collectorId ||
     current.discordId !== access.discordId

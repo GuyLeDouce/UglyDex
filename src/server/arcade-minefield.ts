@@ -27,7 +27,7 @@ import {
   practiceMaxRevision,
   practiceMaxUnits,
 } from '@/domain/arcade-practice-ledger';
-import type { ArcadeAccess } from './arcade-bridge';
+import { arcadePracticeOwner, type ArcadeAccess } from './arcade-bridge';
 import {
   activeHigherRound,
   activeMinefieldRound,
@@ -248,7 +248,7 @@ async function view(
   mode: MinefieldMode,
   selected?: ArcadeMinefieldRound,
 ): Promise<MinefieldView> {
-  const ownerId = access.discordId;
+  const ownerId = arcadePracticeOwner(access);
   const practice = mode === 'practice';
   const historyWhere = { ownerId, practice };
   const [settings, wallet] = await Promise.all([
@@ -350,7 +350,7 @@ async function enter(
   wallet: GameWallet,
   treasury?: bigint,
 ) {
-  const ownerId = access.discordId;
+  const ownerId = arcadePracticeOwner(access);
   const practice = command.mode === 'practice';
   const existing = await tx.arcadeMinefieldRound.findFirst({
     where: { id: command.id, ownerId },
@@ -534,7 +534,7 @@ export async function applyMinefield(
   access: ArcadeAccess,
   command: MinefieldCommand,
 ) {
-  const ownerId = access.discordId;
+  const ownerId = arcadePracticeOwner(access);
   const existing =
     command.action === 'start'
       ? null
@@ -549,6 +549,8 @@ export async function applyMinefield(
       ? command.mode === 'practice'
       : existing!.practice;
   const mode = practice ? 'practice' : 'real';
+  if (access.practiceId && !practice)
+    throw new MawPilotError(404, 'Round unavailable.');
   if (!practice) await assertDeploymentBinding();
   const run = (treasury?: bigint) =>
     db().$transaction(async (tx) => {

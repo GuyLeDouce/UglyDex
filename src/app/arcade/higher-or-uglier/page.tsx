@@ -21,7 +21,9 @@ export default async function HigherPage({
     readHigherSettings().catch(() => null),
   ]);
   const mode =
-    query.practice === '1' || query.mode === 'practice' ? 'practice' : 'real';
+    access.practiceId || query.practice === '1' || query.mode === 'practice'
+      ? 'practice'
+      : 'real';
   if (mode === 'practice')
     await openPracticeWallet(access).catch(() => undefined);
   const view = settings
@@ -47,13 +49,15 @@ export default async function HigherPage({
           >
             Practice
           </Link>
-          <Link
-            href="/arcade/higher-or-uglier"
-            className="button"
-            aria-current={mode === 'real' ? 'page' : undefined}
-          >
-            Real Credits
-          </Link>
+          {!access.practiceId && (
+            <Link
+              href="/arcade/higher-or-uglier"
+              className="button"
+              aria-current={mode === 'real' ? 'page' : undefined}
+            >
+              Real Credits
+            </Link>
+          )}
           <Link href="/arcade/wallet" className="button">
             Cashier
           </Link>

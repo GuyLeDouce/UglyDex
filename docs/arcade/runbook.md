@@ -141,3 +141,33 @@ Disabling new paid rounds leaves a previously paid round available to finish.
 The game makes no DRIP transfers during a round. Funding and payout behavior
 can be verified with `scripts/test-arcade-ledger-db.ts` against PostgreSQL and
 mocked DRIP balances before configuring an allocation.
+
+## Holder rollout
+
+Production defaults to the owner preview. Keep `ARCADE_HOLDERS_ENABLED` and
+`CHARM_CLAIM_HOLDERS_ENABLED` unset or at `0` while previewing.
+
+- `ARCADE_HOLDERS_ENABLED=1` on UglyDex opens the lobby and all four Practice
+  cabinets to signed-in Squigs Reloaded holders. Player keys are scoped to the
+  UglyDex collector. The owner keeps the original Practice history.
+- `CHARM_CLAIM_HOLDERS_ENABLED=1` on both UglyBot and UglyDex opens the Claim
+  Portal to the same holders. UglyBot authenticates the private request and
+  uses the Discord identity signed by UglyDex. Claim execution requires the
+  portal and live-claim flags already used by the preview, a Discord OAuth
+  session for the connected identity, tracking consent, and existing claim
+  eligibility. The Discord bot and the web portal use the same guarded ledger.
+- Both holder checks use live Ethereum balances for active, wallet-signed
+  addresses. A wallet link entered through support or observed in the public
+  index does not prove wallet control for this rollout.
+- Real Credits, the CHARM exchange, reserve settings and treasury diagnostics
+  remain owner-only. The current payout backing and deposit reconciliation
+  belong to the single owner wallet. A holder Real Credits launch needs a
+  separate, shared allocation and settlement design before activation.
+
+To validate, use an isolated environment with a funded holder wallet, a
+historical holder without a current Squig, and a signed-out session. Check nav,
+direct cabinet and claim routes, Practice wallet isolation, and claim quote and
+status identity. In production, keep the holder switches off until expressly
+approved. For rollback, set the two UglyDex holder flags to `0`, then revoke
+holder claim access on UglyBot. Leave existing owner preview and Discord claim
+settings in place.
