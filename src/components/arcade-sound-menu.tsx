@@ -16,7 +16,7 @@ import {
 
 const volumeKey = 'ugly-arcade-music-volume';
 const volumeEvent = 'ugly-arcade-music-volume-change';
-const defaultVolume = 22;
+const defaultVolume = 5;
 let volumeOverride: number | undefined;
 
 function readVolume() {
@@ -88,10 +88,13 @@ export function ArcadeSoundMenu() {
       } catch {}
     }
     if (mixer.current) {
-      if (activated && mixer.current.context.state === 'suspended')
+      if (activated && mixer.current.context.state !== 'running')
         void mixer.current.context.resume().catch(() => undefined);
     } else {
-      player.volume = readVolume() / 100;
+      const level = readVolume() / 100;
+      player.volume = level;
+      // Wait for a gesture and the mixer if native volume control is unavailable.
+      if (Math.abs(player.volume - level) > 0.001) return;
     }
     if (!player.hasAttribute('src'))
       player.src = '/api/arcade/music/' + arcadeTracks[0].id;
