@@ -6,6 +6,9 @@ import { requireArcade } from '@/server/arcade-page';
 import { arcadeConfigured, callArcade } from '@/server/arcade-bridge';
 import { mawCharmEnabled, mawPilotView } from '@/server/arcade-maw-pilot';
 import { quizCreditsReserve } from '@/server/insquigniation-credits';
+import { readHigherSettings } from '@/server/arcade-higher';
+import { Artwork } from '@/components/artwork';
+import { squigArtwork } from '@/domain/assets';
 import { readMinefieldSettings } from '@/server/arcade-minefield';
 import { practiceWalletView } from '@/server/arcade-practice-ledger';
 
@@ -14,11 +17,12 @@ export const dynamic = 'force-dynamic';
 export default async function ArcadePage() {
   const access = await requireArcade();
   const liveEnabled = mawCharmEnabled();
-  const [status, wallet, liveWallet, minefield] = await Promise.all([
+  const [status, wallet, liveWallet, minefield, higher] = await Promise.all([
     arcadeConfigured() ? callArcade(access, 'status') : null,
     practiceWalletView(access).catch(() => null),
     liveEnabled ? mawPilotView(access).catch(() => null) : null,
     readMinefieldSettings().catch(() => null),
+    readHigherSettings().catch(() => null),
   ]);
   const connected = !!liveWallet || status?.ok === true;
 
@@ -96,7 +100,12 @@ export default async function ArcadePage() {
             <p className="lobby-eyebrow">CHOOSE YOUR CABINET</p>
             <h2 id="lobby-games">The games</h2>
           </div>
-          <span>{minefield?.enabled ? '03' : '02'} / Available</span>
+          <span>
+            {String(
+              2 + Number(!!minefield?.enabled) + Number(!!higher?.enabled),
+            ).padStart(2, '0')}{' '}
+            / Available
+          </span>
         </div>
         <div className="lobby-game-grid">
           <article className="lobby-game lobby-interview">
@@ -198,6 +207,49 @@ export default async function ArcadePage() {
                 </p>
                 <Link className="lobby-play" href="/arcade/squig-portal-hunt">
                   Enter Portal Hunt <span aria-hidden="true">→</span>
+                </Link>
+              </div>
+            </article>
+          )}
+          {higher && (
+            <article className="lobby-game lobby-higher">
+              <Link
+                href="/arcade/higher-or-uglier"
+                className="lobby-game-art"
+                aria-label="Open Higher or Uglier"
+              >
+                <Image
+                  src="/arcade/higher/chamber.webp"
+                  alt=""
+                  width={1368}
+                  height={684}
+                  unoptimized
+                />
+                <span className="lobby-higher-specimen" aria-hidden="true">
+                  <Artwork src={squigArtwork(1)} alt="" sizes="140px" />
+                </span>
+                <span className="lobby-higher-specimen" aria-hidden="true">
+                  <Artwork src={squigArtwork(69)} alt="" sizes="140px" />
+                </span>
+              </Link>
+              <div className="lobby-game-copy">
+                <div className="lobby-game-tags">
+                  <span>Card Games</span>
+                  <span>
+                    {!higher.enabled
+                      ? 'Entries paused'
+                      : higher.real && liveWallet
+                        ? 'Practice · Admin Real Credits'
+                        : 'Practice'}
+                  </span>
+                </div>
+                <h3>Higher or Uglier</h3>
+                <p>
+                  Think you know ugly? Prove it. Predict the next Squig’s Ugly
+                  Points and collect your reward or risk another card.
+                </p>
+                <Link className="lobby-play" href="/arcade/higher-or-uglier">
+                  Play Higher or Uglier <span aria-hidden="true">→</span>
                 </Link>
               </div>
             </article>

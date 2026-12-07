@@ -25,6 +25,7 @@ import {
   TreasuryBalanceRequired,
 } from './arcade-treasury';
 import {
+  activeHigherRound,
   activeMinefieldRound,
   activeQuizRun,
   boundWallet,
@@ -69,6 +70,7 @@ type QuizStore = Pick<
   | 'arcadeQuizReserve'
   | 'arcadeMawExchange'
   | 'arcadeMinefieldRound'
+  | 'arcadeHigherRound'
 >;
 
 function shuffle<T>(items: readonly T[]) {
@@ -184,7 +186,7 @@ async function view(
   wallet: ArcadeMawPilotWallet,
   initial: bigint | null,
 ) {
-  const [reserve, run, exchange, minefield] = await Promise.all([
+  const [reserve, run, exchange, minefield, higher] = await Promise.all([
     store.arcadeQuizReserve.findUnique({ where: { ownerId: wallet.ownerId } }),
     store.arcadeQuizRun.findFirst({
       where: { ownerId: wallet.ownerId },
@@ -195,6 +197,7 @@ async function view(
     }),
     pendingMawExchange(store, wallet.ownerId),
     activeMinefieldRound(store, wallet.ownerId),
+    activeHigherRound(store, wallet.ownerId),
   ]);
   const pool = reserve?.units ?? initial;
   const availableBets =
@@ -202,6 +205,7 @@ async function view(
     initial !== null &&
     !exchange &&
     !minefield &&
+    !higher &&
     (!reserve || reserve.initialUnits === initial) &&
     wallet.revision < mawRevisionLimit - 1
       ? quizBets.filter((bet) => {
@@ -258,6 +262,8 @@ async function startRun(
   if (await activeQuizRun(tx, ownerId)) return wallet;
   if (await activeMinefieldRound(tx, ownerId))
     throw new MawPilotError(409, 'Finish your Squig Portal Hunt round first.');
+  if (await activeHigherRound(tx, ownerId))
+    throw new MawPilotError(409, 'Finish your Higher or Uglier round first.');
   if (
     wallet.revision !== input.revision ||
     wallet.revision >= mawRevisionLimit - 1

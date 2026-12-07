@@ -22,6 +22,7 @@ import { dripConfig } from './drip-sync';
 import { charmAtoms, readArcadeBalances } from './arcade-treasury';
 import { launchContext } from './launch';
 import {
+  activeHigherRound,
   activeMinefieldRound,
   activeQuizRun,
   boundWallet,
@@ -65,63 +66,79 @@ async function recentRealActivity(
   wallet: ArcadeMawPilotWallet,
 ): Promise<ArcadeRealActivity[]> {
   const { ownerId } = wallet;
-  const [rounds, quizzes, exchanges, deposit, minefield] = await Promise.all([
-    tx.arcadeMawPilotRound.findMany({
-      where: { ownerId },
-      orderBy: [{ createdAt: 'desc' }, { requestId: 'desc' }],
-      take: activityLimit,
-      select: {
-        requestId: true,
-        request: true,
-        stakeUnits: true,
-        awardUnits: true,
-        createdAt: true,
-      },
-    }),
-    tx.arcadeQuizRun.findMany({
-      where: { ownerId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: activityLimit,
-      select: {
-        id: true,
-        stakeUnits: true,
-        awardUnits: true,
-        createdAt: true,
-        closedAt: true,
-      },
-    }),
-    tx.arcadeMawExchange.findMany({
-      where: {
-        ownerId,
-        status: 'CONFIRMED',
-        direction: { in: ['BUY', 'SELL'] },
-      },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: activityLimit,
-      select: { id: true, direction: true, amount: true, createdAt: true },
-    }),
-    tx.operationalAudit.findFirst({
-      where: {
-        actor: 'collector:' + access.collectorId,
-        action: 'MAW_PILOT_DEPOSIT_RECONCILED',
-        detail: { path: ['fundingReference'], equals: wallet.fundingReference },
-      },
-      orderBy: { createdAt: 'desc' },
-      select: { createdAt: true, detail: true },
-    }),
-    tx.arcadeMinefieldRound.findMany({
-      where: { ownerId, practice: false },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: activityLimit,
-      select: {
-        id: true,
-        entryUnits: true,
-        awardUnits: true,
-        createdAt: true,
-        closedAt: true,
-      },
-    }),
-  ]);
+  const [rounds, quizzes, exchanges, deposit, minefield, higher] =
+    await Promise.all([
+      tx.arcadeMawPilotRound.findMany({
+        where: { ownerId },
+        orderBy: [{ createdAt: 'desc' }, { requestId: 'desc' }],
+        take: activityLimit,
+        select: {
+          requestId: true,
+          request: true,
+          stakeUnits: true,
+          awardUnits: true,
+          createdAt: true,
+        },
+      }),
+      tx.arcadeQuizRun.findMany({
+        where: { ownerId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: activityLimit,
+        select: {
+          id: true,
+          stakeUnits: true,
+          awardUnits: true,
+          createdAt: true,
+          closedAt: true,
+        },
+      }),
+      tx.arcadeMawExchange.findMany({
+        where: {
+          ownerId,
+          status: 'CONFIRMED',
+          direction: { in: ['BUY', 'SELL'] },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: activityLimit,
+        select: { id: true, direction: true, amount: true, createdAt: true },
+      }),
+      tx.operationalAudit.findFirst({
+        where: {
+          actor: 'collector:' + access.collectorId,
+          action: 'MAW_PILOT_DEPOSIT_RECONCILED',
+          detail: {
+            path: ['fundingReference'],
+            equals: wallet.fundingReference,
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true, detail: true },
+      }),
+      tx.arcadeMinefieldRound.findMany({
+        where: { ownerId, practice: false },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: activityLimit,
+        select: {
+          id: true,
+          entryUnits: true,
+          awardUnits: true,
+          createdAt: true,
+          closedAt: true,
+        },
+      }),
+      tx.arcadeHigherRound.findMany({
+        where: { ownerId, practice: false },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: activityLimit,
+        select: {
+          id: true,
+          entryUnits: true,
+          awardUnits: true,
+          createdAt: true,
+          closedAt: true,
+        },
+      }),
+    ]);
   const activity: ArcadeRealActivity[] = [
     ...rounds.map((round) => ({
       id: 'maw-' + round.requestId,
@@ -144,6 +161,14 @@ async function recentRealActivity(
     ...minefield.map((round) => ({
       id: 'mine-' + round.id,
       action: 'Squig Portal Hunt',
+      debitUnits: Number(round.entryUnits),
+      creditUnits: Number(round.awardUnits),
+      startedAt: round.createdAt.toISOString(),
+      inProgress: round.closedAt === null,
+    })),
+    ...higher.map((round) => ({
+      id: 'higher-' + round.id,
+      action: 'Higher or Uglier',
       debitUnits: Number(round.entryUnits),
       creditUnits: Number(round.awardUnits),
       startedAt: round.createdAt.toISOString(),
@@ -271,13 +296,19 @@ async function queueExchange(
   validateCapacity(wallet, command.direction, command.amount);
   if (await pendingMawExchange(store, access.discordId))
     throw new MawPilotError(409, 'Resolve the pending exchange first.');
-  const [quiz, reserve, minefield] = await Promise.all([
+  const [quiz, reserve, minefield, higher] = await Promise.all([
     activeQuizRun(store, access.discordId),
     store.arcadeQuizReserve.findUnique({
       where: { ownerId: access.discordId },
     }),
     activeMinefieldRound(store, access.discordId),
+    activeHigherRound(store, access.discordId),
   ]);
+  if (higher)
+    throw new MawPilotError(
+      409,
+      'Finish Higher or Uglier before exchanging credits.',
+    );
   if (minefield)
     throw new MawPilotError(
       409,
@@ -314,7 +345,8 @@ async function queueExchange(
       current.memberId !== wallet.memberId ||
       (await pendingMawExchange(tx, access.discordId)) ||
       (await activeQuizRun(tx, access.discordId)) ||
-      (await activeMinefieldRound(tx, access.discordId))
+      (await activeMinefieldRound(tx, access.discordId)) ||
+      (await activeHigherRound(tx, access.discordId))
     )
       throw new MawPilotError(409, 'The cabinet changed. Request a new quote.');
     const operation = await tx.arcadeMawExchange.create({

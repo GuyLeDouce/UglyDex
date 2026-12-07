@@ -249,3 +249,37 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+.lobby-higher {
+  --game-accent: #d8f367;
+  background: #22192e;
+}
+.lobby-higher-specimen {
+  display: block;
+  position: absolute;
+  top: 16%;
+  left: 13%;
+  width: 22%;
+  aspect-ratio: 1;
+  transform: rotate(-9deg);
+  border: 2px solid #dfef83;
+  border-radius: 0.4rem;
+  overflow: hidden;
+  box-shadow: 0 0 16px #b8f44884;
+}
+.lobby-higher-specimen + .lobby-higher-specimen {
+  left: auto;
+  right: 13%;
+  transform: rotate(9deg);
+}
+.lobby-higher-specimen .artwork {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.lobby-higher .lobby-higher-specimen img {
+  height: 100%;
+  object-fit: contain;
+  border-radius: 0;
+}

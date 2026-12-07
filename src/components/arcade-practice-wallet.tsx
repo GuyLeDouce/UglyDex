@@ -237,7 +237,11 @@ export function ArcadePracticeWallet({ initial }: { initial: View | null }) {
                             ? 'Portal Hunt entry'
                             : e.kind === 'MINE_PAY'
                               ? 'Portal Hunt payout'
-                              : 'Maw spin'}
+                              : e.kind === 'HIGHER_ENTRY'
+                                ? 'Higher or Uglier entry'
+                                : e.kind === 'HIGHER_PAY'
+                                  ? 'Higher or Uglier payout'
+                                  : 'Maw spin'}
                     </td>
                     <td>{fmt(e.stake)}</td>
                     <td>{fmt(e.award)}</td>

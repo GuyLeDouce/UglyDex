@@ -1,6 +1,6 @@
 import 'server-only';
 import { db } from './db';
-import { activeMinefieldRound } from './arcade-maw-pilot';
+import { activeHigherRound, activeMinefieldRound } from './arcade-maw-pilot';
 import { callArcade, type ArcadeAccess } from './arcade-bridge';
 import type { Prisma } from '@/generated/prisma/client';
 import {
@@ -222,6 +222,8 @@ export async function applyPracticeOperation(
         fail(409, 'Practice ledger limit reached.');
       if (await activeMinefieldRound(tx, access.discordId, true))
         fail(409, 'Finish your practice Portal Hunt round first.');
+      if (await activeHigherRound(tx, access.discordId, true))
+        fail(409, 'Finish your practice Higher or Uglier round first.');
       let state = await withPracticeArchive(
         tx,
         access.discordId,
