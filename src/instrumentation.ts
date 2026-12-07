@@ -7,11 +7,6 @@ export async function register() {
     readEnv();
     const { log } = await import('./server/log');
     log('startup.config_valid');
-    if (process.env.ARCADE_HOLDER_RESERVE_CHARM) {
-      const { logHolderReserveReadiness } =
-        await import('./server/arcade-launch-reserve');
-      void logHolderReserveReadiness();
-    }
     if (process.env.READ_ONLY_STARTUP_DIAGNOSTICS === 'true') {
       const { reportRuntimeDiagnostics } =
         await import('./server/runtime-diagnostics');
