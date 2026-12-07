@@ -135,7 +135,10 @@ export function ClaimAction({
               type="button"
               onClick={() => {
                 if (!confirmation || inFlight.current) return;
-                const id = crypto.randomUUID();
+                const id =
+                  operation?.status === 'unknown' && requestId
+                    ? requestId
+                    : crypto.randomUUID();
                 storeRequest(id);
                 dialog.current?.close();
                 void send({ requestId: id, confirmed: confirmation });
@@ -168,11 +171,8 @@ export function ClaimAction({
             Check claim status
           </button>
           {operation.status === 'unknown' && confirmation && (
-            <button
-              disabled={busy}
-              onClick={() => void send({ requestId, confirmed: confirmation })}
-            >
-              Resume this request
+            <button disabled={busy} onClick={() => dialog.current?.showModal()}>
+              Review and confirm again
             </button>
           )}
         </div>
