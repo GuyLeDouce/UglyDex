@@ -1191,6 +1191,14 @@ try {
         hazards: 5,
         revision: practiceFunded.revision,
       } as const;
+      await assert.rejects(
+        applyMinefield(pilotAccess, practiceMine),
+        /Finish the current Maw Practice bonus/,
+      );
+      await db().arcadePracticeWallet.update({
+        where: { ownerId: pilotAccess.discordId },
+        data: { gameState: emptyPracticeState() },
+      });
       await applyMinefield(pilotAccess, practiceMine);
       const practiceRecord = await db().arcadeMinefieldRound.findUniqueOrThrow({
         where: { id: practiceMine.id },

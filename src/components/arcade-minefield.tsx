@@ -713,7 +713,7 @@ export function ArcadeMinefield({
         </div>
       </div>
       <details className="mine-rules">
-        <summary>How to play and what pays</summary>
+        <summary>Rules and paytable</summary>
         <ol>
           <li>
             Choose your entry and the number of trap portals. A hunt has 25
