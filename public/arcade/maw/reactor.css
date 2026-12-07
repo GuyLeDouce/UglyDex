@@ -62,7 +62,7 @@
   animation: maw-heat 7s ease-in-out infinite alternate;
 }
 
-.reactor.frenzy-active {
+.maw-root.nudge.reactor.frenzy-active {
   --energy: #ff9fcc;
   --readout: #ffe3af;
   --edge: #a25572;
@@ -320,7 +320,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 5px 10px;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
+  margin-left: auto;
   justify-content: flex-end;
 }
 
@@ -592,6 +593,12 @@
 }
 .reactor .maw-big-win {
   inset: 7% 8%;
+}
+.reactor .maw-big-win[data-tier='frenzy'] {
+  background: #160b1ddc;
+}
+.reactor .maw-big-win[data-tier='frenzy']::before {
+  display: none;
 }
 .reactor .maw-big-win-card {
   background: #111622f2;
