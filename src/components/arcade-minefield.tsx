@@ -1,5 +1,7 @@
 'use client';
 
+import { ArcadeWagerSteps } from './arcade-wager-steps';
+
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { Artwork } from './artwork';
@@ -602,6 +604,23 @@ export function ArcadeMinefield({
               )}
               <fieldset disabled={boardLocked}>
                 <legend>Entry Credits</legend>
+                <ArcadeWagerSteps
+                  value={entry}
+                  options={settings.entries.filter(
+                    (amount) =>
+                      amount <= settings.entryLimit &&
+                      amount <= view.balance &&
+                      amount <= view.remainingEntry &&
+                      maximumPayout(
+                        amount,
+                        hazards,
+                        settings.targetBps,
+                        true,
+                      ) <=
+                        BigInt(settings.payoutLimit) * 100n,
+                  )}
+                  onChange={setEntry}
+                />
                 <div className="mine-options">
                   {settings.entries.map((amount) => (
                     <button

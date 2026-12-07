@@ -450,3 +450,18 @@
   color: var(--arcade-cream);
   font-weight: 400;
 }
+
+.arcade-wager-steps {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 0.65rem;
+  align-items: center;
+  margin-block: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.arcade-wager-steps .button {
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  justify-content: center;
+}

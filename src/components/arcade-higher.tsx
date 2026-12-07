@@ -1,5 +1,7 @@
 'use client';
 
+import { ArcadeWagerSteps } from './arcade-wager-steps';
+
 import { useEffect, useRef, useState } from 'react';
 import { Artwork } from '@/components/artwork';
 import { squigArtwork } from '@/domain/assets';
@@ -620,6 +622,14 @@ export function ArcadeHigher({
               )}
               <fieldset disabled={locked}>
                 <legend>Entry Credits</legend>
+                <ArcadeWagerSteps
+                  value={entry}
+                  options={settings.entries.filter(
+                    (amount) =>
+                      amount <= settings.entryLimit && amount <= view.balance,
+                  )}
+                  onChange={setEntry}
+                />
                 <div className="higher-entries">
                   {settings.entries.map((amount) => (
                     <button

@@ -3,6 +3,10 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { requireArcade } from '@/server/arcade-page';
 import {
+  openPracticeWallet,
+  persistentPracticeEnabled,
+} from '@/server/arcade-practice-bank';
+import {
   canReconcileMawDeposit,
   mawCharmEnabled,
   mawPilotView,
@@ -36,6 +40,9 @@ export default async function Page({
   if (charm === '1') redirect(practice === '1' ? practiceCabinet : cabinet);
   const liveEnabled = mawCharmEnabled();
   const practiceMode = !liveEnabled || practice === '1';
+  const practiceAvailable = persistentPracticeEnabled();
+  if (practiceMode && practiceAvailable)
+    await openPracticeWallet(access).catch(() => undefined);
   const pilot = practiceMode
     ? null
     : await mawPilotView(access).catch(() => null);
@@ -76,7 +83,10 @@ export default async function Page({
           choose Practice.
         </p>
       )}
-      {(practiceMode || pilot) && (
+      {practiceMode && !practiceAvailable && (
+        <p role="status">Practice is paused.</p>
+      )}
+      {(practiceMode ? practiceAvailable : !!pilot) && (
         <MawCabinet
           key={practiceMode ? 'practice' : 'charm'}
           pilot={pilot ?? undefined}

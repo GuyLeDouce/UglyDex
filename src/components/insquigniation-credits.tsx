@@ -1,5 +1,7 @@
 'use client';
 
+import { ArcadeWagerSteps } from './arcade-wager-steps';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   quizEntry,
@@ -16,8 +18,11 @@ import {
 const endpoint = '/api/arcade/insquigniation/credits';
 const format = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 });
 
-async function request(command?: QuizCreditCommand): Promise<QuizCreditView> {
-  const response = await fetch(endpoint, {
+async function request(
+  mode: 'practice' | 'real',
+  command?: QuizCreditCommand,
+): Promise<QuizCreditView> {
+  const response = await fetch(endpoint + '?mode=' + mode, {
     cache: 'no-store',
     ...(command && {
       method: 'POST',
@@ -33,9 +38,12 @@ async function request(command?: QuizCreditCommand): Promise<QuizCreditView> {
 
 export function InsquigniationCredits({
   initial,
+  mode = 'real',
 }: {
   initial: QuizCreditView;
+  mode?: 'practice' | 'real';
 }) {
+  const walletName = mode === 'practice' ? 'Practice Credits' : 'Real Credits';
   const [view, setView] = useState(initial);
   const [bet, setBet] = useState<QuizBet>(initial.run?.bet ?? quizEntry);
   const [busy, setBusy] = useState(false);
@@ -53,33 +61,36 @@ export function InsquigniationCredits({
     deadline && now ? Math.max(0, deadline - now) : quizTiming * 1000;
   const seconds = Math.ceil(remaining / 1000);
 
-  const action = useCallback(async (command?: QuizCreditCommand) => {
-    if (sending.current) return;
-    sending.current = true;
-    setBusy(true);
-    setNotice('');
-    try {
-      setView(await request(command));
-      setBlocked(false);
-      setLeaving(false);
-      if (!command) timeoutAttempt.current = '';
-    } catch (error) {
-      setNotice(
-        error instanceof Error ? error.message : 'Could not reach the quiz.',
-      );
-      if (command) {
-        try {
-          setView(await request());
-          setBlocked(false);
-        } catch {
-          setBlocked(true);
-        }
-      } else setBlocked(true);
-    } finally {
-      sending.current = false;
-      setBusy(false);
-    }
-  }, []);
+  const action = useCallback(
+    async (command?: QuizCreditCommand) => {
+      if (sending.current) return;
+      sending.current = true;
+      setBusy(true);
+      setNotice('');
+      try {
+        setView(await request(mode, command));
+        setBlocked(false);
+        setLeaving(false);
+        if (!command) timeoutAttempt.current = '';
+      } catch (error) {
+        setNotice(
+          error instanceof Error ? error.message : 'Could not reach the quiz.',
+        );
+        if (command) {
+          try {
+            setView(await request(mode));
+            setBlocked(false);
+          } catch {
+            setBlocked(true);
+          }
+        } else setBlocked(true);
+      } finally {
+        sending.current = false;
+        setBusy(false);
+      }
+    },
+    [mode],
+  );
 
   const answer = useCallback(
     (option: number | null) => {
@@ -177,7 +188,7 @@ export function InsquigniationCredits({
   return (
     <section
       className="quiz-cabinet"
-      aria-label="InSquigniation Real Credits quiz"
+      aria-label={'InSquigniation ' + walletName + ' quiz'}
     >
       <div className="quiz-scene">
         {/* The original 16:9 office scenes are kept intact. */}
@@ -192,7 +203,7 @@ export function InsquigniationCredits({
 
       <div className="quiz-hud" aria-label="Quiz scoreboard">
         <div>
-          <span>Real Credits</span>
+          <span>{walletName}</span>
           <strong>{format.format(view.balanceUnits / 100)}</strong>
         </div>
         <div>
@@ -253,7 +264,12 @@ export function InsquigniationCredits({
               </p>
             )}
             <fieldset className="quiz-bets" disabled={busy || blocked}>
-              <legend>Bet in Real Credits</legend>
+              <legend>Bet in {walletName}</legend>
+              <ArcadeWagerSteps
+                value={bet}
+                options={view.availableBets}
+                onChange={setBet}
+              />
               {quizBets.map((amount) => (
                 <label key={amount}>
                   <input
@@ -266,6 +282,7 @@ export function InsquigniationCredits({
                 </label>
               ))}
             </fieldset>
+            <h3>Paytable</h3>
             <div className="quiz-ladder" aria-label="Credit payouts">
               {quizLadder.map((row) => (
                 <div key={row.correct}>
@@ -288,12 +305,13 @@ export function InsquigniationCredits({
                 : (finished ? 'Play again' : 'Start quiz') +
                   ' · ' +
                   bet +
-                  ' Real Credits'}
+                  ' ' +
+                  walletName}
             </button>
             {!view.availableBets.includes(bet) && (
               <p role="status">
                 {view.balanceUnits < bet * 100
-                  ? 'You need ' + bet + ' Real Credits to play.'
+                  ? 'You need ' + bet + ' ' + walletName + ' to play.'
                   : 'The quiz cannot accept a new entry right now.'}
               </p>
             )}
@@ -429,6 +447,28 @@ export function InsquigniationCredits({
           </div>
         )}
       </div>
+      <details className="panel">
+        <summary>Rules and paytable</summary>
+        <p>
+          Choose a wager and answer {quizRounds} questions. You have{' '}
+          {quizTiming} seconds for each answer. Time-outs count as wrong.
+          Leaving forfeits the entry.
+        </p>
+        <p>
+          {quizLadder
+            .map(
+              (row) =>
+                (row.correct || '0–4') +
+                ' correct: ' +
+                format.format(
+                  quizPayout(active && run ? run.bet : bet, row.correct),
+                ) +
+                ' Credits',
+            )
+            .join(' · ')}
+          . Payouts include the original entry where recovered.
+        </p>
+      </details>
     </section>
   );
 }

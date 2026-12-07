@@ -47,6 +47,11 @@ import {
 } from './arcade-treasury';
 import { db } from './db';
 import {
+  activePracticeQuiz,
+  hasPracticeBonus,
+  refillPracticeWallet,
+} from './arcade-practice-bank';
+import {
   gameWallet,
   moveGameWallet,
   type GameWallet,
@@ -223,6 +228,10 @@ async function competingRound(
   ownerId: string,
   practice: boolean,
 ) {
+  if (practice && (await activePracticeQuiz(tx, ownerId)))
+    return 'Finish InSquigniation Practice first.';
+  if (practice && (await hasPracticeBonus(tx, ownerId)))
+    return 'Finish the current Maw Practice bonus first.';
   if (await activeHigherRound(tx, ownerId, practice))
     return 'Finish Higher or Uglier first.';
   if (practice) return null;
@@ -565,7 +574,9 @@ export async function applyMinefield(
         where: { id: command.id, ownerId, practice },
       });
       if (!current) throw new MawPilotError(404, 'Round unavailable.');
-      return view(tx, access, mode, await play(tx, wallet, current, command));
+      const played = await play(tx, wallet, current, command);
+      if (practice && played.closedAt) await refillPracticeWallet(tx, ownerId);
+      return view(tx, access, mode, played);
     });
   try {
     return await run();

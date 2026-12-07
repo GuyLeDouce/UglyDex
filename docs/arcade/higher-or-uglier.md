@@ -3,9 +3,8 @@
 ## Admin testing
 
 Open the Higher or Uglier cabinet from the Arcade lobby on the verified
-administrator account. Practice opens first. Use the existing Arcade Wallet
-to fund Practice if needed. Select Real Credits explicitly for a controlled
-test. The cabinet uses the regular bound Real Credits wallet and checks its
+administrator account. Choose Practice to use the shared 1,000-Credit Play
+balance, or Real Credits for a controlled test. The cabinet uses the regular bound Real Credits wallet and checks its
 maximum possible payout before taking the entry. Pick a small entry, predict
 once, then collect or check the outcome. Compare the resulting Credit balance
 with Wallet activity. A second tab or a refresh should resume the same card

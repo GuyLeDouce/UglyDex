@@ -14,6 +14,25 @@ import { practiceWalletView } from '@/server/arcade-practice-ledger';
 
 export const dynamic = 'force-dynamic';
 
+function PlayModes({
+  real,
+  practice,
+  paused = false,
+}: {
+  real: boolean;
+  practice: boolean;
+  paused?: boolean;
+}) {
+  if (paused) return <span>Entries paused</span>;
+  return (
+    <>
+      {real && <span>Real Credits</span>}
+      {practice && <span>Practice</span>}
+      {!real && !practice && <span>Currently unavailable</span>}
+    </>
+  );
+}
+
 export default async function ArcadePage() {
   const access = await requireArcade();
   const liveEnabled = mawCharmEnabled();
@@ -126,11 +145,10 @@ export default async function ArcadePage() {
             <div className="lobby-game-copy">
               <div className="lobby-game-tags">
                 <span>TRIVIA</span>
-                <span>
-                  {quizCreditsReserve() && liveWallet
-                    ? 'Real Credits'
-                    : 'FREE PRACTICE'}
-                </span>
+                <PlayModes
+                  real={quizCreditsReserve() !== null && !!liveWallet}
+                  practice={!!wallet?.enabled}
+                />
               </div>
               <h3>InSquigniation</h3>
               <p>
@@ -160,7 +178,10 @@ export default async function ArcadePage() {
             <div className="lobby-game-copy">
               <div className="lobby-game-tags">
                 <span>ARCADE</span>
-                <span>{liveEnabled ? 'Real Credits' : 'FREE PRACTICE'}</span>
+                <PlayModes
+                  real={liveEnabled && !!liveWallet}
+                  practice={!!wallet?.enabled}
+                />
               </div>
               <h3>Enter the Maw</h3>
               <p>
@@ -192,13 +213,11 @@ export default async function ArcadePage() {
                 <div className="lobby-game-tags">
                   <span>Risk &amp; Reward</span>
                   <span>Portal Hunt</span>
-                  <span>
-                    {!minefield.enabled
-                      ? 'Entries paused'
-                      : minefield.real && liveWallet
-                        ? 'Real Credits · Admin'
-                        : 'Practice'}
-                  </span>
+                  <PlayModes
+                    real={minefield.real && !!liveWallet}
+                    practice={minefield.practice && !!wallet?.enabled}
+                    paused={!minefield.enabled}
+                  />
                 </div>
                 <h3>Squig Portal Hunt</h3>
                 <p>
@@ -235,13 +254,11 @@ export default async function ArcadePage() {
               <div className="lobby-game-copy">
                 <div className="lobby-game-tags">
                   <span>Card Games</span>
-                  <span>
-                    {!higher.enabled
-                      ? 'Entries paused'
-                      : higher.real && liveWallet
-                        ? 'Practice · Admin Real Credits'
-                        : 'Practice'}
-                  </span>
+                  <PlayModes
+                    real={higher.real && !!liveWallet}
+                    practice={higher.practice && !!wallet?.enabled}
+                    paused={!higher.enabled}
+                  />
                 </div>
                 <h3>Higher or Uglier</h3>
                 <p>

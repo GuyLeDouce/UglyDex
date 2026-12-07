@@ -52,6 +52,11 @@ import {
   TreasuryBalanceRequired,
 } from './arcade-treasury';
 import { db } from './db';
+import {
+  activePracticeQuiz,
+  hasPracticeBonus,
+  refillPracticeWallet,
+} from './arcade-practice-bank';
 import { assertDeploymentBinding } from './deployment';
 
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -251,6 +256,10 @@ async function loadDeck(tx: Store, id: string) {
 }
 
 async function conflict(tx: Store, ownerId: string, practice: boolean) {
+  if (practice && (await activePracticeQuiz(tx, ownerId)))
+    return 'Finish InSquigniation Practice first.';
+  if (practice && (await hasPracticeBonus(tx, ownerId)))
+    return 'Finish the current Maw Practice bonus first.';
   if (await activeMinefieldRound(tx, ownerId, practice))
     return 'Finish Squig Portal Hunt first.';
   if (!practice && (await activeQuizRun(tx, ownerId)))
@@ -675,12 +684,9 @@ export async function applyHigher(access: ArcadeAccess, input: HigherCommand) {
         where: { id: input.id, practice, ownerId },
       });
       if (!row) throw new MawPilotError(404, 'Round unavailable.');
-      return higherViewTx(
-        tx,
-        access,
-        mode,
-        await advance(tx, wallet, row, input),
-      );
+      const played = await advance(tx, wallet, row, input);
+      if (practice && played.closedAt) await refillPracticeWallet(tx, ownerId);
+      return higherViewTx(tx, access, mode, played);
     });
   try {
     return await run();

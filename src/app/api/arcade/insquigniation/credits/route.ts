@@ -2,7 +2,9 @@ import { quizCreditCommand } from '@/domain/insquigniation-credits';
 import { arcadeApiGuard, arcadeJson } from '@/server/arcade-http';
 import {
   applyQuizCredits,
+  applyQuizPractice,
   quizCreditsView,
+  quizPracticeView,
 } from '@/server/insquigniation-credits';
 import { MawPilotError } from '@/server/arcade-maw-pilot';
 import { jsonBody } from '@/server/http';
@@ -14,7 +16,11 @@ export async function GET(request: Request) {
   const access = await arcadeApiGuard(request, false);
   if (access instanceof Response) return access;
   try {
-    const view = await quizCreditsView(access);
+    const practice =
+      new URL(request.url).searchParams.get('mode') === 'practice';
+    const view = practice
+      ? await quizPracticeView(access)
+      : await quizCreditsView(access);
     return view
       ? arcadeJson(view)
       : arcadeJson({ error: 'Real Credits quiz unavailable.' }, 404);
@@ -33,7 +39,13 @@ export async function POST(request: Request) {
     return arcadeJson({ error: 'Invalid quiz action.' }, 400);
   }
   try {
-    return arcadeJson(await applyQuizCredits(access, input));
+    const practice =
+      new URL(request.url).searchParams.get('mode') === 'practice';
+    return arcadeJson(
+      practice
+        ? await applyQuizPractice(access, input)
+        : await applyQuizCredits(access, input),
+    );
   } catch (error) {
     if (error instanceof MawPilotError)
       return arcadeJson({ error: error.message }, error.status);

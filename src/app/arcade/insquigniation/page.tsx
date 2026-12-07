@@ -5,10 +5,11 @@ import { InsquigniationCredits } from '@/components/insquigniation-credits';
 import {
   quizCreditsReserve,
   quizCreditsView,
+  quizPracticeView,
 } from '@/server/insquigniation-credits';
 import { requireArcade } from '@/server/arcade-page';
 import { arcadeConfigured, callArcade } from '@/server/arcade-bridge';
-import { InsquigniationPractice } from '@/components/insquigniation-practice';
+import { openPracticeWallet } from '@/server/arcade-practice-bank';
 export const dynamic = 'force-dynamic';
 const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : null);
 export default async function Page({
@@ -45,6 +46,9 @@ export default async function Page({
       </div>
     );
   }
+  const practiceView = await openPracticeWallet(access)
+    .then(() => quizPracticeView(access))
+    .catch(() => null);
   const r = arcadeConfigured()
     ? await callArcade(access, 'insquigniationSummary')
     : null;
@@ -68,13 +72,19 @@ export default async function Page({
           Enter InSquignito’s office. Survive the questions and keep your
           dignity in Practice.
         </p>
-        {credits && (
+        {(credits || quizCreditsReserve() !== null) && (
           <Link className="button" href="/arcade/insquigniation">
             Real Credits
           </Link>
         )}
       </section>
-      <InsquigniationPractice available={arcadeConfigured()} />
+      {practiceView ? (
+        <InsquigniationCredits initial={practiceView} mode="practice" />
+      ) : (
+        <p role="status">
+          Practice is temporarily unavailable. Reload to check again.
+        </p>
+      )}
       {!d ? (
         <section className="panel" role="status">
           <h2>Historical game records unavailable</h2>

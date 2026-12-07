@@ -18,9 +18,16 @@ import {
   type PracticeOperation,
 } from '@/domain/arcade-practice-ledger';
 
-export function persistentPracticeEnabled() {
-  return process.env.ARCADE_PERSISTENT_PRACTICE_ENABLED === '1';
-}
+import {
+  activePracticeQuiz,
+  lockPracticeWallet,
+  persistentPracticeEnabled,
+  refillPracticeWallet,
+} from './arcade-practice-bank';
+export {
+  lockPracticeWallet,
+  persistentPracticeEnabled,
+} from './arcade-practice-bank';
 
 export class PracticeLedgerError extends Error {
   constructor(
@@ -67,6 +74,14 @@ async function withPracticeArchive(
 }
 
 function entryKind(kind: string, request: unknown) {
+  if (
+    kind === 'FUND' &&
+    request &&
+    typeof request === 'object' &&
+    'kind' in request &&
+    request.kind === 'RESET'
+  )
+    return 'RESET';
   return kind === 'SPIN' &&
     request &&
     typeof request === 'object' &&
@@ -168,13 +183,6 @@ export async function practiceWalletView(access: ArcadeAccess) {
   };
 }
 
-export function lockPracticeWallet(
-  tx: Prisma.TransactionClient,
-  ownerId: string,
-) {
-  return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'arcade-practice:' + ownerId},0))`;
-}
-
 export async function applyPracticeOperation(
   access: ArcadeAccess,
   op: PracticeOperation,
@@ -197,13 +205,27 @@ export async function applyPracticeOperation(
         update: {},
       });
       if (op.revision !== row.revision) {
-        // Replay only the immediately preceding identical committed operation.
-        if (row.revision === op.revision + 1) {
+        // A completed spin can be followed in the same transaction by a refill.
+        const last =
+          row.revision === op.revision + 2
+            ? await tx.arcadePracticeEntry.findUnique({
+                where: {
+                  ownerId_revision: {
+                    ownerId: access.discordId,
+                    revision: row.revision,
+                  },
+                },
+              })
+            : null;
+        if (
+          row.revision === op.revision + 1 ||
+          (last && entryKind(last.kind, last.request) === 'RESET')
+        ) {
           const entry = await tx.arcadePracticeEntry.findUnique({
             where: {
               ownerId_revision: {
                 ownerId: access.discordId,
-                revision: row.revision,
+                revision: op.revision + 1,
               },
             },
           });
@@ -224,6 +246,8 @@ export async function applyPracticeOperation(
         fail(409, 'Finish your practice Portal Hunt round first.');
       if (await activeHigherRound(tx, access.discordId, true))
         fail(409, 'Finish your practice Higher or Uglier round first.');
+      if (await activePracticeQuiz(tx, access.discordId))
+        fail(409, 'Finish your Practice interview first.');
       let state = await withPracticeArchive(
         tx,
         access.discordId,
@@ -250,10 +274,7 @@ export async function applyPracticeOperation(
           fail(409, 'Finish the current practice bonus first.');
         stake = free ? 0n : creditUnits(op.bet);
         if (row.units < stake)
-          fail(
-            409,
-            'Insufficient practice credits. Fund your test wallet first.',
-          );
+          fail(409, 'Insufficient Practice Credits for this wager.');
         const result = await callArcade(access, 'mawPracticeSpin', {
           practice: true,
           bet: op.bet,
@@ -283,19 +304,23 @@ export async function applyPracticeOperation(
         );
       }
       const revision = row.revision + 1;
+      if (!persistentPracticeEnabled())
+        fail(503, 'Persistent practice is disabled.');
+      const saved = await tx.arcadePracticeWallet.update({
+        where: { ownerId: access.discordId },
+        data: { units: balance, revision, gameState: json(state) },
+      });
+      const final =
+        op.kind !== 'FUND'
+          ? ((await refillPracticeWallet(tx, access.discordId, saved)) ?? saved)
+          : saved;
       const response = {
         ...packet,
         practice: true,
         nonRedeemable: true,
         rules: persistentPracticeRules,
-        state: practiceStateView(balance, revision, state),
+        state: practiceStateView(final.units, final.revision, state),
       };
-      if (!persistentPracticeEnabled())
-        fail(503, 'Persistent practice is disabled.');
-      await tx.arcadePracticeWallet.update({
-        where: { ownerId: access.discordId },
-        data: { units: balance, revision, gameState: json(state) },
-      });
       await tx.arcadePracticeEntry.create({
         data: {
           ownerId: access.discordId,

@@ -1,6 +1,7 @@
 import '../arcade.css';
 import Link from 'next/link';
 import { requireArcade } from '@/server/arcade-page';
+import { openPracticeWallet } from '@/server/arcade-practice-bank';
 import { dripBalanceView } from '@/server/arcade-wallet';
 import { ArcadeMawExchange } from '@/components/arcade-maw-exchange';
 import { mawExchangeView } from '@/server/arcade-maw-exchange';
@@ -12,7 +13,9 @@ export default async function Page() {
   const access = await requireArcade();
   const [drip, practice, exchange] = await Promise.all([
     dripBalanceView(access.collectorId),
-    practiceWalletView(access).catch(() => null),
+    openPracticeWallet(access)
+      .then(() => practiceWalletView(access))
+      .catch(() => null),
     mawExchangeView(access).catch(() => null),
   ]);
   return (

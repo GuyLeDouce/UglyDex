@@ -53,6 +53,7 @@ describe('owner-only persistent practice endpoint', () => {
       { kind: 'SPIN', revision: 0, bet: 25, award: 500 },
       { kind: 'SPIN', revision: 0, bet: 25, state: { free: 60 } },
       { kind: 'FUND', revision: 0, amount: 1000, confirm: 'CHARM' },
+      { kind: 'FUND', revision: 0, amount: 1000, confirm: 'PRACTICE_ONLY' },
       { kind: 'EXCHANGE', revision: 0, amount: 1000 },
     ])
       expect((await POST(req(payload))).status).toBe(400);
