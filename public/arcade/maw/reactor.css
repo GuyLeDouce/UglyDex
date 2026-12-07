@@ -1,0 +1,738 @@
+/* The reactor consumes the cabinet's existing presentation events. */
+.maw-root.nudge.reactor {
+  --energy: #6ff3e6;
+  --readout: #cafff8;
+  --plate: #11191c;
+  --edge: #53646a;
+  --bolt: #997553;
+  --reactor-width: clamp(540px, 82dvh, 810px);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: start;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 8px clamp(8px, 2.2vw, 28px) 12px;
+  border: 1px solid #4c3a33;
+  border-radius: 12px;
+  background: #080c11;
+  color: #f9eee1;
+}
+
+.reactor[hidden],
+.reactor [hidden] {
+  display: none !important;
+}
+
+.reactor-set,
+.reactor-set > div {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.reactor-set {
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.reactor-set .reactor-lab,
+.reactor-set .reactor-frenzy {
+  background: center top / cover no-repeat;
+  transform-origin: center top;
+}
+
+.reactor-set .reactor-lab {
+  background-image: url('/arcade/maw/reactor/lab.webp');
+  animation: maw-breath 10s ease-in-out infinite alternate;
+}
+
+.reactor-set .reactor-frenzy {
+  background-image: url('/arcade/maw/reactor/frenzy.webp');
+  opacity: 0;
+  transition: opacity 520ms ease;
+}
+
+.reactor-set .reactor-breath {
+  background:
+    radial-gradient(ellipse at 50% 13%, #ffc47c24, transparent 38%),
+    linear-gradient(180deg, #04030820, transparent 23%, #05090fcc 92%);
+  animation: maw-heat 7s ease-in-out infinite alternate;
+}
+
+.reactor.frenzy-active {
+  --energy: #ff9fcc;
+  --readout: #ffe3af;
+  --edge: #a25572;
+  --plate: #2a1627;
+}
+
+.frenzy-active .reactor-set .reactor-frenzy {
+  opacity: 1;
+}
+
+.reactor .mawtools {
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0;
+  margin: 0;
+  min-height: 44px;
+  color: #fff2df;
+  text-shadow: 0 2px 3px #08070a;
+}
+
+.reactor .mawtools > span {
+  padding: 5px 8px;
+  background: #0b0d13de;
+  border: 1px solid #6a5150;
+  border-radius: 4px;
+  font:
+    700 10px/1.2 ui-monospace,
+    monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.reactor-tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.reactor .reactor-tools button,
+.reactor-audio summary,
+.reactor .reactor-status button {
+  display: grid;
+  place-items: center;
+  width: auto;
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid #768386;
+  border-radius: 5px;
+  background: #111b20;
+  color: #f9eee1;
+  font:
+    750 12px/1.18 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.reactor-audio {
+  position: relative;
+}
+
+.reactor-audio summary {
+  list-style: none;
+}
+.reactor-audio summary::-webkit-details-marker {
+  display: none;
+}
+.reactor-audio > div {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  display: grid;
+  width: 168px;
+  gap: 8px;
+  padding: 10px;
+  background: #111b20;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.reactor input[type='range'] {
+  width: 100%;
+  accent-color: var(--energy);
+}
+
+.reactor :is(summary, input, select):focus-visible {
+  outline: 2px solid var(--energy);
+  outline-offset: 3px;
+}
+
+.reactor .scene {
+  display: grid;
+  place-content: end center;
+  min-height: clamp(95px, 14dvh, 145px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+  overflow: visible;
+}
+
+.reactor .scene::before {
+  display: none;
+}
+
+.reactor .scenecontent {
+  display: grid;
+  justify-items: center;
+  margin: 0 0 9px;
+}
+
+.reactor .scene h1 {
+  font:
+    1000 clamp(42px, 7vw, 91px)/0.93 Impact,
+    'Arial Black',
+    sans-serif;
+  margin: 0;
+  order: -1;
+  letter-spacing: -0.055em;
+  color: #fff0d1;
+  text-shadow:
+    0 -1px #fff6e5,
+    1px 2px #a97851,
+    2px 4px #492c34,
+    3px 6px #1d1320,
+    0 10px 24px #030609;
+}
+
+.reactor .scene h1 span {
+  font-size: 0.46em;
+  letter-spacing: 0.035em;
+  margin-right: 0.22em;
+}
+
+.reactor .scene h1 em {
+  color: #ffbc72;
+  font-style: normal;
+}
+
+.reactor .scene .eyebrow {
+  padding: 5px 11px;
+  margin-top: 12px;
+  border-radius: 3px;
+  background: #091018ef;
+  border: 1px solid #5c948d;
+  color: #b4fff5;
+  text-transform: uppercase;
+  font-size: 10px;
+}
+
+.reactor[data-mode='real'] .scene .eyebrow {
+  color: #fff0bc;
+  border-color: #c9a158;
+}
+
+.reactor .cabinet,
+.reactor .nudge-rules,
+.reactor footer {
+  width: min(100%, var(--reactor-width));
+  margin-inline: auto;
+}
+
+.reactor .cabinet {
+  margin-top: 0;
+  overflow: visible;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  background: var(--plate);
+  box-shadow:
+    0 18px 48px #030509ea,
+    inset 0 0 0 3px #141116;
+}
+
+.reactor .marquee,
+.reactor .cabinet.nudge-active .marquee {
+  color: var(--energy);
+  background:
+    repeating-linear-gradient(90deg, #ffffff05 0 1px, transparent 1px 4px),
+    #11191c;
+  border-radius: 10px 10px 0 0;
+  border-bottom: 1px solid var(--edge);
+  box-shadow: inset 0 1px #a19a9055;
+  padding: 6px 16px;
+}
+
+.reactor .marquee strong {
+  color: var(--readout);
+  font:
+    800 clamp(10px, 1.9vw, 13px)/1.4 ui-monospace,
+    monospace;
+  letter-spacing: 0.14em;
+}
+
+.reactor .lamps i,
+.reactor .nudge-active .lamps i {
+  background: var(--energy);
+  box-shadow: 0 0 7px var(--energy);
+}
+
+.reactor .nudge-meters {
+  margin: 0;
+  padding: 0;
+  gap: 1px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--edge);
+  border-bottom: 1px solid var(--edge);
+}
+
+.reactor .nudge-meters > div,
+.reactor .has-win .win-meter {
+  min-width: 0;
+  padding: 5px clamp(5px, 2vw, 14px);
+  background: linear-gradient(172deg, #182628, #10151a);
+  border: 0;
+  border-radius: 0;
+}
+
+.reactor .stats span {
+  font-size: 10px;
+  color: #c0cece;
+  letter-spacing: 0.09em;
+}
+
+.reactor .stats strong,
+.reactor .win-meter strong {
+  color: var(--readout);
+  font-size: clamp(15px, 2.55vw, 23px);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.reactor .maw-featurebar {
+  min-height: 0;
+  margin: 0;
+  padding: 7px 10px 5px;
+  gap: 7px;
+  color: #d7e6e5;
+  font:
+    700 11px/1.15 ui-monospace,
+    monospace;
+  background: #101519;
+  border: 0;
+  box-shadow: none;
+}
+
+.reactor .maw-featurebar b {
+  color: var(--readout);
+}
+
+.reactor-ladder {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+
+.reactor .maw-ladder {
+  gap: 3px;
+}
+
+.reactor .maw-ladder span {
+  min-width: 0;
+  padding: 3px 5px;
+  background: #141f23;
+  color: #c3cecd;
+  border: 1px solid #556a6f;
+  border-radius: 3px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.reactor .maw-ladder .charged {
+  border-color: #5d9b96;
+  color: #b4f6f2;
+}
+
+.reactor .maw-ladder .current {
+  border-color: var(--energy);
+  background: var(--energy);
+  color: #111e23;
+  box-shadow: 0 0 9px var(--energy);
+}
+
+.reactor .playfield {
+  --frame-x: clamp(11px, 5vw, 52px);
+  --frame-y: clamp(13px, 3vw, 37px);
+  background: #080d11;
+  padding: var(--frame-y) var(--frame-x);
+}
+
+.reactor .playfield::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border: solid transparent;
+  border-width: var(--frame-y) var(--frame-x);
+  border-image: url('/arcade/maw/reactor/frame.webp') 152 133 stretch;
+  pointer-events: none;
+}
+
+.frenzy-active .playfield::before {
+  filter: hue-rotate(324deg) saturate(1.35);
+}
+
+.reactor .reelbox {
+  position: relative;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid #614d40;
+  border-radius: 4px;
+  background: #05090d;
+}
+
+.reactor .reel {
+  gap: 3px;
+}
+
+.reactor .tile {
+  aspect-ratio: 1.74;
+  border-radius: 4px;
+  background: radial-gradient(
+    ellipse at 50% 82%,
+    #36444b,
+    #1b272d 61%,
+    #131b24
+  );
+  box-shadow:
+    inset 0 1px #cbdad024,
+    inset 0 -5px 12px #03070ca6;
+}
+
+.reactor .tile[data-symbol='210'] {
+  --trim: #bd8a55;
+  --idle-delay: -1.3s;
+}
+.reactor .tile[data-symbol='212'] {
+  --trim: #9da8c1;
+  --idle-delay: -3.5s;
+}
+.reactor .tile[data-symbol='2748'] {
+  --trim: #5cbb9f;
+  --idle-delay: -2.7s;
+}
+.reactor .tile[data-symbol='328'] {
+  --trim: #c46a83;
+  --idle-delay: -4.3s;
+}
+.reactor .tile[data-symbol='1497'] {
+  --trim: #e6a469;
+  --idle-delay: -5.7s;
+}
+
+.reactor .tile:not(.special) img,
+.reactor .tile.special img {
+  position: absolute;
+  inset: 3% 0;
+  width: 100%;
+  height: 94%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 3px 3px #060a0de0);
+  transform-origin: center bottom;
+}
+
+.reactor .reel:not(.rolling) .tile:not(.special):not(.win) img {
+  animation: maw-idle 6s ease-in-out var(--idle-delay, 0s) infinite;
+}
+
+.reactor .tile:not(.special)::before {
+  position: absolute;
+  content: '';
+  bottom: 0;
+  height: 2px;
+  width: 38%;
+  background: var(--trim);
+  opacity: 0.7;
+}
+
+.reactor .tile.special {
+  background: radial-gradient(ellipse at center, #345d59, #182b32 76%);
+}
+.reactor .tile.nudge-wild {
+  background: radial-gradient(ellipse at center, #846451, #38222a 78%);
+  box-shadow: inset 0 0 0 1px #ffc783;
+}
+.reactor .tile.portal-scatter {
+  background: radial-gradient(ellipse at center, #753d7d, #352244 78%);
+  box-shadow: inset 0 0 0 1px #c994d3;
+}
+.reactor .tile.nudge-arrow {
+  background: radial-gradient(ellipse at center, #385d8c, #252342 78%);
+  box-shadow: inset 0 0 0 1px #9fcaff;
+}
+.reactor .tile.nudge-arrow img {
+  filter: hue-rotate(140deg) drop-shadow(0 4px 4px #060a0d);
+}
+
+.reactor .tile.win {
+  outline: 2px solid #ffda8b;
+  outline-offset: -2px;
+}
+.reactor .tile.win img {
+  animation: maw-recoil 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reactor .reel.rolling img {
+  animation: maw-reel-travel 95ms linear infinite;
+}
+.reactor .tile.reel-landed {
+  animation: maw-recoil 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reactor .nudge-payout {
+  padding: 5px 10px;
+  background: #10171c;
+  border-color: var(--edge);
+}
+
+.reactor .nudge-result,
+.reactor .nudge-line-review {
+  font-size: 11px;
+}
+
+.reactor .console {
+  padding: 6px 10px 9px;
+  border-radius: 0 0 10px 10px;
+  background:
+    repeating-linear-gradient(180deg, #ffffff07 0 1px, transparent 1px 4px),
+    linear-gradient(#354348, #1c252b);
+}
+
+.reactor .reactor-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.reactor .ticker {
+  flex: 1;
+  min-height: 38px;
+  padding: 5px 8px;
+  color: #e4f0ec;
+  border: 1px solid #717f7e;
+  background: #0c171d;
+  font:
+    700 11px/1.35 ui-monospace,
+    monospace;
+}
+.reactor .controlrow {
+  grid-template-columns: minmax(112px, 1fr) minmax(0, 1.4fr);
+  margin-top: 7px;
+}
+.reactor .controlrow > #spin {
+  display: grid;
+  place-content: center;
+  min-height: 59px;
+  padding: 5px 7px;
+  border: 1px solid #fcedae;
+  border-bottom: 5px solid #874019;
+  border-radius: 8px;
+  background: linear-gradient(#fff3a8 0%, #f0ac48 54%, #de8d35 100%);
+  box-shadow:
+    inset 0 2px #fff9c3,
+    0 3px 6px #000a;
+  color: #2d160a;
+  font-size: clamp(16px, 2.4vw, 24px);
+  line-height: 1.05;
+}
+.reactor .controlrow > #spin:active:enabled {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 5px #54290a;
+}
+.reactor .controlrow > #spin small {
+  color: #391701;
+  font:
+    750 10px/1.2 system-ui,
+    sans-serif;
+}
+.reactor .controlrow > #spin:disabled {
+  opacity: 0.65;
+}
+.reactor
+  :is(
+    .maw-bet-stepper button,
+    .maw-feature-controls button,
+    .maw-feature-controls select,
+    .maw-boost,
+    .maw-auto,
+    .nudge-stake select
+  ) {
+  min-height: 40px;
+  border-color: #738486;
+  color: #f6eee2;
+  background: #17242b;
+  box-shadow:
+    inset 0 1px #ffffff23,
+    0 2px 0 #070c10;
+}
+.reactor .nudge-stake select {
+  min-height: 29px;
+}
+.reactor .maw-feature-controls {
+  margin-top: 7px;
+  gap: 6px;
+}
+.reactor .maw-feature-controls small {
+  color: #c2cbca;
+}
+.reactor .maw-feature-controls :is(button, label) {
+  font-size: 11px;
+}
+.reactor .nudge-rules {
+  margin-top: 8px;
+  padding: 9px 13px;
+  background: #10171df2;
+  border-color: #607176;
+  border-radius: 5px;
+  font-size: 13px;
+}
+.reactor .nudge-rules summary {
+  color: #e5fff8;
+}
+.reactor .maw-big-win {
+  inset: 7% 8%;
+}
+.reactor .maw-big-win-card {
+  background: #111622f2;
+  border-color: #b28761;
+  max-width: 94%;
+}
+.reactor .maw-big-win-card small {
+  color: #f5dcc2;
+}
+.reactor footer {
+  color: #c5cbcb;
+  font-size: 10px;
+  padding: 8px 0 0;
+}
+.reactor:fullscreen {
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  --reactor-width: min(810px, 83dvh);
+  padding-top: max(8px, env(safe-area-inset-top));
+}
+.reactor:fullscreen .scene {
+  min-height: clamp(78px, 13dvh, 130px);
+}
+
+@keyframes maw-breath {
+  to {
+    transform: scale(1.027, 1.018);
+  }
+}
+@keyframes maw-heat {
+  from {
+    opacity: 0.74;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes maw-idle {
+  50% {
+    transform: translateY(-1.6%) scaleY(1.03);
+  }
+}
+@keyframes maw-recoil {
+  from {
+    transform: translateY(-8%) scaleY(1.07);
+  }
+  65% {
+    transform: translateY(2%) scaleY(0.94);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes maw-reel-travel {
+  from {
+    transform: translateY(-44%);
+    filter: blur(1px);
+  }
+  to {
+    transform: translateY(50%);
+    filter: blur(2.5px);
+  }
+}
+
+@media (min-width: 680px) {
+  .reactor .maw-feature-controls {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .reactor .maw-auto {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 4px;
+    padding: 4px;
+  }
+  .reactor .maw-auto :is(select, button) {
+    padding-inline: 4px;
+  }
+}
+
+@media (max-width: 580px) {
+  .maw-root.nudge.reactor {
+    padding-inline: 5px;
+    border-radius: 7px;
+  }
+  .reactor:fullscreen {
+    --reactor-width: 100%;
+  }
+  .reactor .scene {
+    min-height: 81px;
+  }
+  .reactor .scenecontent {
+    margin-bottom: 6px;
+  }
+  .reactor .scene .eyebrow {
+    margin-top: 8px;
+  }
+  .reactor .mawtools {
+    padding-inline: 3px;
+  }
+  .reactor .maw-featurebar {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-inline: 5px;
+  }
+  .reactor-ladder {
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+  .reactor .maw-ladder span {
+    padding-inline: 3px;
+  }
+  .reactor .playfield {
+    --frame-x: 12px;
+    --frame-y: 16px;
+  }
+  .reactor .reelbox {
+    gap: 3px;
+  }
+  .reactor .tile {
+    aspect-ratio: 1.34;
+  }
+  .reactor .reactor-lab,
+  .reactor .reactor-frenzy {
+    background-size: auto 86%;
+  }
+  .reactor .console {
+    padding-inline: 5px;
+  }
+  .reactor .nudge-payout {
+    padding-inline: 5px;
+  }
+}
+
+.reactor.skip-motion :is(*, *::before, *::after) {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reactor :is(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

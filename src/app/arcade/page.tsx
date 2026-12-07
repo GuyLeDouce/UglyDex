@@ -25,7 +25,7 @@ const machines = [
     theme: 'maw',
     name: 'Enter the Maw',
     type: 'Slots',
-    image: '/arcade/lobby/maw.webp',
+    image: '/arcade/maw/reactor/lobby.webp',
     description: 'Spin for cascades, Maw Wilds and a shot at Feeding Frenzy.',
   },
   {

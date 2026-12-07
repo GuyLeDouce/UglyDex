@@ -379,7 +379,7 @@ body > #main:has(> .ugly-arcade) {
   }
 }
 .ugly-arcade .maw-room {
-  max-width: 70rem;
+  max-width: 96rem;
 }
 .ugly-arcade .maw-room > .arcade-controls {
   margin-bottom: 0.5rem;
