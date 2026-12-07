@@ -414,9 +414,6 @@ body > #main:has(> .ugly-arcade) {
   }
 }
 
-.arcade-sound-menu {
-  position: relative;
-}
 .arcade-sound-menu > summary {
   display: flex;
   align-items: center;
@@ -437,7 +434,7 @@ body > #main:has(> .ugly-arcade) {
 }
 .arcade-sound-panel {
   position: absolute;
-  inset-inline-end: -0.4rem;
+  inset-inline-end: var(--side);
   top: calc(100% + 0.3rem);
   display: grid;
   gap: 0.8rem;
