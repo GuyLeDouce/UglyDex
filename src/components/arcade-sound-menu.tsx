@@ -106,10 +106,12 @@ export function ArcadeSoundMenu() {
   }, [play, sound, volume]);
 
   useEffect(() => {
+    const player = audio.current;
     const activate = () => play(true);
     window.addEventListener('click', activate);
     window.addEventListener('keydown', activate);
     return () => {
+      player?.pause();
       window.removeEventListener('click', activate);
       window.removeEventListener('keydown', activate);
       if (mixer.current)
