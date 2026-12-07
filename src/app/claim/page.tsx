@@ -1,4 +1,5 @@
 import './portal.css';
+import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Artwork } from '@/components/artwork';
@@ -105,23 +106,76 @@ export default async function ClaimPortalPage({
   return (
     <div className="claim-portal">
       <section className="claim-chamber" aria-labelledby="claim-title">
-        <div className="claim-console">
+        <div className="claim-intro">
           <p className="claim-kicker">Ugly Labs · Collector rewards</p>
-          <h1 id="claim-title">$CHARM Claim Portal</h1>
-          <p>
-            {actor.displayName || actor.discord.username || 'Collector'}, your
-            Squigs have been busy.
-          </p>
+          <h1 id="claim-title">
+            <span>$CHARM</span> Claim Portal
+          </h1>
+          <div className="claim-collector">
+            {actor.avatar && (
+              <Artwork src={actor.avatar} alt="" avatar sizes="32px" />
+            )}
+            <p>
+              {actor.displayName || actor.discord.username || 'Collector'}, your
+              Squigs have been busy.
+            </p>
+          </div>
+        </div>
+        <div className="claim-apparatus" aria-hidden="true">
+          <div className="claim-field">
+            <div className="claim-reticle" />
+            <div className="claim-halo" />
+            <div className="claim-emitter" />
+            <div className="claim-coin-float">
+              <div className="claim-coin-spin">
+                <div className="claim-coin-edge">
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </div>
+                <div className="claim-coin-face claim-coin-front">
+                  <Image
+                    src="/claim/charm-coin.webp"
+                    alt=""
+                    width={880}
+                    height={880}
+                    unoptimized
+                    fetchPriority="high"
+                    loading="eager"
+                  />
+                </div>
+                <div className="claim-coin-face claim-coin-back" />
+              </div>
+            </div>
+            <div className="claim-sparks">
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
+          </div>
+        </div>
+        <div className="claim-console">
           <div className="claim-total">
             <span>Available to claim</span>
             <strong>{quote ? whole.format(quote.claimableAmount) : '—'}</strong>
             <span>$CHARM</span>
           </div>
           {quote ? (
-            <p>
-              {whole.format(count)} eligible NFTs · {decimal.format(daily)}{' '}
-              $CHARM per day
-            </p>
+            <dl className="claim-metrics">
+              <div>
+                <dt>Eligible NFTs</dt>
+                <dd>{whole.format(count)}</dd>
+              </div>
+              <div>
+                <dt>$CHARM per day</dt>
+                <dd>{decimal.format(daily)}</dd>
+              </div>
+            </dl>
           ) : (
             <p role="status">
               {actor.discordTrackingConsent
@@ -156,30 +210,33 @@ export default async function ClaimPortalPage({
                 : 'Open profile settings'}
             </Link>
           </div>
-          <p className="claim-kicker">
-            {quote
-              ? `Updated ${date.format(new Date(quote.quotedAt))} UTC`
-              : 'Reward quote unavailable'}
-          </p>
-          {balance?.balance != null && (
-            <p>
-              DRIP balance {decimal.format(Number(balance.balance))} $CHARM
-              {balance.stale ? ' · update pending' : ''}
-            </p>
-          )}
-          <p className="claim-kicker">
-            {live
-              ? 'Administrator access'
-              : 'Admin preview · Collect through Discord'}
-          </p>
-        </div>
-        <div className="claim-apparatus" aria-hidden="true">
-          <div className="claim-lens">
-            {actor.avatar ? (
-              <Artwork src={actor.avatar} alt="" avatar sizes="168px" />
-            ) : (
-              <span>✦</span>
+          <div className="claim-ledger">
+            {balance?.balance != null && (
+              <p>
+                <span>DRIP balance</span>{' '}
+                <strong>
+                  {decimal.format(Number(balance.balance))} $CHARM
+                </strong>
+                {balance.stale ? ' · update pending' : ''}
+              </p>
             )}
+            <p>
+              {quote ? (
+                <>
+                  Updated{' '}
+                  <time dateTime={quote.quotedAt}>
+                    {date.format(new Date(quote.quotedAt))} UTC
+                  </time>
+                </>
+              ) : (
+                'Reward quote unavailable'
+              )}
+            </p>
+            <p>
+              {live
+                ? 'Administrator access'
+                : 'Admin preview · Collect through Discord'}
+            </p>
           </div>
         </div>
       </section>
@@ -253,8 +310,9 @@ export default async function ClaimPortalPage({
                       <small>
                         {nft.collectionName} · #{nft.tokenId}
                       </small>
-                      <p>
-                        {decimal.format(nft.claimableAmount)} $CHARM accrued
+                      <p className="claim-specimen-reward">
+                        <strong>{decimal.format(nft.claimableAmount)}</strong>{' '}
+                        $CHARM accrued
                       </p>
                       <small>
                         {decimal.format(nft.unitValue)}{' '}
