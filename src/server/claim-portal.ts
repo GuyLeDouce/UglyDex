@@ -169,7 +169,8 @@ async function callClaimPortal(
     body,
     cache: 'no-store',
     redirect: 'error',
-    signal: AbortSignal.timeout(25_000),
+    // Ownership and trait lookups can take longer for large collections.
+    signal: AbortSignal.timeout(action === 'status' ? 15_000 : 60_000),
   });
   if (!response.ok || !response.body) {
     console.warn(
