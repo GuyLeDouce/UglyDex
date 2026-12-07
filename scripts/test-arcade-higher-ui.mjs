@@ -203,6 +203,16 @@ try {
   });
   await higher.waitFor();
   assert.equal(await higher.isDisabled(), true);
+  const cards = await page.locator('.higher-card').evaluateAll((elements) =>
+    elements.map((element) => {
+      const { left, right, width } = element.getBoundingClientRect();
+      return { left, right, width };
+    }),
+  );
+  assert.equal(cards.length, 2);
+  assert.ok(Math.abs(cards[0].width - cards[1].width) < 1);
+  assert.ok(cards[1].right <= 320 && cards[0].left >= 0);
+
   await page.getByRole('button', { name: /Lower 90.00% chance/ }).click();
   await page
     .getByText('805 → 780 UP · Lower was correct', { exact: false })
