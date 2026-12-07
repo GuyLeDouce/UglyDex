@@ -767,7 +767,8 @@
   }
   .reactor .maw-window::after {
     background-image: url('/arcade/maw/reactor/frenzy.webp');
-    background-position: center 9%;
+    background-position: center top;
+    background-size: 115% auto;
     opacity: 0;
     transition: opacity 420ms ease;
   }
