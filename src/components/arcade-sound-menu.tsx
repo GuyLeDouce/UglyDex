@@ -164,7 +164,7 @@ export function ArcadeSoundMenu() {
         </button>
         <label>
           <span>
-            Music volume <output>{volume}%</output>
+            Music volume <span aria-hidden="true">{volume}%</span>
           </span>
           <input
             type="range"

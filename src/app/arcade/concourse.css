@@ -460,7 +460,7 @@ body > #main:has(> .ugly-arcade) {
   color: #f9eafb;
   font-weight: 750;
 }
-.arcade-sound-panel label span {
+.arcade-sound-panel label > span {
   display: flex;
   justify-content: space-between;
   gap: 0.5rem;
