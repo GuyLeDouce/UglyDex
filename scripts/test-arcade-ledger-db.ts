@@ -1387,6 +1387,42 @@ try {
       assert.equal(lostHigher.round?.status, 'LOST');
       assert.equal(lostHigher.round?.award, 0);
       assert.equal(lostHigher.balance, auto.balance - 10);
+      await saveHigherSettings(pilotAccess, {
+        ...defaultHigherSettings,
+        entries: [1, 10],
+        payoutLimit: 11,
+      });
+      const cappedEntry = {
+        ...practiceEntry,
+        id: randomUUID(),
+        revision: lostHigher.revision,
+      };
+      await applyHigher(pilotAccess, cappedEntry);
+      await prepareHigher(cappedEntry.id, 4);
+      const cappedQuote = await higherView(pilotAccess, 'practice');
+      assert.equal(
+        cappedQuote.round?.options.find(
+          (option) => option.direction === 'higher',
+        )?.gross,
+        null,
+      );
+      const capped = await applyHigher(pilotAccess, {
+        action: 'predict',
+        id: cappedEntry.id,
+        step: 0,
+        direction: 'lower',
+      });
+      assert.equal(capped.round?.status, 'LIMIT');
+      assert.equal(
+        capped.round?.award,
+        cappedQuote.round?.options.find(
+          (option) => option.direction === 'lower',
+        )?.gross,
+      );
+      assert.equal(
+        capped.balance,
+        lostHigher.balance - 10 + capped.round!.award,
+      );
       assert.equal(
         (await higherView(pilotAccess, 'real')).balance,
         settledHigher[0].balance,

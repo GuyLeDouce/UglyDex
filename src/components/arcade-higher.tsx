@@ -239,7 +239,9 @@ function RoundLog({ round }: { round: HigherRoundView }) {
 
 export function HigherRecords({ view }: { view: HigherView }) {
   const [shown, setShown] = useState(24);
+  const [reviewId, setReviewId] = useState('');
   const { stats, archive } = view;
+  const review = view.history.find((round) => round.id === reviewId);
   return (
     <>
       <details className="higher-panel">
@@ -286,6 +288,7 @@ export function HigherRecords({ view }: { view: HigherView }) {
                   <th>Entry</th>
                   <th>Returned</th>
                   <th>Net</th>
+                  <th>Log</th>
                 </tr>
               </thead>
               <tbody>
@@ -304,6 +307,18 @@ export function HigherRecords({ view }: { view: HigherView }) {
                     <td>{format.format(round.entry)}</td>
                     <td>{format.format(round.award)}</td>
                     <td>{net(round.award - round.entry)}</td>
+                    <td>
+                      <button
+                        className="button"
+                        type="button"
+                        aria-pressed={reviewId === round.id}
+                        onClick={() =>
+                          setReviewId(reviewId === round.id ? '' : round.id)
+                        }
+                      >
+                        Review
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -312,6 +327,7 @@ export function HigherRecords({ view }: { view: HigherView }) {
         ) : (
           <p>No finished rounds yet.</p>
         )}
+        {review && <RoundLog round={review} key={review.id} />}
       </details>
       <details className="higher-panel">
         <summary>Specimen encounter archive</summary>
