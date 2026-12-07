@@ -374,6 +374,10 @@
   filter: hue-rotate(324deg) saturate(1.35);
 }
 
+.reactor .maw-window {
+  display: none;
+}
+
 .reactor .reelbox {
   position: relative;
   gap: 4px;
@@ -736,12 +740,45 @@
   .reactor .playfield {
     --frame-x: 12px;
     --frame-y: 16px;
+    --maw-window-height: clamp(38px, 11vw, 55px);
+    padding-top: calc(var(--frame-y) + var(--maw-window-height));
+  }
+  .reactor .maw-window {
+    display: block;
+    position: absolute;
+    inset: calc(var(--frame-y) - 2px) var(--frame-x) auto;
+    height: calc(var(--maw-window-height) + 2px);
+    overflow: hidden;
+    background: #171118;
+    pointer-events: none;
+  }
+  .reactor .maw-window::before,
+  .reactor .maw-window::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-size: 136% auto;
+    background-repeat: no-repeat;
+    box-shadow: inset 0 -8px 12px #090a13c9;
+  }
+  .reactor .maw-window::before {
+    background-image: url('/arcade/maw/reactor/lab.webp');
+    background-position: center 10%;
+  }
+  .reactor .maw-window::after {
+    background-image: url('/arcade/maw/reactor/frenzy.webp');
+    background-position: center 9%;
+    opacity: 0;
+    transition: opacity 420ms ease;
+  }
+  .reactor.frenzy-active .maw-window::after {
+    opacity: 1;
   }
   .reactor .reelbox {
     gap: 3px;
   }
   .reactor .tile {
-    aspect-ratio: 1.34;
+    aspect-ratio: 1.48;
   }
   .reactor .reactor-lab,
   .reactor .reactor-frenzy {
