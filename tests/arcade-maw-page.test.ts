@@ -6,6 +6,8 @@ import Page from '@/app/arcade/enter-the-maw/page';
 const mocks = vi.hoisted(() => ({
   requireArcade: vi.fn(),
   enabled: vi.fn(),
+  persistent: vi.fn(),
+  openPracticeWallet: vi.fn(),
   wallet: vi.fn(),
   reconcile: vi.fn(),
   redirect: vi.fn((path: string) => {
@@ -15,6 +17,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 vi.mock('@/server/arcade-page', () => ({ requireArcade: mocks.requireArcade }));
+vi.mock('@/server/arcade-practice-bank', () => ({
+  persistentPracticeEnabled: mocks.persistent,
+  openPracticeWallet: mocks.openPracticeWallet,
+}));
 vi.mock('@/server/arcade-maw-pilot', () => ({
   mawCharmEnabled: mocks.enabled,
   mawPilotView: mocks.wallet,
@@ -38,6 +44,8 @@ beforeEach(() => {
     discordId: 'owner',
   });
   mocks.enabled.mockReturnValue(true);
+  mocks.persistent.mockReturnValue(true);
+  mocks.openPracticeWallet.mockResolvedValue(undefined);
   mocks.wallet.mockResolvedValue({
     balanceUnits: 580,
     revision: 4,
@@ -58,9 +66,21 @@ describe('Enter the Maw admin modes', () => {
     expect(await render({ practice: '1' })).toContain(
       'data-cabinet="practice"',
     );
+    expect(mocks.openPracticeWallet).toHaveBeenCalledWith({
+      collectorId: 'owner',
+      discordId: 'owner',
+    });
     mocks.enabled.mockReturnValue(false);
     expect(await render()).toContain('data-cabinet="practice"');
     expect(mocks.wallet).not.toHaveBeenCalled();
+  });
+
+  it('pauses Practice when its shared wallet is disabled', async () => {
+    mocks.persistent.mockReturnValue(false);
+    const html = await render({ practice: '1' });
+    expect(html).toContain('Practice is paused.');
+    expect(html).not.toContain('data-cabinet=');
+    expect(mocks.openPracticeWallet).not.toHaveBeenCalled();
   });
 
   it('withholds play when the live wallet is unavailable', async () => {

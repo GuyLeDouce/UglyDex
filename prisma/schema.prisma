@@ -1351,6 +1351,7 @@ model ArcadePracticeWallet {
   gameState Json
   updatedAt DateTime @updatedAt
   entries ArcadePracticeEntry[]
+  quizRuns ArcadePracticeQuizRun[]
 }
 
 model ArcadePracticeEntry {
@@ -1510,4 +1511,17 @@ model ArcadeHigherRound {
   closedAt DateTime?
 
   @@index([ownerId, practice, createdAt])
+}
+
+model ArcadePracticeQuizRun {
+  id String @id @db.Uuid
+  ownerId String @db.VarChar(20)
+  stakeUnits BigInt
+  awardUnits BigInt @default(0)
+  state Json
+  closedAt DateTime?
+  createdAt DateTime @default(now())
+  wallet ArcadePracticeWallet @relation(fields: [ownerId], references: [ownerId], onDelete: Restrict)
+
+  @@index([ownerId, createdAt])
 }

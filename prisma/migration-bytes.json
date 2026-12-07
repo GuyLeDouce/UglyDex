@@ -138,5 +138,10 @@
     "source": "1ecaffd33618dfaf928ccae435fc33562e39e0ba3093a21e6acd4e26315d6030",
     "production": "1ecaffd33618dfaf928ccae435fc33562e39e0ba3093a21e6acd4e26315d6030",
     "staging": "1ecaffd33618dfaf928ccae435fc33562e39e0ba3093a21e6acd4e26315d6030"
+  },
+  "202612070001_arcade_practice_quiz": {
+    "source": "07c96d7ceda473c3329d9d86eaf618ebb2bd781b88510bbf59253357b317b471",
+    "production": "07c96d7ceda473c3329d9d86eaf618ebb2bd781b88510bbf59253357b317b471",
+    "staging": "07c96d7ceda473c3329d9d86eaf618ebb2bd781b88510bbf59253357b317b471"
   }
 }

@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArcadeMinefield } from '@/components/arcade-minefield';
 import { requireArcade } from '@/server/arcade-page';
+import { openPracticeWallet } from '@/server/arcade-practice-bank';
 import { minefieldView } from '@/server/arcade-minefield';
 
 export const metadata: Metadata = { title: 'Squig Portal Hunt — UglyDex' };
@@ -15,6 +16,8 @@ export default async function SquigPortalHuntPage({
 }) {
   const access = await requireArcade();
   const mode = (await searchParams).practice === '1' ? 'practice' : 'real';
+  if (mode === 'practice')
+    await openPracticeWallet(access).catch(() => undefined);
   const view = await minefieldView(access, mode).catch(() => null);
   return (
     <div className="minefield arcade-world">
@@ -34,7 +37,7 @@ export default async function SquigPortalHuntPage({
             href="/arcade/squig-portal-hunt"
             prefetch={false}
           >
-            Real Credits · Admin
+            Real Credits
           </Link>
           <Link
             aria-current={mode === 'practice' ? 'page' : undefined}

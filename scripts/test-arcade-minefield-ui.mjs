@@ -211,7 +211,7 @@ try {
   );
   await page.getByRole('button', { name: '25', exact: true }).click();
   await page.getByRole('button', { name: '5 Medium' }).click();
-  const rules = page.getByText('How to play and what pays');
+  const rules = page.getByText('Rules and paytable');
   await rules.click();
   const firstPayout = page.getByRole('region', {
     name: 'Portal Hunt payout table',
@@ -258,7 +258,7 @@ try {
       .count(),
     5,
   );
-  await page.getByText('How to play and what pays').click();
+  await page.getByText('Rules and paytable').click();
   await page.getByRole('button', { name: 'Verify revealed board' }).click();
   await page.getByText('Board matches its published commitment.').waitFor();
   assert.equal(

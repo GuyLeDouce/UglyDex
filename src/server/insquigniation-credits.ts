@@ -35,6 +35,19 @@ import {
   pilotConfig,
 } from './arcade-maw-pilot';
 import { db } from './db';
+import { gameWallet, moveGameWallet } from './arcade-game-wallet';
+import {
+  activePracticeQuiz,
+  hasPracticeBonus,
+  lockPracticeWallet,
+  persistentPracticeEnabled,
+  refillPracticeWallet,
+} from './arcade-practice-bank';
+import {
+  creditUnits as practiceUnits,
+  practiceMaxRevision,
+  practiceMaxUnits,
+} from '@/domain/arcade-practice-ledger';
 import { assertDeploymentBinding } from './deployment';
 import bank from './insquigniation-questions.json';
 
@@ -150,7 +163,10 @@ function scoreOf(state: RunState) {
   return { correct, streak };
 }
 
-function visibleRun(run: ArcadeQuizRun): NonNullable<QuizCreditView['run']> {
+function visibleRun(
+  run: Omit<ArcadeQuizRun, 'ownerId' | 'createdAt'>,
+  scale = 100,
+): NonNullable<QuizCreditView['run']> {
   const state = runState.parse(run.state);
   const question = state.questions[state.index];
   const selected = state.answers[state.index];
@@ -175,8 +191,8 @@ function visibleRun(run: ArcadeQuizRun): NonNullable<QuizCreditView['run']> {
           selected,
         }
       : null,
-    bet: z.literal(quizBets).parse(Number(run.stakeUnits) / 100),
-    award: Number(run.awardUnits) / 100,
+    bet: z.literal(quizBets).parse(Number(run.stakeUnits) / scale),
+    award: Number(run.awardUnits) / scale,
     left: state.left,
   };
 }
@@ -324,30 +340,20 @@ async function startRun(
   });
 }
 
-async function playRun(
-  tx: Prisma.TransactionClient,
-  wallet: ArcadeMawPilotWallet,
-  input: Exclude<QuizCreditCommand, { action: 'start' }>,
-) {
-  const { ownerId } = wallet;
-  const run = await tx.arcadeQuizRun.findFirst({
-    where: { id: input.id, ownerId },
-  });
-  if (!run) throw new MawPilotError(404, 'Quiz round not found.');
-  if (run.closedAt) return wallet;
+type QuizMove = Exclude<QuizCreditCommand, { action: 'start' }>;
+function advanceQuiz(run: Pick<ArcadeQuizRun, 'state'>, input: QuizMove) {
   const state = runState.parse(run.state);
-  if (input.action !== 'leave' && input.index !== state.index) return wallet;
+  if (input.action !== 'leave' && input.index !== state.index) return null;
 
   if (input.action === 'next') {
-    if (state.deadline !== null || state.index >= quizRounds - 1) return wallet;
+    if (state.deadline !== null || state.index >= quizRounds - 1) return null;
     state.index++;
     state.deadline = Date.now() + quizTiming * 1000;
-    await tx.arcadeQuizRun.update({ where: { id: run.id }, data: { state } });
-    return wallet;
+    return { state, closed: false };
   }
   if (input.action === 'answer') {
-    if (state.deadline === null) return wallet;
-    if (input.option === null && Date.now() <= state.deadline) return wallet;
+    if (state.deadline === null) return null;
+    if (input.option === null && Date.now() <= state.deadline) return null;
     if (
       input.option !== null &&
       input.option >= state.questions[state.index].options.length
@@ -356,12 +362,32 @@ async function playRun(
     state.answers.push(Date.now() > state.deadline ? null : input.option);
     state.deadline = null;
     if (state.index < quizRounds - 1) {
-      await tx.arcadeQuizRun.update({ where: { id: run.id }, data: { state } });
-      return wallet;
+      return { state, closed: false };
     }
   } else {
     state.left = true;
     state.deadline = null;
+  }
+  return { state, closed: true };
+}
+
+async function playRun(
+  tx: Prisma.TransactionClient,
+  wallet: ArcadeMawPilotWallet,
+  input: QuizMove,
+) {
+  const { ownerId } = wallet;
+  const run = await tx.arcadeQuizRun.findFirst({
+    where: { id: input.id, ownerId },
+  });
+  if (!run) throw new MawPilotError(404, 'Quiz round not found.');
+  if (run.closedAt) return wallet;
+  const next = advanceQuiz(run, input);
+  if (!next) return wallet;
+  const { state } = next;
+  if (!next.closed) {
+    await tx.arcadeQuizRun.update({ where: { id: run.id }, data: { state } });
+    return wallet;
   }
   const awardUnits = creditUnits(
     state.left ? 0 : state.awards[scoreOf(state).correct],
@@ -443,5 +469,162 @@ export async function applyQuizCredits(
     if (!wallet)
       throw new MawPilotError(404, 'Real Credits wallet unavailable.');
     return view(tx, await playRun(tx, wallet, input), initial);
+  });
+}
+
+async function practiceObstruction(
+  tx: Prisma.TransactionClient,
+  ownerId: string,
+) {
+  return (await activeMinefieldRound(tx, ownerId, true))
+    ? 'Finish your Practice Portal Hunt first.'
+    : (await activeHigherRound(tx, ownerId, true))
+      ? 'Finish your Practice Higher or Uglier round first.'
+      : (await hasPracticeBonus(tx, ownerId))
+        ? 'Finish the current Maw Practice bonus first.'
+        : null;
+}
+
+async function practiceView(
+  tx: Prisma.TransactionClient,
+  access: ArcadeAccess,
+): Promise<QuizCreditView | null> {
+  const wallet = await gameWallet(tx, access, true);
+  if (!wallet) return null;
+  const run = await tx.arcadePracticeQuizRun.findFirst({
+    where: { ownerId: access.discordId },
+    orderBy: [
+      { closedAt: { sort: 'desc', nulls: 'first' } },
+      { createdAt: 'desc' },
+    ],
+  });
+  const availableBets =
+    persistentPracticeEnabled() &&
+    wallet.revision < practiceMaxRevision - 1 &&
+    !(await practiceObstruction(tx, access.discordId))
+      ? quizBets.filter(
+          (bet) =>
+            wallet.units >= practiceUnits(bet) &&
+            wallet.units -
+              practiceUnits(bet) +
+              practiceUnits(quizPayout(bet, quizRounds)) <=
+              BigInt(practiceMaxUnits),
+        )
+      : [];
+  return {
+    serverTime: Date.now(),
+    balanceUnits: Number(wallet.units) * 12.5,
+    revision: wallet.revision,
+    canStart: availableBets.includes(quizEntry),
+    availableBets,
+    run: run ? visibleRun(run, 8) : null,
+  };
+}
+
+export function quizPracticeView(access: ArcadeAccess) {
+  return db().$transaction((tx) => practiceView(tx, access), {
+    isolationLevel: 'RepeatableRead',
+  });
+}
+
+export async function applyQuizPractice(
+  access: ArcadeAccess,
+  input: QuizCreditCommand,
+) {
+  const ownerId = access.discordId;
+  return db().$transaction(async (tx) => {
+    await lockPracticeWallet(tx, ownerId);
+    const wallet = await gameWallet(tx, access, true);
+    if (!wallet)
+      throw new MawPilotError(409, 'Reload Practice to open the wallet.');
+    const run = await tx.arcadePracticeQuizRun.findFirst({
+      where: { id: input.id, ownerId },
+    });
+    if (input.action === 'start') {
+      if (run) {
+        if (run.stakeUnits !== practiceUnits(input.bet))
+          throw new MawPilotError(
+            409,
+            'This entry already used a different bet.',
+          );
+        return practiceView(tx, access);
+      }
+      if (await activePracticeQuiz(tx, ownerId))
+        return practiceView(tx, access);
+      if (!persistentPracticeEnabled())
+        throw new MawPilotError(409, 'Practice is paused.');
+      const blocked = await practiceObstruction(tx, ownerId);
+      if (blocked) throw new MawPilotError(409, blocked);
+      if (
+        wallet.revision !== input.revision ||
+        wallet.revision >= practiceMaxRevision - 1
+      )
+        throw new MawPilotError(
+          409,
+          'The Practice balance changed. Check the wallet before starting.',
+        );
+      const stake = practiceUnits(input.bet);
+      if (
+        wallet.units < stake ||
+        wallet.units -
+          stake +
+          practiceUnits(quizPayout(input.bet, quizRounds)) >
+          BigInt(practiceMaxUnits)
+      )
+        throw new MawPilotError(
+          409,
+          'The Practice wallet cannot cover this entry.',
+        );
+      await tx.arcadePracticeQuizRun.create({
+        data: {
+          id: input.id,
+          ownerId,
+          stakeUnits: stake,
+          state: newRun(input.bet),
+        },
+      });
+      await moveGameWallet(
+        tx,
+        ownerId,
+        wallet,
+        true,
+        stake,
+        0n,
+        input.id,
+        'quiz',
+      );
+      return practiceView(tx, access);
+    }
+    if (!run) throw new MawPilotError(404, 'Quiz round not found.');
+    if (run.closedAt) return practiceView(tx, access);
+    const next = advanceQuiz(run, input);
+    if (!next) return practiceView(tx, access);
+    const { state } = next;
+    const awardUnits = practiceUnits(
+      next.closed && !state.left ? state.awards[scoreOf(state).correct] : 0,
+    );
+    if (awardUnits > practiceUnits(state.maxAward))
+      throw new Error('Quiz award exceeds the stored maximum.');
+    await tx.arcadePracticeQuizRun.update({
+      where: { id: run.id },
+      data: {
+        state,
+        awardUnits,
+        closedAt: next.closed ? new Date() : null,
+      },
+    });
+    if (awardUnits)
+      await moveGameWallet(
+        tx,
+        ownerId,
+        wallet,
+        true,
+        0n,
+        awardUnits,
+        run.id,
+        'quiz',
+      );
+    if (next.closed) await refillPracticeWallet(tx, ownerId);
+    return practiceView(tx, access);
   });
 }

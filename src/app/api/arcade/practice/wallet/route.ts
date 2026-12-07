@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     return arcadeJson({ error: 'Invalid request.' }, 400);
   }
   const parsed = practiceOperation.safeParse(raw);
-  if (!parsed.success)
+  if (!parsed.success || parsed.data.kind === 'FUND')
     return arcadeJson({ error: 'Invalid practice operation.' }, 400);
   try {
     return arcadeJson(await applyPracticeOperation(access, parsed.data));

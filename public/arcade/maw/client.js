@@ -360,7 +360,7 @@ function revealPayout(title,credits,bet,detail){
 async function play(portalOnly=false,buyFrenzy=false,quotedMultiple=buyMultiple){
   if(busy||$('modal').open||!playerName||(rehearsal&&!state.free))return;
   const archiveBefore=[...archive];
-  if(persistent&&!pendingSpin&&!state.free&&state.balance<state.bet){stopAuto();message('Insufficient practice credits · open Wallet to add test credits');return;}
+  if(persistent&&!pendingSpin&&!state.free&&state.balance<state.bet){stopAuto();message('Insufficient Practice Credits · choose a lower wager');return;}
   $('payoutReveal').hidden=true;
   busy=true;refresh();markWave(state.free?state.portalWaves:0);
   let priorCharge, result, free, settledBet;
@@ -539,7 +539,7 @@ function identity(){
   $('who').textContent=rehearsal?'Isolated bonus rehearsal · no credits, no records':persistent?'Persistent practice · no value, no prizes':'Practice mode · no wallet, no balance, no prizes';
   $('acctNote').textContent=rehearsal?'Test three initial free spins. Reload to repeat. Nothing is saved.':persistent?'Credits persist between visits. Never redeemable, no CHARM.':'Free practice. No wallet, no balance, nothing to win or keep.';
   $('modeBadge').textContent=rehearsal?'BONUS REHEARSAL · UNSAVED':persistent?'PERSISTENT PRACTICE · NO VALUE':'PRACTICE · NO VALUE';
-  $('fundsNotice').textContent='Insufficient practice credits. Open Wallet to add test credits.';
+  $('fundsNotice').textContent='Not enough Practice Credits for this wager. Lower the wager to keep playing.';
 }
 function showLogin(){}
 function renderStats(value){
@@ -574,7 +574,7 @@ if(persistent){
   if(persistent)loadPracticeWallet().then(()=>{if(lifetime.signal.aborted)return;playerName='Practice';refresh();message('Persistent practice · no value · '+(state.free?'resuming bonus':'ready'));schedulePortal();}).catch(()=>{if(!lifetime.signal.aborted)message('Practice wallet unavailable. Reload to retry.');});
   
 })();
-$('info').onclick=()=>openDialog('<div class="eyebrow peach">UGLY ARCADE · PRACTICE MODE</div><h2>Enter the Maw</h2><p>The Watchers came to study us. Now something underneath Ugly City is watching them.</p><p><strong>Practice only, no value.</strong> '+(persistent?'Practice credits and results persist. Credits are explicitly test-funded, never converted to CHARM or redeemed.':'Free practice points are not saved or redeemable.')+' Real CHARM is not used, and the exchange is switched off.</p><p>The reel engine is the public Enter the Maw client engine, unmodified. Spins are resolved by a new practice endpoint, not the original game server, so the bet sizes shown and the rules are the client&#8217;s published defaults and are not confirmed as the original game&#8217;s settings. '+(persistent?'Feeding Frenzy can be purchased using practice credits only; records are private personal bests.':'Bonus purchases and records are unavailable in this unsaved mode.')+'</p><p>Character art by Vince / Ugly Labs, from the collector&#8217;s UglyDex cards. No general-use asset licence is granted.</p><button id="showRules" class="dialogbtn">Rules &amp; payouts</button>');
+$('info').onclick=()=>openDialog('<div class="eyebrow peach">UGLY ARCADE · PRACTICE MODE</div><h2>Enter the Maw</h2><p>The Watchers came to study us. Now something underneath Ugly City is watching them.</p><p><strong>Practice only, no value.</strong> '+(persistent?'The shared Practice wallet starts at 1,000 Credits and resets to 1,000 below 10 after the final spin of a round or bonus. Practice Credits have no redemption value.':'Free practice points are not saved or redeemable.')+' Real CHARM is not used, and the exchange is switched off.</p><p>The reel engine is the public Enter the Maw client engine, unmodified. Spins are resolved by a new practice endpoint, not the original game server, so the bet sizes shown and the rules are the client&#8217;s published defaults and are not confirmed as the original game&#8217;s settings. '+(persistent?'Feeding Frenzy can be purchased using practice credits only; records are private personal bests.':'Bonus purchases and records are unavailable in this unsaved mode.')+'</p><p>Character art by Vince / Ugly Labs, from the collector&#8217;s UglyDex cards. No general-use asset licence is granted.</p><button id="showRules" class="dialogbtn">Rules &amp; payouts</button>');
 
     } catch (error) { dispose(); throw error; }
     return dispose;

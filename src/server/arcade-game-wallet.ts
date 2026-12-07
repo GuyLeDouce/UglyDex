@@ -16,6 +16,7 @@ export type GameWallet = {
 const practiceEntryKinds = {
   minefield: ['MINE_ENTRY', 'MINE_PAY'],
   higher: ['HIGHER_ENTRY', 'HIGHER_PAY'],
+  quiz: ['QUIZ_ENTRY', 'QUIZ_PAY'],
 };
 
 export async function gameWallet(
@@ -43,7 +44,7 @@ export async function moveGameWallet(
   stake: bigint,
   award: bigint,
   id: string,
-  game: 'higher' | 'minefield',
+  game: keyof typeof practiceEntryKinds,
   backing?: bigint,
 ) {
   const units = wallet.units - stake + award;

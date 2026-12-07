@@ -250,6 +250,49 @@ try {
         (await practiceWalletView(owner)).state.archive,
         [0, 1, 2],
       );
+      const { openPracticeWallet } =
+        await import('../src/server/arcade-practice-bank');
+      const resetOwner = { ...owner, discordId: '334455667788990011' };
+      await Promise.all([
+        openPracticeWallet(resetOwner),
+        openPracticeWallet(resetOwner),
+      ]);
+      assert.equal((await practiceWalletView(resetOwner)).state.balance, 1000);
+      assert.equal((await practiceWalletView(resetOwner)).entries.length, 1);
+      await db().arcadePracticeWallet.update({
+        where: { ownerId: resetOwner.discordId },
+        data: { units: 80n },
+      });
+      await openPracticeWallet(resetOwner);
+      assert.equal((await practiceWalletView(resetOwner)).state.balance, 10);
+      await db().arcadePracticeWallet.update({
+        where: { ownerId: resetOwner.discordId },
+        data: { units: 200n },
+      });
+      const [refilledSpin, replayedSpin] = await Promise.all([
+        applyPracticeOperation(resetOwner, spin),
+        applyPracticeOperation(resetOwner, spin),
+      ]);
+      assert.deepEqual(refilledSpin, replayedSpin);
+      assert.ok(
+        refilledSpin &&
+          typeof refilledSpin === 'object' &&
+          'state' in refilledSpin,
+      );
+      const refilledState = refilledSpin.state;
+      assert.ok(
+        refilledState &&
+          typeof refilledState === 'object' &&
+          'balance' in refilledState,
+      );
+      assert.equal(refilledState.balance, 1000);
+      const resetView = await practiceWalletView(resetOwner);
+      assert.deepEqual(
+        resetView.entries.map((e) => e.kind),
+        ['RESET', 'SPIN', 'RESET'],
+      );
+      assert.equal(resetView.entries[1].balance, 7.125);
+      assert.equal(calls, 3);
     } finally {
       await new Promise<void>((resolve) => engine.close(() => resolve()));
     }
@@ -1148,6 +1191,14 @@ try {
         hazards: 5,
         revision: practiceFunded.revision,
       } as const;
+      await assert.rejects(
+        applyMinefield(pilotAccess, practiceMine),
+        /Finish the current Maw Practice bonus/,
+      );
+      await db().arcadePracticeWallet.update({
+        where: { ownerId: pilotAccess.discordId },
+        data: { gameState: emptyPracticeState() },
+      });
       await applyMinefield(pilotAccess, practiceMine);
       const practiceRecord = await db().arcadeMinefieldRound.findUniqueOrThrow({
         where: { id: practiceMine.id },
@@ -1431,6 +1482,128 @@ try {
         writes,
         5,
         'Higher or Uglier uses local Credits and only reads DRIP for backing',
+      );
+      await saveHigherSettings(pilotAccess, defaultHigherSettings);
+      const { openPracticeWallet } =
+        await import('../src/server/arcade-practice-bank');
+      const { applyQuizPractice, quizPracticeView } =
+        await import('../src/server/insquigniation-credits');
+      const crossPlayer = { ...owner, discordId: '334455667788990022' };
+      const setPracticeThreshold = () =>
+        db().arcadePracticeWallet.update({
+          where: { ownerId: crossPlayer.discordId },
+          data: { units: 80n },
+        });
+      await openPracticeWallet(crossPlayer);
+      await setPracticeThreshold();
+      const startPracticeQuiz = {
+        action: 'start',
+        id: randomUUID(),
+        bet: 10,
+        revision: (await practiceWalletView(crossPlayer)).state.revision,
+      } as const;
+      const openedQuiz = await applyQuizPractice(
+        crossPlayer,
+        startPracticeQuiz,
+      );
+      assert.equal(openedQuiz?.balanceUnits, 0);
+      assert.equal(openedQuiz?.run?.phase, 'question');
+      await openPracticeWallet(crossPlayer);
+      assert.equal(
+        (await practiceWalletView(crossPlayer)).state.balance,
+        0,
+        'An active quiz defers the reset',
+      );
+      assert.equal(
+        (await quizPracticeView(crossPlayer))?.run?.id,
+        startPracticeQuiz.id,
+      );
+      await assert.rejects(
+        applyPracticeOperation(crossPlayer, {
+          kind: 'SPIN',
+          bet: 5,
+          revision: openedQuiz!.revision,
+        }),
+        /Practice interview/,
+      );
+      const leaveQuiz = { action: 'leave', id: startPracticeQuiz.id } as const;
+      const quizSettled = await Promise.all([
+        applyQuizPractice(crossPlayer, leaveQuiz),
+        applyQuizPractice(crossPlayer, leaveQuiz),
+      ]);
+      assert.ok(quizSettled.every((reply) => reply?.balanceUnits === 100000));
+      const quizWinId = randomUUID();
+      const quizWin = await applyQuizPractice(crossPlayer, {
+        action: 'start',
+        id: quizWinId,
+        bet: 10,
+        revision: quizSettled[0]!.revision,
+      });
+      const quizRow = await db().arcadePracticeQuizRun.findUniqueOrThrow({
+        where: { id: quizWinId },
+      });
+      const answers = (quizRow.state as { questions: { correct: number }[] })
+        .questions;
+      assert.equal(quizWin?.balanceUnits, 99000);
+      for (const [index, question] of answers.entries()) {
+        await applyQuizPractice(crossPlayer, {
+          action: 'answer',
+          id: quizWinId,
+          index,
+          option: question.correct,
+        });
+        if (index < answers.length - 1)
+          await applyQuizPractice(crossPlayer, {
+            action: 'next',
+            id: quizWinId,
+            index,
+          });
+      }
+      assert.equal((await quizPracticeView(crossPlayer))?.run?.award, 25);
+      assert.equal((await practiceWalletView(crossPlayer)).state.balance, 1015);
+
+      await setPracticeThreshold();
+      const resetMine = {
+        ...practiceMine,
+        id: randomUUID(),
+        entry: 10,
+        hazards: 3,
+        revision: (await practiceWalletView(crossPlayer)).state.revision,
+      };
+      await applyMinefield(crossPlayer, resetMine);
+      assert.equal((await practiceWalletView(crossPlayer)).state.balance, 0);
+      const leftMine = await applyMinefield(crossPlayer, {
+        action: 'leave',
+        id: resetMine.id,
+        step: 0,
+      });
+      assert.equal(leftMine.balance, 1000);
+      await setPracticeThreshold();
+      const resetHigher = {
+        ...practiceEntry,
+        id: randomUUID(),
+        revision: leftMine.revision,
+      };
+      await applyHigher(crossPlayer, resetHigher);
+      assert.equal((await practiceWalletView(crossPlayer)).state.balance, 0);
+      const leftHigher = await applyHigher(crossPlayer, {
+        action: 'leave',
+        id: resetHigher.id,
+        step: 0,
+      });
+      assert.equal(leftHigher.balance, 1000);
+      assert.equal(
+        (await practiceWalletView(crossPlayer)).entries.filter(
+          (entry) => entry.kind === 'RESET',
+        ).length,
+        4,
+      );
+      assert.equal(
+        (await higherView(pilotAccess, 'real')).balance,
+        settledHigher[0].balance,
+      );
+      console.log(
+        'Shared 1,000-Credit Practice reset across all four games: PASS',
       );
       console.log(
         'Higher or Uglier settlement, proof, privacy and both wallets: PASS',

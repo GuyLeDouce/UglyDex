@@ -1,5 +1,7 @@
 'use client';
 
+import { ArcadeWagerSteps } from './arcade-wager-steps';
+
 import { useEffect, useRef, useState } from 'react';
 import { Artwork } from '@/components/artwork';
 import { squigArtwork } from '@/domain/assets';
@@ -620,6 +622,14 @@ export function ArcadeHigher({
               )}
               <fieldset disabled={locked}>
                 <legend>Entry Credits</legend>
+                <ArcadeWagerSteps
+                  value={entry}
+                  options={settings.entries.filter(
+                    (amount) =>
+                      amount <= settings.entryLimit && amount <= view.balance,
+                  )}
+                  onChange={setEntry}
+                />
                 <div className="higher-entries">
                   {settings.entries.map((amount) => (
                     <button
@@ -708,7 +718,7 @@ export function ArcadeHigher({
         </details>
       )}
       <details className="higher-panel">
-        <summary>How to play and what pays</summary>
+        <summary>Rules and paytable</summary>
         <ol>
           <li>
             Choose an entry and inspect the current Squig. Higher means more
@@ -740,6 +750,58 @@ export function ArcadeHigher({
           % return factor applies once per round. Payouts round down to the
           nearest {mode === 'practice' ? 'eighth' : 'hundredth'} of a Credit.
         </p>
+        <div
+          className="arcade-history"
+          role="region"
+          aria-label="Higher or Uglier paytable"
+          tabIndex={0}
+        >
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Outcome</th>
+                <th scope="col">Chance</th>
+                <th scope="col">Credits returned</th>
+                <th scope="col">Net Credits</th>
+              </tr>
+            </thead>
+            <tbody>
+              {active && round ? (
+                round.options.map((choice) => (
+                  <tr key={choice.direction}>
+                    <th scope="row">{label(choice.direction)} is correct</th>
+                    <td>{pct(choice.probability)}</td>
+                    <td>
+                      {choice.gross === null
+                        ? 'Over payout limit'
+                        : format.format(choice.gross)}
+                    </td>
+                    <td>
+                      {choice.gross === null
+                        ? '—'
+                        : net(choice.gross - round.entry)}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <th scope="row">Correct prediction</th>
+                  <td>Based on the current Squig’s score</td>
+                  <td>Shown after the opening draw</td>
+                  <td>Payout minus entry</td>
+                </tr>
+              )}
+              <tr>
+                <th scope="row">Incorrect prediction</th>
+                <td>Depends on your choice</td>
+                <td>0</td>
+                <td>
+                  {active && round ? net(-round.entry) : 'Lose your entry'}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <p>
           Opening cards have both higher and lower scores in the deck and at
           least one prediction that fits the payout limit. Legendary cards

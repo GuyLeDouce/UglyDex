@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { ArcadeHigher } from '@/components/arcade-higher';
 import { requireArcade } from '@/server/arcade-page';
+import { openPracticeWallet } from '@/server/arcade-practice-bank';
 import { higherView, readHigherSettings } from '@/server/arcade-higher';
 
 export const metadata: Metadata = { title: 'Higher or Uglier — UglyDex' };
@@ -18,7 +19,10 @@ export default async function HigherPage({
     searchParams,
     readHigherSettings().catch(() => null),
   ]);
-  const mode = query.mode === 'real' ? 'real' : 'practice';
+  const mode =
+    query.practice === '1' || query.mode === 'practice' ? 'practice' : 'real';
+  if (mode === 'practice')
+    await openPracticeWallet(access).catch(() => undefined);
   const view = settings
     ? await higherView(access, mode).catch(() => null)
     : null;
@@ -40,11 +44,11 @@ export default async function HigherPage({
             Practice
           </Link>
           <Link
-            href="/arcade/higher-or-uglier?mode=real"
+            href="/arcade/higher-or-uglier"
             className="button"
             aria-current={mode === 'real' ? 'page' : undefined}
           >
-            Real Credits · Admin
+            Real Credits
           </Link>
           <Link href="/arcade/wallet" className="button">
             Wallet
