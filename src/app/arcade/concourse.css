@@ -413,3 +413,69 @@ body > #main:has(> .ugly-arcade) {
     filter: brightness(1);
   }
 }
+
+.arcade-sound-menu > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 44px;
+  padding-inline: 0.3rem;
+  color: #f9eafb;
+  font: 750 0.78rem/1 var(--font-montserrat, system-ui);
+  list-style: none;
+  white-space: nowrap;
+}
+.arcade-sound-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.arcade-sound-menu[open] > summary,
+.arcade-sound-menu > summary:hover {
+  color: #ffc7e6;
+}
+.arcade-sound-panel {
+  position: absolute;
+  inset-inline-end: var(--side);
+  top: calc(100% + 0.3rem);
+  display: grid;
+  gap: 0.8rem;
+  width: min(15rem, calc(100vw - 2rem));
+  padding: 0.75rem;
+  border: 1px solid #ac739f;
+  border-radius: 0.45rem;
+  background: #21162c;
+  box-shadow: 0 0.45rem 1.2rem #090510aa;
+}
+.arcade-concourse-links .arcade-sound-panel button {
+  min-height: 44px;
+  border: 1px solid #a593b3;
+  border-radius: 0.35rem;
+  background: #332441;
+}
+.arcade-sound-panel label {
+  display: grid;
+  gap: 0.2rem;
+  color: #f9eafb;
+  font-weight: 750;
+}
+.arcade-sound-panel label > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.arcade-sound-panel input {
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  accent-color: #ff9dcc;
+}
+.arcade-sound-panel p {
+  margin: 0;
+  color: #dfc9e0;
+  font-size: 0.75rem;
+}
+@media (max-width: 790px) {
+  .arcade-sound-menu > summary {
+    min-height: 40px;
+    font-size: 0.7rem;
+  }
+}

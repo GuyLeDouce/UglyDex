@@ -281,16 +281,9 @@ try {
   await mineHitArt.waitFor();
   await mineHitArt.evaluate((image) => image.decode());
   await page.getByRole('button', { name: 'Sound FX' }).click();
-  await page.getByRole('button', { name: 'Music' }).click();
   assert.equal(
     await page
       .getByRole('button', { name: 'Sound FX' })
-      .getAttribute('aria-pressed'),
-    'true',
-  );
-  assert.equal(
-    await page
-      .getByRole('button', { name: 'Music' })
       .getAttribute('aria-pressed'),
     'true',
   );

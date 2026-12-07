@@ -3,12 +3,8 @@
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import {
-  Counter,
-  toggleSound,
-  useArcadeSoundAllowed,
-  type Reading,
-} from './arcade-runtime';
+import { Counter, type Reading } from './arcade-runtime';
+import { ArcadeSoundMenu } from './arcade-sound-menu';
 
 const number = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 3 });
 
@@ -22,7 +18,6 @@ export function ArcadeShell({
   const [reading, setReading] = useState<Reading | null>(null);
   const path = usePathname();
   const query = useSearchParams();
-  const sound = useArcadeSoundAllowed();
   const practiceRequested =
     query.get('practice') === '1' ||
     (path === '/arcade/higher-or-uglier' && query.get('mode') === 'practice');
@@ -73,9 +68,7 @@ export function ArcadeShell({
             >
               Help
             </Link>
-            <button type="button" onClick={toggleSound} aria-pressed={sound}>
-              {sound ? 'Sound on' : 'Muted'}
-            </button>
+            <ArcadeSoundMenu />
             <Link href="/">
               UglyDex <span aria-hidden="true">↗</span>
             </Link>
