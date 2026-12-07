@@ -171,8 +171,14 @@ async function callClaimPortal(
     redirect: 'error',
     signal: AbortSignal.timeout(25_000),
   });
-  if (!response.ok || !response.body)
+  if (!response.ok || !response.body) {
+    console.warn(
+      'Claim portal upstream rejected request',
+      action,
+      response.status,
+    );
     throw new Error('CLAIM_PORTAL_UNAVAILABLE');
+  }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let bytes = 0;
@@ -194,13 +200,21 @@ async function callClaimPortal(
 export async function claimPortalQuote(historyBefore?: string) {
   const actor = await claimPortalActor();
   if (!actor?.discordTrackingConsent) return null;
-  return quoteSchema.parse(
+  const quote = quoteSchema.safeParse(
     await callClaimPortal(
       actor,
       'quote',
       historyBefore ? { historyBefore } : undefined,
     ),
   );
+  if (!quote.success) {
+    console.warn(
+      'Claim portal quote response failed validation',
+      quote.error.issues.slice(0, 4).map((issue) => issue.path.join('.')),
+    );
+    throw new Error('CLAIM_PORTAL_UNAVAILABLE');
+  }
+  return quote.data;
 }
 
 export async function claimPortalOperation(
