@@ -82,6 +82,7 @@
             </div>
           </div>
           <div class="playfield">
+            <div class="maw-window" aria-hidden="true"></div>
             <div class="reelbox" id="board" role="img" aria-label="Five reels, four rows"></div>
             <div id="effect" class="nudge-effect" aria-hidden="true" hidden>
               <img id="effectArt" src="${artPath}maw.webp" alt="">

@@ -466,9 +466,19 @@ try {
         .evaluate((cabinet) => cabinet.scrollWidth <= cabinet.clientWidth + 1),
     );
   }
+  assert.equal(await maw.locator('.maw-window').isVisible(), false);
   await capture(maw, 'desktop');
   await maw.setViewportSize({ width: 390, height: 844 });
+  const mawWindow = maw.locator('.maw-window');
+  assert(await mawWindow.isVisible());
+  assert.equal(
+    await mawWindow.evaluate(
+      (element) => getComputedStyle(element, '::after').opacity,
+    ),
+    '0',
+  );
   await capture(maw, 'mobile');
+  const idleReelFrame = await maw.locator('.playfield').boundingBox();
   if (captureDir) await maw.setViewportSize({ width: 1280, height: 900 });
   await maw.getByLabel('Bet size').selectOption('10');
   await maw.evaluate(() => {
@@ -525,9 +535,38 @@ try {
   if (captureDir) {
     await maw.locator('.tile.group-win').first().waitFor();
     await capture(maw, 'active');
-    await maw.locator('.frenzy-active').waitFor({ timeout: 60000 });
-    await maw.locator('#freeLeft').filter({ hasText: '4' }).waitFor();
+    await maw.setViewportSize({ width: 390, height: 844 });
+  }
+  await maw.locator('.frenzy-active').waitFor({ timeout: 60000 });
+  await maw.locator('#freeLeft').filter({ hasText: '4' }).waitFor();
+  assert.equal(
+    await mawWindow.evaluate(
+      (element) => getComputedStyle(element, '::after').opacity,
+    ),
+    '1',
+  );
+  const frenzyReelFrame = await maw.locator('.playfield').boundingBox();
+  assert.equal(frenzyReelFrame.height, idleReelFrame.height);
+  const crownRect = await mawWindow.boundingBox();
+  const reelRect = await maw.locator('#board').boundingBox();
+  assert(crownRect.y + crownRect.height <= reelRect.y + 1);
+  const controlsReachable = await maw.evaluate(() => {
+    const root = document.getElementById('host').shadowRoot;
+    root.querySelector('.marquee').scrollIntoView({ block: 'start' });
+    return ['#board', '#spin', '#skip', '.maw-window'].every((selector) => {
+      const rect = root.querySelector(selector).getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= window.innerHeight;
+    });
+  });
+  assert(controlsReachable);
+  if (captureDir) {
+    await mkdir(captureDir, { recursive: true });
+    await maw.screenshot({
+      path: resolve(captureDir, 'maw-mobile-feeding-frenzy.png'),
+    });
+    await maw.setViewportSize({ width: 1280, height: 900 });
     await capture(maw, 'feeding-frenzy');
+    await maw.setViewportSize({ width: 390, height: 844 });
   }
   await status
     .filter({ hasText: 'Feeding Frenzy complete · Bet 10 · Won 33.3' })
