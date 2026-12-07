@@ -19,6 +19,7 @@ import './trophy-cards.css';
 import { currentSession } from '@/server/auth';
 import { db } from '@/server/db';
 import { arcadeAccess } from '@/server/arcade-bridge';
+import { claimPortalActor } from '@/server/claim-portal';
 import { SiteHeader } from '@/components/site-header';
 const montserrat = Montserrat({
   subsets: ['latin'],
@@ -65,6 +66,9 @@ export default async function RootLayout({
       arcade = !!(await arcadeAccess());
     }
   } catch {}
+  const claimPortal = await claimPortalActor()
+    .then(Boolean)
+    .catch(() => false);
   return (
     <html lang="en" className={`${montserrat.variable} ${lilitaOne.variable}`}>
       <body>
@@ -89,7 +93,12 @@ export default async function RootLayout({
             </a>
           </nav>
         )}
-        <SiteHeader slug={slug} isPublic={isPublic} arcade={arcade} />
+        <SiteHeader
+          slug={slug}
+          isPublic={isPublic}
+          arcade={arcade}
+          claimPortal={claimPortal}
+        />
         <main id="main">{children}</main>
         <footer>
           <span>UGLY LABS · BEAUTIFULLY MALFORMED</span>

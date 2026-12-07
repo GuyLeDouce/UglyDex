@@ -1,0 +1,212 @@
+import 'server-only';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { cache } from 'react';
+import { z } from 'zod';
+import { adminActor } from './admin';
+import { currentSession } from './auth';
+import { db } from './db';
+
+export const claimPortalActor = cache(async () => {
+  if (process.env.CHARM_CLAIM_PORTAL_ENABLED !== '1') return null;
+  const session = await currentSession();
+  if (session?.authMethod !== 'DISCORD_OAUTH') return null;
+  if ((await adminActor()) !== `collector:${session.collectorId}`) return null;
+  const profile = await db().collector.findUnique({
+    where: { id: session.collectorId },
+    select: {
+      id: true,
+      displayName: true,
+      avatar: true,
+      discordTrackingConsent: true,
+      identities: {
+        where: { provider: 'DISCORD', authenticatedAt: { not: null } },
+        select: { externalId: true, username: true },
+      },
+    },
+  });
+  if (!profile || profile.identities.length !== 1) return null;
+  return { ...profile, discord: profile.identities[0] };
+});
+
+const nftSchema = z.object({
+  chain: z.string().min(1).max(32),
+  collectionName: z.string().max(160),
+  contractAddress: z.string().regex(/^0x[a-f0-9]{40}$/),
+  tokenId: z.string().regex(/^\d{1,78}$/),
+  unitValue: z.number().positive(),
+  elapsedMs: z.number().nonnegative(),
+  claimableAmount: z.number().nonnegative(),
+  rewardStartAt: z.string().datetime(),
+  lastClaimedAt: z.string().datetime().nullable(),
+});
+
+const quoteSchema = z
+  .object({
+    quotedAt: z.string().datetime(),
+    walletCount: z.number().int().nonnegative(),
+    payoutConfigured: z.boolean(),
+    dailyRate: z.number().nonnegative(),
+    webClaimsEnabled: z.boolean(),
+    confirmation: z
+      .string()
+      .regex(/^\d{13}\.[a-f0-9]{64}\.[a-f0-9]{64}$/)
+      .nullable(),
+    payoutType: z.enum(['per_nft', 'per_up']),
+    payoutAmount: z.number().nonnegative(),
+    pointsLabel: z.string().max(100),
+    totalNfts: z.number().int().nonnegative(),
+    totalUnits: z.number().nonnegative(),
+    baseAmount: z.number().int().nonnegative(),
+    unverifiedPenaltyAmount: z.number().int().nonnegative(),
+    claimableAmount: z.number().int().nonnegative(),
+    partialScoring: z.boolean(),
+    collections: z
+      .array(
+        z.object({
+          key: z.string(),
+          name: z.string().max(160),
+          count: z.number().int().positive(),
+          units: z.number().nonnegative(),
+          dailyRate: z.number().nonnegative(),
+          accrued: z.number().nonnegative(),
+        }),
+      )
+      .max(7500),
+    nfts: z.array(nftSchema).max(7500),
+    history: z
+      .array(
+        z.object({
+          id: z.string().regex(/^\d+$/),
+          amount: z.string().regex(/^\d+(\.\d+)?$/),
+          nftCount: z.number().int().nonnegative(),
+          date: z.string().datetime(),
+          source: z.enum(['discord', 'uglydex']).nullable(),
+          receipt: z
+            .string()
+            .regex(/^https:\/\/discord\.com\/channels\/\d+\/\d+\/\d+$/)
+            .nullable(),
+        }),
+      )
+      .max(50),
+    hasOlderHistory: z.boolean(),
+  })
+  .refine((value) => value.nfts.length === value.totalNfts);
+
+export const claimOperationInput = z
+  .object({
+    requestId: z.string().uuid(),
+    confirmed: z
+      .string()
+      .regex(/^\d{13}\.[a-f0-9]{64}\.[a-f0-9]{64}$/)
+      .optional(),
+  })
+  .strict();
+
+const operationSchema = z
+  .object({
+    status: z.enum([
+      'disabled',
+      'connection_required',
+      'invalid',
+      'refresh',
+      'unavailable',
+      'empty',
+      'conflict',
+      'reserved',
+      'processing',
+      'reconciliation',
+      'paid',
+      'completed',
+      'failed',
+    ]),
+    id: z.string().uuid().optional(),
+    amount: z.number().int().positive().optional(),
+    nftCount: z.number().int().positive().optional(),
+    date: z.string().datetime().optional(),
+  })
+  .nullable();
+
+async function callClaimPortal(
+  actor: NonNullable<Awaited<ReturnType<typeof claimPortalActor>>>,
+  action: 'quote' | 'execute' | 'status',
+  options?: z.infer<typeof claimOperationInput> | { historyBefore: string },
+) {
+  const url = new URL(process.env.CHARM_CLAIM_INTERNAL_URL ?? '');
+  const secret = process.env.CHARM_CLAIM_SHARED_SECRET ?? '';
+  if (
+    url.protocol !== 'http:' ||
+    url.hostname !== 'uglybot.railway.internal' ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash ||
+    url.username ||
+    url.password ||
+    secret.length < 32
+  )
+    throw new Error('CLAIM_PORTAL_UNAVAILABLE');
+
+  const path = `/internal/claims/${action}`;
+  const body = JSON.stringify({
+    discordId: actor.discord.externalId,
+    ...options,
+  });
+  const timestamp = String(Date.now());
+  const nonce = randomBytes(24).toString('hex');
+  const hash = createHash('sha256').update(body).digest('hex');
+  const signature = createHmac('sha256', secret)
+    .update(
+      ['uglybot-claim-v1', 'POST', path, timestamp, nonce, hash].join('\n'),
+    )
+    .digest('hex');
+  const response = await fetch(new URL(path, url), {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-claim-timestamp': timestamp,
+      'x-claim-nonce': nonce,
+      'x-claim-signature': signature,
+    },
+    body,
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(25_000),
+  });
+  if (!response.ok || !response.body)
+    throw new Error('CLAIM_PORTAL_UNAVAILABLE');
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  try {
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      bytes += part.value.byteLength;
+      if (bytes > 2 * 1024 * 1024) throw new Error('CLAIM_PORTAL_UNAVAILABLE');
+      chunks.push(part.value);
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+}
+
+export async function claimPortalQuote(historyBefore?: string) {
+  const actor = await claimPortalActor();
+  if (!actor?.discordTrackingConsent) return null;
+  return quoteSchema.parse(
+    await callClaimPortal(
+      actor,
+      'quote',
+      historyBefore ? { historyBefore } : undefined,
+    ),
+  );
+}
+
+export async function claimPortalOperation(
+  actor: NonNullable<Awaited<ReturnType<typeof claimPortalActor>>>,
+  action: 'execute' | 'status',
+  options: z.infer<typeof claimOperationInput>,
+) {
+  return operationSchema.parse(await callClaimPortal(actor, action, options));
+}

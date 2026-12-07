@@ -16,10 +16,12 @@ function NavigationLinks({
   slug,
   isPublic,
   arcade,
+  claimPortal,
 }: {
   slug: string | null;
   isPublic: boolean;
   arcade: boolean;
+  claimPortal: boolean;
 }) {
   return (
     <>
@@ -49,6 +51,11 @@ function NavigationLinks({
       <Link href="/squigs">Explore Squigs</Link>
       <Link href="/editions">Customs</Link>
       <Link href="/collectors">Top Collectors</Link>
+      {claimPortal && (
+        <Link href="/claim" prefetch={false}>
+          Claim $CHARM
+        </Link>
+      )}
       {arcade && <Link href="/arcade">Arcade</Link>}
       {slug ? (
         <>
@@ -77,10 +84,12 @@ export function SiteHeader({
   slug,
   isPublic,
   arcade = false,
+  claimPortal = false,
 }: {
   slug: string | null;
   isPublic: boolean;
   arcade?: boolean;
+  claimPortal?: boolean;
 }) {
   return (
     <header
@@ -116,7 +125,12 @@ export function SiteHeader({
         />
       </Link>
       <nav className="primary-nav" aria-label="Primary navigation">
-        <NavigationLinks slug={slug} isPublic={isPublic} arcade={arcade} />
+        <NavigationLinks
+          slug={slug}
+          isPublic={isPublic}
+          arcade={arcade}
+          claimPortal={claimPortal}
+        />
       </nav>
       {slug && (
         <form
@@ -142,7 +156,12 @@ export function SiteHeader({
           </span>
         </summary>
         <nav aria-label="Mobile navigation">
-          <NavigationLinks slug={slug} isPublic={isPublic} arcade={arcade} />
+          <NavigationLinks
+            slug={slug}
+            isPublic={isPublic}
+            arcade={arcade}
+            claimPortal={claimPortal}
+          />
           {!slug && (
             <Link className="button primary" href="/connect">
               Sign in
