@@ -1,3 +1,4 @@
+import { arcadeCanUseRealCredits } from '@/server/arcade-bridge';
 import '../arcade.css';
 import './portal-hunt.css';
 import type { Metadata } from 'next';
@@ -17,7 +18,7 @@ export default async function SquigPortalHuntPage({
 }) {
   const access = await requireArcade();
   const mode =
-    access.practiceId || (await searchParams).practice === '1'
+    !arcadeCanUseRealCredits(access) || (await searchParams).practice === '1'
       ? 'practice'
       : 'real';
   if (mode === 'practice')
@@ -38,7 +39,7 @@ export default async function SquigPortalHuntPage({
           </div>
         </div>
         <nav aria-label="Portal Hunt mode" className="mine-modes">
-          {!access.practiceId && (
+          {arcadeCanUseRealCredits(access) && (
             <Link
               aria-current={mode === 'real' ? 'page' : undefined}
               className="button"

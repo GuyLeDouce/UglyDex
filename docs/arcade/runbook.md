@@ -159,10 +159,8 @@ Production defaults to the owner preview. Keep `ARCADE_HOLDERS_ENABLED` and
 - Both holder checks use live Ethereum balances for active, wallet-signed
   addresses. A wallet link entered through support or observed in the public
   index does not prove wallet control for this rollout.
-- Real Credits, the CHARM exchange, reserve settings and treasury diagnostics
-  remain owner-only. The current payout backing and deposit reconciliation
-  belong to the single owner wallet. A holder Real Credits launch needs a
-  separate, shared allocation and settlement design before activation.
+- Real Credits and the CHARM exchange have an independent holder switch.
+  Reserve settings and treasury diagnostics require owner access.
 
 To validate, use an isolated environment with a funded holder wallet, a
 historical holder without a current Squig, and a signed-out session. Check nav,
@@ -171,3 +169,29 @@ status identity. In production, keep the holder switches off until expressly
 approved. For rollback, set the two UglyDex holder flags to `0`, then revoke
 holder claim access on UglyBot. Leave existing owner preview and Discord claim
 settings in place.
+
+### Real Credits for holders
+
+Configure the host-approved shared cap with `ARCADE_HOLDER_RESERVE_CHARM`.
+This caps the portion of holder backing that is funded by the treasury.
+Confirmed holder deposits increase both the treasury balance and the credit
+liability by the same amount. Existing owner and quiz backing are included in
+the treasury coverage check. Credit allocations are serialized in PostgreSQL.
+Set the cap while holder Real Credits is disabled and check
+`arcade.holder_reserve_readiness` in the web startup logs. A new rollout
+requires `covered`.
+
+Set `ARCADE_REAL_HOLDERS_ENABLED=1` to allow a holder with a verified Discord
+session, tracking consent and a resolved DRIP account to buy Real Credits.
+The existing owner-pilot, paid-quiz, exchange and treasury top-up configuration
+still applies. Both exchange directions use the existing 1:1 whole-credit
+rate and preserve fractional credits. The cashier opens empty holder wallets
+on the first authorized purchase. Wallet settings provides a sell-only route
+for an existing holder wallet when holder access is no longer available.
+
+Only one exchange may be active against the shared treasury at a time.
+A holder transfer needs both a validated provider response and matching
+balance changes for automatic settlement. An uncertain transfer stays on
+hold. An owner can review it through the authenticated exchange endpoint
+using the holder's displayed operation reference and independently verified
+DRIP transaction receipt. Keep uncertain operations on hold until resolved.

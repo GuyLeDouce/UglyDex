@@ -1,3 +1,4 @@
+import { arcadeCanUseRealCredits } from '@/server/arcade-bridge';
 import Link from 'next/link';
 import { ArcadeCreditReading } from '@/components/arcade-runtime';
 import { requireArcade } from '@/server/arcade-page';
@@ -18,7 +19,7 @@ export default async function ArcadeRecordsPage({
 }) {
   const access = await requireArcade();
   const mode =
-    access.practiceId || (await searchParams).practice === '1'
+    !arcadeCanUseRealCredits(access) || (await searchParams).practice === '1'
       ? 'practice'
       : 'real';
   const [higher, hunt, legacy, realWallet, practiceWallet, exchange] =
@@ -120,7 +121,7 @@ export default async function ArcadeRecordsPage({
         </div>
       </section>
       <nav className="arcade-controls" aria-label="Records mode">
-        {!access.practiceId && (
+        {arcadeCanUseRealCredits(access) && (
           <Link
             className="button"
             href="/arcade/records"

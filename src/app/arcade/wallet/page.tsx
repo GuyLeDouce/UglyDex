@@ -1,3 +1,5 @@
+import { arcadeCanUseRealCredits } from '@/server/arcade-bridge';
+import Link from 'next/link';
 import '../arcade.css';
 import Image from 'next/image';
 import { requireArcade } from '@/server/arcade-page';
@@ -28,7 +30,7 @@ export default async function Page() {
           <p className="arcade-kicker">Ugly Labs credit exchange</p>
           <h1>Arcade cashier</h1>
           <p>
-            {access.practiceId
+            {!arcadeCanUseRealCredits(access)
               ? 'Check your Practice balance and review recent activity.'
               : 'Exchange $CHARM and Real Credits, check your Practice balance, and review recent activity.'}
           </p>
@@ -41,6 +43,25 @@ export default async function Page() {
         />
       </section>
       {exchange && <ArcadeMawExchange initial={exchange} />}
+      {!exchange &&
+        access.practiceId &&
+        process.env.ARCADE_REAL_HOLDERS_ENABLED === '1' && (
+          <section className="panel">
+            <h2>Connect your Arcade wallet</h2>
+            <p>
+              Real Credits use your verified Discord account and linked DRIP
+              balance.
+            </p>
+            {!access.discordId && (
+              <form method="post" action="/api/auth/discord">
+                <button className="button" type="submit">
+                  Continue with Discord
+                </button>
+              </form>
+            )}
+            <Link href="/settings/wallets">Manage connections</Link>
+          </section>
+        )}
       {drip && <ArcadeLiveCharm initial={drip} />}
       <ArcadePracticeWallet initial={practice} showCounter={!exchange} />
     </div>

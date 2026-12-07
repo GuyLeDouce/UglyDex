@@ -1,3 +1,4 @@
+import { arcadeCanUseRealCredits } from '@/server/arcade-bridge';
 import { arcadeApiGuard, arcadeJson } from '@/server/arcade-http';
 import { jsonBody } from '@/server/http';
 import { mawPilotRoundInput } from '@/domain/arcade-maw-pilot';
@@ -11,8 +12,10 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function GET(request: Request) {
-  const access = await arcadeApiGuard(request, false, 'owner');
+  const access = await arcadeApiGuard(request, false);
   if (access instanceof Response) return access;
+  if (!arcadeCanUseRealCredits(access))
+    return arcadeJson({ error: 'Not found' }, 404);
   try {
     const wallet = await mawPilotView(access);
     return wallet
@@ -24,8 +27,10 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const access = await arcadeApiGuard(request, true, 'owner');
+  const access = await arcadeApiGuard(request, true);
   if (access instanceof Response) return access;
+  if (!arcadeCanUseRealCredits(access))
+    return arcadeJson({ error: 'Not found' }, 404);
   let input;
   try {
     input = mawPilotRoundInput.parse(await jsonBody(request, 512));

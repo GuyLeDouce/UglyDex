@@ -11,6 +11,7 @@ import { resolve } from 'node:path';
 import { mkdir, rm } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 import { integrationEnv } from '../src/integrations/registry';
 
 const root = resolve('.data', 'arcade-ledger-' + randomUUID());
@@ -524,6 +525,7 @@ try {
     const uglyBotDiscord = '987654321098765432';
     let treasuryDiscord = uglyBotDiscord;
     let treasuryLookupId = treasury;
+    let exchangeMember = member;
     let remoteOwner = 90;
     let remoteTreasury = 22230;
     let writes = 0;
@@ -551,7 +553,7 @@ try {
         return Response.json({
           data: [
             {
-              id: member,
+              id: exchangeMember,
               balances: [
                 { currencyId: currency, balance: String(remoteOwner) },
               ],
@@ -570,7 +572,7 @@ try {
       const { amount, recipientId, currencyId } = JSON.parse(
         String(init?.body),
       );
-      const senderId = recipientId === treasury ? member : treasury;
+      const senderId = recipientId === treasury ? exchangeMember : treasury;
       assert.equal(
         url,
         `https://api.drip.re/api/v1/realms/${realm}/members/${senderId}/transfer`,
@@ -754,7 +756,7 @@ try {
       await refillBudget();
       await assert.rejects(
         applyQuizCredits(pilotAccess, enter),
-        /separate quiz reserve/,
+        /treasury cannot cover this payout/,
       );
       assert.equal(await db().arcadeQuizReserve.count(), 0);
       remoteTreasury += 30;
@@ -882,7 +884,7 @@ try {
       await refillBudget();
       await assert.rejects(
         applyQuizCredits(pilotAccess, highBet),
-        /separate quiz reserve/,
+        /treasury cannot cover this payout/,
       );
       assert.equal((await quizCreditsView(pilotAccess))?.balanceUnits, 10_500);
       remoteTreasury = 999_996_819_367;
@@ -1648,6 +1650,106 @@ try {
         'Higher or Uglier settlement, proof, privacy and both wallets: PASS',
       );
       console.log('InSquigniation Real Credits PostgreSQL fixture: PASS');
+      const { openHolderRealWallet } =
+        await import('../src/server/arcade-maw-pilot');
+      const { assertArcadeCoverage, arcadeLiabilities } =
+        await import('../src/server/arcade-treasury');
+      const holderAccesses = [];
+      for (const [index, holderMember] of [
+        '4'.repeat(24),
+        '5'.repeat(24),
+      ].entries()) {
+        const holder = await db().collector.create({
+          data: {
+            slug: 'arcade-holder-fixture-' + index,
+            discordTrackingConsent: true,
+          },
+        });
+        await db().dripIdentity.create({
+          data: {
+            collectorId: holder.id,
+            realmId: realm,
+            dripMemberId: holderMember,
+            status: 'RESOLVED',
+          },
+        });
+        holderAccesses.push({
+          collectorId: holder.id,
+          discordId: '55555555555555555' + index,
+          practiceId: 'fixture-holder-' + index,
+        });
+      }
+      const [first, other] = holderAccesses;
+      const [firstWallet, otherWallet] = await Promise.all(
+        holderAccesses.map(openHolderRealWallet),
+      );
+      assert.equal(firstWallet?.backingUnits, 0n);
+      assert.equal(otherWallet?.units, 0n);
+      assert.equal((await mawExchangeView(first))?.balanceUnits, 0);
+      exchangeMember = firstWallet!.memberId;
+      remoteOwner = 100;
+      remoteTreasury = 20_000_000;
+      providerReply = 'confirmed';
+      await refillBudget();
+      const firstBuy = request('BUY');
+      await applyMawExchange(first, firstBuy);
+      await assert.rejects(
+        applyMawExchange(other, request('BUY')),
+        /treasury.*settling/i,
+      );
+      const providerWrites = writes;
+      await refillBudget();
+      const firstAdvance = advanceMawExchange(first);
+      for (let pass = 0; pass < 15; pass++) {
+        await delay(50);
+        await refillBudget();
+      }
+      await firstAdvance;
+      assert.equal(writes, providerWrites + 1);
+      assert.equal((await mawExchangeView(first))?.balanceUnits, 100);
+      assert.equal((await mawExchangeView(other))?.balanceUnits, 0);
+      assert.equal(
+        (await arcadeLiabilities(db(), firstWallet!)).deposits,
+        100n,
+      );
+      await assert.rejects(
+        db().$transaction((tx) =>
+          assertArcadeCoverage(
+            tx,
+            firstWallet!,
+            101n,
+            BigInt(remoteTreasury) * 10n ** 18n,
+            100n,
+          ),
+        ),
+        /holder Arcade payout reserve/,
+      );
+      await assert.rejects(
+        applyMawExchange(first, {
+          action: 'reconcile',
+          id: firstBuy.id,
+          transactionId: 'e'.repeat(24),
+          reviewed: true,
+        }),
+        /review unavailable/,
+      );
+      const withdrawal = { ...first, practiceId: 'withdrawal' };
+      await assert.rejects(
+        applyMawExchange(withdrawal, request('BUY')),
+        /require Arcade access/,
+      );
+      const sale = request('SELL');
+      await refillBudget();
+      await applyMawExchange(withdrawal, sale);
+      await refillBudget();
+      await advanceMawExchange(withdrawal);
+      assert.equal(writes, providerWrites + 2);
+      assert.equal(remoteOwner, 100);
+      assert.equal((await mawExchangeView(first))?.balanceUnits, 0);
+      assert.equal((await arcadeLiabilities(db(), firstWallet!)).deposits, 0n);
+      console.log(
+        'Holder Arcade wallet isolation, reserve cap and exchange settlement: PASS',
+      );
     } finally {
       globalThis.fetch = originalFetch;
     }

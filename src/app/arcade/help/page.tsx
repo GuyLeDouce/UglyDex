@@ -1,3 +1,4 @@
+import { arcadeCanUseRealCredits } from '@/server/arcade-bridge';
 import Link from 'next/link';
 import { requireArcade } from '@/server/arcade-page';
 
@@ -18,7 +19,7 @@ export default async function ArcadeHelpPage() {
           Credits and it replenishes to 1,000 when the balance drops below 10.
           Practice Credits cannot be exchanged.
         </p>
-        {!access.practiceId && (
+        {arcadeCanUseRealCredits(access) && (
           <p>
             Real Credits use your Arcade wallet. You can exchange whole Credits
             and $CHARM at the <Link href="/arcade/wallet">cashier</Link>. Both

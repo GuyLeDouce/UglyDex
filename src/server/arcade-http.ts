@@ -2,6 +2,7 @@ import 'server-only';
 import { requireOrigin, rateLimit } from './auth';
 import {
   arcadeAccess,
+  arcadeWithdrawalAccess,
   arcadeAdminAccess,
   callArcade,
   type ArcadeAccess,
@@ -17,10 +18,18 @@ export const arcadeJson = (body: unknown, status = 200) =>
 export async function arcadeApiGuard(
   request: Request,
   mutating: boolean,
-  scope: 'player' | 'owner' = 'player',
+  scope: 'player' | 'owner' | 'exchange' = 'player',
 ): Promise<ArcadeAccess | Response> {
   const access = await (
-    scope === 'owner' ? arcadeAdminAccess() : arcadeAccess()
+    scope === 'owner'
+      ? arcadeAdminAccess()
+      : scope === 'exchange'
+        ? arcadeAccess().then((access) =>
+            access && (!access.practiceId || access.discordId)
+              ? access
+              : arcadeWithdrawalAccess(),
+          )
+        : arcadeAccess()
   ).catch(() => null);
   if (!access) return arcadeJson({ error: 'Not found' }, 404);
   if (mutating) {

@@ -1,3 +1,4 @@
+import { arcadeCanUseRealCredits } from '@/server/arcade-bridge';
 import '../arcade.css';
 import './higher.css';
 import Link from 'next/link';
@@ -21,7 +22,9 @@ export default async function HigherPage({
     readHigherSettings().catch(() => null),
   ]);
   const mode =
-    access.practiceId || query.practice === '1' || query.mode === 'practice'
+    !arcadeCanUseRealCredits(access) ||
+    query.practice === '1' ||
+    query.mode === 'practice'
       ? 'practice'
       : 'real';
   if (mode === 'practice')
@@ -49,7 +52,7 @@ export default async function HigherPage({
           >
             Practice
           </Link>
-          {!access.practiceId && (
+          {arcadeCanUseRealCredits(access) && (
             <Link
               href="/arcade/higher-or-uglier"
               className="button"

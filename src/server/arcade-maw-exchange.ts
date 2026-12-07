@@ -15,17 +15,29 @@ import type {
   Prisma,
 } from '@/generated/prisma/client';
 import { DRIP_BASE, parseDripJson, rateHeaders } from '@/integrations/drip';
-import { readCapped, type ArcadeAccess } from './arcade-bridge';
+import {
+  arcadeCanUseRealCredits,
+  readCapped,
+  type ArcadeAccess,
+} from './arcade-bridge';
 import { db } from './db';
 import { assertDeploymentBinding } from './deployment';
 import { dripConfig } from './drip-sync';
-import { charmAtoms, readArcadeBalances } from './arcade-treasury';
+import {
+  arcadeLiabilities,
+  charmAtoms,
+  isHolderWallet,
+  openTreasuryExchange,
+  readArcadeBalances,
+} from './arcade-treasury';
 import { launchContext } from './launch';
 import {
   activeHigherRound,
   activeMinefieldRound,
   activeQuizRun,
   boundWallet,
+  holderWalletSetup,
+  openHolderRealWallet,
   lockMawWallet,
   MawPilotError,
   pendingMawExchange,
@@ -211,11 +223,26 @@ export async function mawExchangeView(
   access: ArcadeAccess,
 ): Promise<MawExchangeView | null> {
   const config = pilotConfig();
-  if (!config) return null;
+  if (!config || !arcadeCanUseRealCredits(access)) return null;
+  const setup = await holderWalletSetup(access);
   return db().$transaction(
     async (tx) => {
       const wallet = await boundWallet(tx, access, config);
-      if (!wallet) return null;
+      if (!wallet) {
+        const hasWallet = await tx.arcadeMawPilotWallet.findUnique({
+          where: { ownerId: access.discordId },
+          select: { ownerId: true },
+        });
+        return setup && !hasWallet
+          ? {
+              balanceUnits: 0,
+              available: !!exchangeKey(),
+              pending: null,
+              latest: null,
+              activity: [],
+            }
+          : null;
+      }
       const [pending, latest, activity] = await Promise.all([
         pendingMawExchange(tx, access.discordId),
         tx.arcadeMawExchange.findFirst({
@@ -292,17 +319,19 @@ async function queueExchange(
       );
     return { operation: receipt(existing) };
   }
+  if (access.practiceId === 'withdrawal' && command.direction !== 'SELL')
+    throw new MawPilotError(404, 'Credit purchases require Arcade access.');
+  if (access.practiceId && command.direction === 'BUY')
+    await openHolderRealWallet(access);
   const wallet = await boundExchangeWallet(store, access);
   validateCapacity(wallet, command.direction, command.amount);
   if (await pendingMawExchange(store, access.discordId))
     throw new MawPilotError(409, 'Resolve the pending exchange first.');
-  const [quiz, reserve, minefield, higher] = await Promise.all([
+  const [quiz, minefield, higher, totals] = await Promise.all([
     activeQuizRun(store, access.discordId),
-    store.arcadeQuizReserve.findUnique({
-      where: { ownerId: access.discordId },
-    }),
     activeMinefieldRound(store, access.discordId),
     activeHigherRound(store, access.discordId),
+    arcadeLiabilities(store, wallet),
   ]);
   if (higher)
     throw new MawPilotError(
@@ -319,11 +348,13 @@ async function queueExchange(
       409,
       'Finish your Real Credits quiz before exchanging credits.',
     );
+  if (await openTreasuryExchange(store, wallet))
+    throw new MawPilotError(
+      409,
+      'The treasury is settling another CHARM exchange. Try again shortly.',
+    );
   const balances = await readArcadeBalances(wallet);
-  if (
-    charmAtoms(balances.treasury) <
-    (wallet.backingUnits + (reserve?.units ?? 0n)) * 10n ** 16n
-  )
+  if (charmAtoms(balances.treasury) < totals.backing * 10n ** 16n)
     throw new MawPilotError(
       409,
       'The DRIP treasury has less CHARM than the cabinet backing.',
@@ -343,6 +374,8 @@ async function queueExchange(
     if (
       current.revision !== wallet.revision ||
       current.memberId !== wallet.memberId ||
+      (await openTreasuryExchange(tx, current)) ||
+      (await arcadeLiabilities(tx, current)).revision !== totals.revision ||
       (await pendingMawExchange(tx, access.discordId)) ||
       (await activeQuizRun(tx, access.discordId)) ||
       (await activeMinefieldRound(tx, access.discordId)) ||
@@ -614,6 +647,7 @@ async function verifyExchange(
     });
     const legacyReview = isLegacyReview(saved);
     if (saved.status !== 'ARMED' && !legacyReview) return true;
+    if (isHolderWallet(wallet) && (!matches || !saved.responseId)) return false;
     if (!matches) {
       // The earlier checkout already armed this transfer. Record that original
       // authorization after the migration's recheck, even if it still needs review.
@@ -774,17 +808,46 @@ async function reconcileExchange(
   });
 }
 
+async function exchangeReviewAccess(access: ArcadeAccess, id: string) {
+  if (access.practiceId)
+    throw new MawPilotError(404, 'Exchange review unavailable.');
+  const operation = await db().arcadeMawExchange.findUnique({
+    where: { id },
+    select: { ownerId: true, wallet: { select: { fundingReference: true } } },
+  });
+  if (!operation || operation.ownerId === access.discordId) return access;
+  if (!isHolderWallet(operation.wallet))
+    throw new MawPilotError(404, 'Exchange review unavailable.');
+  const identity = await db().externalIdentity.findUnique({
+    where: {
+      provider_externalId: {
+        provider: 'DISCORD',
+        externalId: operation.ownerId,
+      },
+    },
+    select: { collectorId: true, authenticatedAt: true },
+  });
+  if (!identity?.authenticatedAt)
+    throw new MawPilotError(409, 'The holder account needs identity review.');
+  return {
+    discordId: operation.ownerId,
+    collectorId: identity.collectorId,
+    practiceId: 'operator-review',
+  };
+}
+
 export async function applyMawExchange(
   access: ArcadeAccess,
   command: MawExchangeCommand,
 ) {
   await assertDeploymentBinding();
-  if (command.action === 'reconcile')
+  if (command.action === 'reconcile') {
     return reconcileExchange(
-      access,
+      await exchangeReviewAccess(access, command.id),
       command.id,
       command.transactionId.toLowerCase(),
     );
+  }
   const key = exchangeKey();
   if (!key) throw new MawPilotError(404, 'CHARM exchange unavailable.');
   const deadline = Date.now() + 35_000;

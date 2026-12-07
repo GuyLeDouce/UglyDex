@@ -1,3 +1,4 @@
+import { arcadeCanUseRealCredits } from '@/server/arcade-bridge';
 import { minefieldCommand, minefieldMode } from '@/domain/arcade-minefield';
 import { arcadeApiGuard, arcadeJson } from '@/server/arcade-http';
 import { MawPilotError } from '@/server/arcade-maw-pilot';
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
     new URL(request.url).searchParams.get('mode') ?? 'real',
   );
   if (!mode.success) return arcadeJson({ error: 'Invalid mode.' }, 400);
-  if (access.practiceId && mode.data !== 'practice')
+  if (!arcadeCanUseRealCredits(access) && mode.data !== 'practice')
     return arcadeJson({ error: 'Not found' }, 404);
   try {
     return arcadeJson(await minefieldView(access, mode.data));
