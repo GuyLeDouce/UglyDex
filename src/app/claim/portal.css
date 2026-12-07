@@ -1,0 +1,264 @@
+.claim-portal {
+  --claim-gold: #f3d68d;
+  --claim-muted: #c2b9a6;
+  --claim-edge: #4b483a;
+  display: grid;
+  gap: 1.25rem;
+  width: min(100% - 2rem, 74rem);
+  margin: 2rem auto 4rem;
+}
+.claim-chamber {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--claim-edge);
+  border-radius: 1.5rem;
+  background: radial-gradient(
+    ellipse at 76% 47%,
+    #343222 0%,
+    #191d16 37%,
+    #12150f 72%
+  );
+}
+.claim-console {
+  z-index: 1;
+  padding: clamp(1.25rem, 5vw, 4rem);
+}
+.claim-kicker {
+  margin: 0 0 0.4rem;
+  color: var(--claim-muted);
+  font-size: 0.73rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+.claim-console h1 {
+  margin: 0;
+  font-size: clamp(1.65rem, 4vw, 3.4rem);
+  line-height: 1.05;
+}
+.claim-total {
+  display: grid;
+  justify-items: start;
+  margin-top: 1.7rem;
+  color: var(--claim-gold);
+}
+.claim-total span {
+  font-weight: 750;
+}
+.claim-total strong {
+  font-size: clamp(2.65rem, 7vw, 5.8rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.claim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+.claim-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--claim-edge);
+  border-radius: 0.55rem;
+}
+.claim-actions a:hover,
+.claim-actions a[aria-current] {
+  border-color: var(--claim-gold);
+  color: var(--claim-gold);
+}
+.claim-apparatus {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-height: 13rem;
+  background: repeating-radial-gradient(
+    circle at center,
+    transparent 0 35px,
+    #f3d68d13 36px 37px
+  );
+  mask-image: radial-gradient(ellipse, black 42%, transparent 76%);
+}
+.claim-lens {
+  display: grid;
+  place-items: center;
+  width: clamp(8rem, 20vw, 14rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--claim-gold);
+  box-shadow:
+    0 0 0 0.8rem #f3d68d20,
+    0 0 0 2.2rem #181e15,
+    0 0 0 2.3rem #f3d68d55,
+    0 0 5rem 2rem #d8ac4944;
+  background: radial-gradient(circle at center, #564628, #171c14 73%);
+  color: var(--claim-gold);
+  font-size: 5rem;
+}
+.claim-lens .avatar-image {
+  position: relative;
+  width: 80%;
+  height: 80%;
+  overflow: hidden;
+  border-radius: 50%;
+}
+.claim-lens img {
+  object-fit: cover;
+}
+.claim-section {
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--claim-edge);
+  border-radius: 1rem;
+  background: var(--panel);
+}
+.claim-section h2,
+.claim-section h3 {
+  margin: 0;
+}
+.claim-section summary {
+  cursor: pointer;
+  font-weight: 750;
+  min-height: 44px;
+  align-content: center;
+}
+.claim-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.claim-section-heading .claim-actions {
+  margin: 0;
+}
+.claim-specimens {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+  gap: 0.7rem;
+}
+.claim-specimens article {
+  overflow: hidden;
+  border: 1px solid var(--claim-edge);
+  border-radius: 0.65rem;
+  background: #141711;
+  min-width: 0;
+}
+.claim-specimens article > div:last-child {
+  padding: 0.65rem;
+  overflow-wrap: anywhere;
+}
+.claim-specimens article p,
+.claim-specimens article small {
+  margin: 0;
+  display: block;
+}
+.claim-specimens article small,
+.claim-history time {
+  color: var(--claim-muted);
+}
+.claim-specimens .artwork {
+  aspect-ratio: 1;
+  position: relative;
+}
+.claim-specimens .artwork img {
+  object-fit: cover;
+}
+.claim-facts {
+  display: grid;
+  gap: 0.3rem;
+}
+.claim-facts div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.claim-facts dd {
+  margin: 0;
+  color: var(--claim-gold);
+}
+.claim-history {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.claim-history li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--claim-edge);
+}
+.claim-history a {
+  text-decoration: underline;
+}
+.claim-pages {
+  justify-content: center;
+}
+@media (max-width: 640px) {
+  .claim-portal {
+    margin-top: 0.75rem;
+  }
+  .claim-chamber {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .claim-apparatus {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  .claim-specimens {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.claim-actions button {
+  min-height: 44px;
+  padding: 0.45rem 0.8rem;
+  background: #22251b;
+  color: var(--ink);
+  border: 1px solid var(--claim-edge);
+  border-radius: 0.55rem;
+}
+.claim-actions .claim-submit {
+  background: var(--claim-gold);
+  color: #19160d;
+  font-weight: 800;
+}
+.claim-dialog {
+  color: var(--ink);
+  background: #1a1e16;
+  border: 1px solid var(--claim-edge);
+  border-radius: 1rem;
+  padding: 1.4rem;
+  width: min(29rem, calc(100% - 2rem));
+  margin: auto;
+}
+.claim-dialog::backdrop {
+  background: #0b0d0bc9;
+}
+.claim-operation {
+  overflow-wrap: anywhere;
+}
+.claim-celebration {
+  color: var(--claim-gold);
+  animation: claim-receipt-in 650ms ease-out both;
+}
+@keyframes claim-receipt-in {
+  from {
+    opacity: 0.2;
+    transform: translateY(0.4rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .claim-celebration {
+    animation: none;
+  }
+}
