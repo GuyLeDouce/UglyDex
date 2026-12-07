@@ -2,11 +2,7 @@ import 'server-only';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { z } from 'zod';
 import squigCatalog from '../../data/squigs.json';
-import type {
-  ArcadeMinefieldRound,
-  ArcadeMawPilotWallet,
-  Prisma,
-} from '@/generated/prisma/client';
+import type { ArcadeMinefieldRound, Prisma } from '@/generated/prisma/client';
 import {
   boardMessage,
   defaultSettings,
@@ -33,13 +29,12 @@ import {
 } from '@/domain/arcade-practice-ledger';
 import type { ArcadeAccess } from './arcade-bridge';
 import {
+  activeHigherRound,
   activeMinefieldRound,
   activeQuizRun,
-  boundWallet,
   lockMawWallet,
   MawPilotError,
   pendingMawExchange,
-  pilotConfig,
 } from './arcade-maw-pilot';
 import {
   lockPracticeWallet,
@@ -51,6 +46,11 @@ import {
   TreasuryBalanceRequired,
 } from './arcade-treasury';
 import { db } from './db';
+import {
+  gameWallet,
+  moveGameWallet,
+  type GameWallet,
+} from './arcade-game-wallet';
 import { assertDeploymentBinding } from './deployment';
 
 const realLimit = 10_000_000_000n;
@@ -72,7 +72,6 @@ const squigPool = new Map(
       .map((squig) => squig.tokenId),
   ]),
 );
-type Wallet = { units: bigint; revision: number; real?: ArcadeMawPilotWallet };
 type Start = Extract<MinefieldCommand, { action: 'start' }>;
 type Move = Exclude<MinefieldCommand, { action: 'start' }>;
 
@@ -205,23 +204,6 @@ function visible(row: ArcadeMinefieldRound): MinefieldRoundView {
   };
 }
 
-async function walletFor(
-  tx: Prisma.TransactionClient,
-  access: ArcadeAccess,
-  practice: boolean,
-): Promise<Wallet | null> {
-  if (practice)
-    return tx.arcadePracticeWallet.findUnique({
-      where: { ownerId: access.discordId },
-      select: { units: true, revision: true },
-    });
-  const config = pilotConfig();
-  const wallet = config && (await boundWallet(tx, access, config));
-  return wallet
-    ? { units: wallet.units, revision: wallet.revision, real: wallet }
-    : null;
-}
-
 async function enteredToday(
   tx: Prisma.TransactionClient,
   ownerId: string,
@@ -241,6 +223,8 @@ async function competingRound(
   ownerId: string,
   practice: boolean,
 ) {
+  if (await activeHigherRound(tx, ownerId, practice))
+    return 'Finish Higher or Uglier first.';
   if (practice) return null;
   if (await activeQuizRun(tx, ownerId))
     return 'Finish InSquigniation before starting Portal Hunt.';
@@ -260,7 +244,7 @@ async function view(
   const historyWhere = { ownerId, practice };
   const [settings, wallet] = await Promise.all([
     readMinefieldSettings(tx),
-    walletFor(tx, access, practice),
+    gameWallet(tx, access, practice),
   ]);
   if (!wallet)
     return {
@@ -350,65 +334,11 @@ export function minefieldView(access: ArcadeAccess, mode: MinefieldMode) {
   });
 }
 
-async function moveWallet(
-  tx: Prisma.TransactionClient,
-  ownerId: string,
-  wallet: Wallet,
-  practice: boolean,
-  stake: bigint,
-  award: bigint,
-  id: string,
-  backing?: bigint,
-) {
-  const units = wallet.units - stake + award;
-  const revision = wallet.revision + 1;
-  if (practice) {
-    if (
-      units < 0n ||
-      units > BigInt(practiceMaxUnits) ||
-      revision > practiceMaxRevision
-    )
-      throw new MawPilotError(409, 'Practice wallet limit reached.');
-    await tx.arcadePracticeWallet.update({
-      where: { ownerId },
-      data: { units, revision },
-    });
-    await tx.arcadePracticeEntry.create({
-      data: {
-        ownerId,
-        revision,
-        kind: stake ? 'MINE_ENTRY' : 'MINE_PAY',
-        stakeUnits: stake,
-        awardUnits: award,
-        balanceUnits: units,
-        request: { roundId: id },
-        response: { roundId: id },
-      },
-    });
-  } else {
-    if (
-      units < 0n ||
-      !wallet.real ||
-      units > (backing ?? wallet.real.backingUnits) ||
-      revision > mawRevisionLimit
-    )
-      throw new MawPilotError(409, 'Real Credits could not settle this round.');
-    await tx.arcadeMawPilotWallet.update({
-      where: { ownerId },
-      data: {
-        units,
-        revision,
-        ...(backing !== undefined && { backingUnits: backing }),
-      },
-    });
-  }
-}
-
 async function enter(
   tx: Prisma.TransactionClient,
   access: ArcadeAccess,
   command: Start,
-  wallet: Wallet,
+  wallet: GameWallet,
   treasury?: bigint,
 ) {
   const ownerId = access.discordId;
@@ -522,7 +452,7 @@ async function enter(
       commitment,
     },
   });
-  await moveWallet(
+  await moveGameWallet(
     tx,
     ownerId,
     wallet,
@@ -530,6 +460,7 @@ async function enter(
     entryUnits,
     0n,
     row.id,
+    'minefield',
     backing,
   );
   return row;
@@ -537,7 +468,7 @@ async function enter(
 
 async function play(
   tx: Prisma.TransactionClient,
-  wallet: Wallet,
+  wallet: GameWallet,
   row: ArcadeMinefieldRound,
   command: Move,
 ) {
@@ -567,7 +498,7 @@ async function play(
         409,
         'Payout is unavailable. Your round is saved.',
       );
-    await moveWallet(
+    await moveGameWallet(
       tx,
       row.ownerId,
       wallet,
@@ -575,6 +506,7 @@ async function play(
       0n,
       awardUnits,
       row.id,
+      'minefield',
     );
   }
   return tx.arcadeMinefieldRound.update({
@@ -614,7 +546,7 @@ export async function applyMinefield(
       await (practice
         ? lockPracticeWallet(tx, ownerId)
         : lockMawWallet(tx, ownerId));
-      const wallet = await walletFor(tx, access, practice);
+      const wallet = await gameWallet(tx, access, practice);
       if (!wallet)
         throw new MawPilotError(
           command.action === 'start' ? 409 : 404,

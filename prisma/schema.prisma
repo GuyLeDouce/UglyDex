@@ -1479,3 +1479,35 @@ model ArcadeMinefieldRound {
 
   @@index([ownerId, practice, createdAt])
 }
+
+model ArcadeHigherSettings {
+  key String @id @db.VarChar(20)
+  settings Json
+  updatedAt DateTime @updatedAt
+}
+
+model ArcadeHigherDeck {
+  id String @id @db.VarChar(64)
+  cards Json
+  rounds ArcadeHigherRound[]
+}
+
+model ArcadeHigherRound {
+  id String @id @db.Uuid
+  ownerId String @db.VarChar(20)
+  practice Boolean
+  entryUnits BigInt
+  maxAwardUnits BigInt
+  awardUnits BigInt @default(0)
+  status String @db.VarChar(16)
+  correct Int @default(0)
+  attempts Int @default(0)
+  encountered Int[]
+  state Json
+  deckId String @db.VarChar(64)
+  deck ArcadeHigherDeck @relation(fields: [deckId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  closedAt DateTime?
+
+  @@index([ownerId, practice, createdAt])
+}

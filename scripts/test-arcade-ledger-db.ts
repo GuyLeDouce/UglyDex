@@ -1214,6 +1214,191 @@ try {
       console.log(
         'Malformed Minefield Real Credits and Practice PostgreSQL fixture: PASS',
       );
+      const { applyHigher, higherView, saveHigherSettings } =
+        await import('../src/server/arcade-higher');
+      const { defaultHigherSettings, higherProof, higherState } =
+        await import('../src/domain/arcade-higher');
+      const prepareHigher = async (id: string, next: number) => {
+        const row = await db().arcadeHigherRound.findUniqueOrThrow({
+          where: { id },
+        });
+        const state = higherState.parse(row.state);
+        const nonce = 'ab'.repeat(32);
+        const hash = createHash('sha256')
+          .update(higherProof(id, row.deckId, 0, 1, next, nonce))
+          .digest('hex');
+        await db().arcadeHigherRound.update({
+          where: { id },
+          data: {
+            state: {
+              ...state,
+              initial: 1,
+              current: 1,
+              pending: { id: next, nonce, hash },
+            },
+            encountered: [1],
+          },
+        });
+        return hash;
+      };
+      const beforeHigher = await higherView(pilotAccess, 'real');
+      const startHigher = {
+        action: 'start',
+        mode: 'real',
+        id: randomUUID(),
+        entry: 10,
+        revision: beforeHigher.revision,
+      } as const;
+      const entriesHigher = await Promise.all([
+        applyHigher(pilotAccess, startHigher),
+        applyHigher(pilotAccess, startHigher),
+      ]);
+      assert.ok(
+        entriesHigher.every(
+          (reply) => reply.balance === beforeHigher.balance - 10,
+        ),
+      );
+      const commitment = await prepareHigher(startHigher.id, 4);
+      const inspectedHigher = await higherView(pilotAccess, 'real');
+      assert.equal(inspectedHigher.round?.commitment, commitment);
+      assert.deepEqual(inspectedHigher.round?.history, []);
+      assert.equal(inspectedHigher.archive.count, 1);
+      assert.equal((await higherView(owner, 'real')).round, null);
+      await assert.rejects(
+        applyHigher(owner, {
+          action: 'predict',
+          id: startHigher.id,
+          step: 0,
+          direction: 'lower',
+        }),
+        /unavailable/,
+      );
+      await assert.rejects(
+        applyMawExchange(pilotAccess, request('SELL')),
+        /Higher or Uglier/,
+      );
+      await assert.rejects(
+        applyMinefield(pilotAccess, {
+          ...mine,
+          id: randomUUID(),
+          revision: inspectedHigher.revision,
+        }),
+        /Higher or Uglier/,
+      );
+      await assert.rejects(
+        applyHigher(pilotAccess, {
+          action: 'collect',
+          id: startHigher.id,
+          step: 0,
+        }),
+        /correct prediction/,
+      );
+      await saveHigherSettings(pilotAccess, {
+        ...defaultHigherSettings,
+        enabled: false,
+        predictions: 1,
+      });
+      const choice = {
+        action: 'predict',
+        id: startHigher.id,
+        step: 0,
+        direction: 'lower',
+      } as const;
+      const reveals = await Promise.all([
+        applyHigher(pilotAccess, choice),
+        applyHigher(pilotAccess, choice),
+      ]);
+      const earned = reveals[0].round!.gross;
+      assert.equal(
+        earned,
+        inspectedHigher.round!.options.find((op) => op.direction === 'lower')
+          ?.gross,
+      );
+      assert.ok(
+        reveals.every(
+          (reply) =>
+            reply.round?.history.length === 1 &&
+            reply.round.history[0].hash === commitment &&
+            reply.round.current.tokenId === 4 &&
+            reply.round.status === 'ACTIVE' &&
+            reply.round.limit === 20,
+        ),
+      );
+      const collectHigher = {
+        action: 'collect',
+        id: startHigher.id,
+        step: 1,
+      } as const;
+      const settledHigher = await Promise.all([
+        applyHigher(pilotAccess, collectHigher),
+        applyHigher(pilotAccess, collectHigher),
+      ]);
+      assert.ok(
+        settledHigher.every(
+          (reply) =>
+            reply.round?.award === earned &&
+            reply.balance ===
+              Math.round((beforeHigher.balance - 10 + earned) * 100) / 100,
+        ),
+      );
+      const higherActivity = (await mawExchangeView(
+        pilotAccess,
+      ))!.activity.find((item) => item.id === 'higher-' + startHigher.id);
+      assert.equal(higherActivity?.debitUnits, 1000);
+      assert.equal(higherActivity?.creditUnits, Math.round(earned * 100));
+
+      await saveHigherSettings(pilotAccess, defaultHigherSettings);
+      const practiceHigher = await higherView(pilotAccess, 'practice');
+      const practiceEntry = {
+        ...startHigher,
+        id: randomUUID(),
+        mode: 'practice',
+        revision: practiceHigher.revision,
+      } as const;
+      await applyHigher(pilotAccess, practiceEntry);
+      await prepareHigher(practiceEntry.id, 69);
+      const auto = await applyHigher(pilotAccess, {
+        action: 'predict',
+        id: practiceEntry.id,
+        step: 0,
+        direction: 'higher',
+      });
+      assert.equal(auto.round?.status, 'LIMIT');
+      assert.equal(auto.round?.current.legendary, true);
+      assert.ok(auto.round!.award > 0);
+      assert.equal(auto.archive.legendary, 1);
+      assert.equal(
+        auto.balance,
+        practiceHigher.balance - 10 + auto.round!.award,
+      );
+      const lossEntry = {
+        ...practiceEntry,
+        id: randomUUID(),
+        revision: auto.revision,
+      };
+      await applyHigher(pilotAccess, lossEntry);
+      await prepareHigher(lossEntry.id, 4);
+      const lostHigher = await applyHigher(pilotAccess, {
+        action: 'predict',
+        id: lossEntry.id,
+        step: 0,
+        direction: 'higher',
+      });
+      assert.equal(lostHigher.round?.status, 'LOST');
+      assert.equal(lostHigher.round?.award, 0);
+      assert.equal(lostHigher.balance, auto.balance - 10);
+      assert.equal(
+        (await higherView(pilotAccess, 'real')).balance,
+        settledHigher[0].balance,
+      );
+      assert.equal(
+        writes,
+        5,
+        'Higher or Uglier uses local Credits and only reads DRIP for backing',
+      );
+      console.log(
+        'Higher or Uglier settlement, proof, privacy and both wallets: PASS',
+      );
       console.log('InSquigniation Real Credits PostgreSQL fixture: PASS');
     } finally {
       globalThis.fetch = originalFetch;

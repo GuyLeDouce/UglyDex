@@ -43,6 +43,9 @@ export default async function Page() {
       {access && (
         <section className="panel">
           <h2>Persistent practice</h2>
+          <Link className="button" href="/admin/arcade/higher">
+            Higher or Uglier settings
+          </Link>
           <Link className="button" href="/admin/arcade/minefield">
             Squig Portal Hunt settings
           </Link>

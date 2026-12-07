@@ -346,6 +346,16 @@ export function activeMinefieldRound(
   });
 }
 
+export function activeHigherRound(
+  store: Pick<Prisma.TransactionClient, 'arcadeHigherRound'>,
+  ownerId: string,
+  practice = false,
+) {
+  return store.arcadeHigherRound.findFirst({
+    where: { ownerId, practice, closedAt: null },
+  });
+}
+
 export async function settleMawPilotRound(
   access: ArcadeAccess,
   input: MawPilotRoundInput,
@@ -395,6 +405,11 @@ export async function settleMawPilotRound(
         throw new MawPilotError(
           409,
           'Finish your Squig Portal Hunt round first.',
+        );
+      if (await activeHigherRound(tx, access.discordId))
+        throw new MawPilotError(
+          409,
+          'Finish your Higher or Uglier round first.',
         );
       const stake = BigInt(roundCost(input.bet, input));
       if (wallet.units < stake)

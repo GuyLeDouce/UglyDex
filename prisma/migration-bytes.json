@@ -133,5 +133,10 @@
     "source": "820f7759b6ff7d66958a2f45518e1bba6c4d60933136f1b12289f7b2c5a9aa2c",
     "production": "820f7759b6ff7d66958a2f45518e1bba6c4d60933136f1b12289f7b2c5a9aa2c",
     "staging": "820f7759b6ff7d66958a2f45518e1bba6c4d60933136f1b12289f7b2c5a9aa2c"
+  },
+  "202612060006_arcade_higher": {
+    "source": "1ecaffd33618dfaf928ccae435fc33562e39e0ba3093a21e6acd4e26315d6030",
+    "production": "1ecaffd33618dfaf928ccae435fc33562e39e0ba3093a21e6acd4e26315d6030",
+    "staging": "1ecaffd33618dfaf928ccae435fc33562e39e0ba3093a21e6acd4e26315d6030"
   }
 }
