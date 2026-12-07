@@ -51,67 +51,47 @@ const sounds = {
 function useHigherAudio() {
   const soundAllowed = useArcadeSoundAllowed();
   const audio = useRef<AudioContext | null>(null);
-  const [prefs, setPrefs] = useState({ effects: true, music: false });
-  const [armed, setArmed] = useState(false);
+  const [effects, setEffects] = useState(true);
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       try {
         const stored =
           localStorage.getItem('ugly-arcade-higher-audio') ??
           localStorage.getItem('ugly-arcade-minefield-audio');
-        if (stored) {
-          const [effects, music] = stored.split(',');
-          setPrefs({ effects: effects === '1', music: music === '1' });
-        }
+        if (stored) setEffects(stored.split(',')[0] === '1');
       } catch {}
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      if (audio.current) void audio.current.close().catch(() => undefined);
+      audio.current = null;
+    };
   }, []);
 
   function arm() {
     try {
       audio.current ??= new AudioContext();
       void audio.current.resume().catch(() => undefined);
-      setArmed(true);
     } catch {}
   }
 
   function play(event: keyof typeof sounds) {
-    if (!soundAllowed || !prefs.effects || !audio.current) return;
+    if (!soundAllowed || !effects || !audio.current) return;
     sounds[event].forEach((note, index) =>
       tone(audio.current!, note, index * 0.063, 0.045),
     );
   }
 
-  useEffect(() => {
-    const context = audio.current;
-    if (!soundAllowed || !prefs.music || !armed || !context) return;
-    let step = 0;
-    const timer = window.setInterval(() => {
-      if (!document.hidden)
-        tone(
-          context,
-          [98, 123, 146, 131, 98, 123, 164, 146][step++ % 8],
-          0,
-          0.018,
-        );
-    }, 640);
-    return () => window.clearInterval(timer);
-  }, [armed, prefs.music, soundAllowed]);
-
-  function toggle(key: keyof typeof prefs) {
+  function toggle() {
     arm();
-    const next = { ...prefs, [key]: !prefs[key] };
-    setPrefs(next);
+    const next = !effects;
+    setEffects(next);
     try {
-      localStorage.setItem(
-        'ugly-arcade-higher-audio',
-        Number(next.effects) + ',' + Number(next.music),
-      );
+      localStorage.setItem('ugly-arcade-higher-audio', next ? '1' : '0');
     } catch {}
   }
 
-  return { prefs, arm, play, toggle };
+  return { effects, arm, play, toggle };
 }
 
 function tone(
@@ -685,18 +665,10 @@ export function ArcadeHigher({
             <button
               type="button"
               className="button"
-              aria-pressed={audio.prefs.effects}
-              onClick={() => audio.toggle('effects')}
+              aria-pressed={audio.effects}
+              onClick={audio.toggle}
             >
               Sound FX
-            </button>
-            <button
-              type="button"
-              className="button"
-              aria-pressed={audio.prefs.music}
-              onClick={() => audio.toggle('music')}
-            >
-              Music
             </button>
           </div>
         </div>

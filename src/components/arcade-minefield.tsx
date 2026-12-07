@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  ArcadeCreditReading,
-  useArcadeSoundAllowed,
-  soundAllowed as arcadeSoundAllowed,
-} from './arcade-runtime';
+import { ArcadeCreditReading, useArcadeSoundAllowed } from './arcade-runtime';
 
 import { ArcadeWagerSteps } from './arcade-wager-steps';
 
@@ -111,14 +107,13 @@ function tone(
 function useMineAudio() {
   const soundAllowed = useArcadeSoundAllowed();
   const audio = useRef<AudioContext | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const [settings, setSettings] = useState({ effects: false, music: false });
+  const [effects, setEffects] = useState(false);
   // Preferences are read on gesture so audio never starts at hydration.
   const armed = useRef(false);
   useEffect(
     () => () => {
-      if (timer.current) clearInterval(timer.current);
       if (audio.current) void audio.current.close().catch(() => undefined);
+      audio.current = null;
     },
     [],
   );
@@ -131,62 +126,33 @@ function useMineAudio() {
     }
     return audio.current;
   }
-  function music(enabled: boolean) {
-    if (timer.current) clearInterval(timer.current);
-    timer.current = null;
-    if (!enabled) return;
-    const context = activate();
-    if (!context) return;
-    const phrase = () => {
-      if (document.visibilityState !== 'visible' || !arcadeSoundAllowed())
-        return;
-      [55, 82.4, 65.4, 49].forEach((note, index) =>
-        tone(context, note, index * 0.65, 0.58, 'sine', 0.025),
-      );
-    };
-    phrase();
-    timer.current = setInterval(phrase, 2700);
-  }
   function arm() {
     if (armed.current) return;
     armed.current = true;
     try {
       const saved = localStorage.getItem('ugly-arcade-minefield-audio');
-      if (saved) {
-        const flags = saved.split(',');
-        const preferences = {
-          effects: flags[0] === '1',
-          music: flags[1] === '1',
-        };
-        setSettings(preferences);
-        music(preferences.music);
-        if (preferences.effects) activate();
+      if (saved?.split(',')[0] === '1') {
+        setEffects(true);
+        activate();
       }
     } catch {
       /* Private browsing may block storage. */
     }
   }
-  function toggle(name: 'effects' | 'music') {
+  function toggle() {
     armed.current = true;
-    const next = { ...settings, [name]: !settings[name] };
-    setSettings(next);
-    if (name === 'music') music(next.music);
-    else if (next.effects) {
+    const next = !effects;
+    setEffects(next);
+    if (next && soundAllowed) {
       const context = activate();
-      if (context && soundAllowed)
-        tone(context, 420, 0, 0.1, 'triangle', 0.115);
+      if (context) tone(context, 420, 0, 0.1, 'triangle', 0.115);
     }
     try {
-      localStorage.setItem(
-        'ugly-arcade-minefield-audio',
-        Number(next.effects) + ',' + Number(next.music),
-      );
-    } catch {
-      /* Optional preference. */
-    }
+      localStorage.setItem('ugly-arcade-minefield-audio', next ? '1' : '0');
+    } catch {}
   }
   function play(event: Sound) {
-    if (!soundAllowed || !settings.effects || !audio.current) return;
+    if (!soundAllowed || !effects || !audio.current) return;
     const context = audio.current;
     if (event === 'hazard') {
       tone(context, 120, 0, 0.38, 'sawtooth', 0.12, 35);
@@ -210,7 +176,7 @@ function useMineAudio() {
       );
     }
   }
-  return { settings, toggle, arm, play };
+  return { effects, toggle, arm, play };
 }
 
 export function MinefieldRecords({ view }: { view: MinefieldView }) {
@@ -710,17 +676,10 @@ export function ArcadeMinefield({
           <div className="mine-audio">
             <button
               type="button"
-              aria-pressed={audio.settings.effects}
-              onClick={() => audio.toggle('effects')}
+              aria-pressed={audio.effects}
+              onClick={audio.toggle}
             >
               Sound FX
-            </button>
-            <button
-              type="button"
-              aria-pressed={audio.settings.music}
-              onClick={() => audio.toggle('music')}
-            >
-              Music
             </button>
           </div>
         </div>

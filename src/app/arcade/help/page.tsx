@@ -29,8 +29,8 @@ export default async function ArcadeHelpPage() {
         <p>
           Select a mode on the <Link href="/arcade#machines">arcade floor</Link>
           , then choose your wager at the cabinet. Each cabinet has its rules
-          and paytable. Use the sound control above to allow or mute arcade
-          audio.
+          and paytable. Open the sound menu above to mute the arcade or adjust
+          the soundtrack volume.
         </p>
       </section>
     </div>
