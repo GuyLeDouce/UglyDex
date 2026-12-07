@@ -226,7 +226,7 @@ export default async function ArcadePage() {
                   unoptimized
                 />
                 <span className="lobby-higher-specimen" aria-hidden="true">
-                  <Artwork src={squigArtwork(336)} alt="" sizes="140px" />
+                  <Artwork src={squigArtwork(2)} alt="" sizes="140px" />
                 </span>
                 <span className="lobby-higher-specimen" aria-hidden="true">
                   <Artwork src={squigArtwork(69)} alt="" sizes="140px" />
