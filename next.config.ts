@@ -12,6 +12,7 @@ const config: NextConfig = {
       { pathname: '/achievements/**', search: '' },
       { pathname: '/achievement-art/*.webp', search: '' },
       { pathname: '/brand/**', search: '' },
+      { pathname: '/arcade/**/*.webp', search: '' },
     ],
     remotePatterns: [
       {

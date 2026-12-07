@@ -1,18 +1,42 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import {
+  ArcadeCreditReading,
+  soundAllowed,
+  useArcadeSoundAllowed,
+} from './arcade-runtime';
 import type { MawPilotSnapshot } from '@/domain/arcade-maw-pilot';
 
+type PracticeSnapshot = { balance: number; revision: number; free: number };
+
 type MawWindow = Window & {
+  UglyDexMawMount?: (host: HTMLDivElement, persistent: boolean) => () => void;
   UglyDexMawMountCabinet?: (
     host: HTMLDivElement,
     pilot?: MawPilotSnapshot,
+    presentation?: {
+      practice?: PracticeSnapshot;
+      onBalance: (balance: number) => void;
+      soundAllowed: () => boolean;
+    },
   ) => () => void;
 };
 
-export function MawCabinet({ pilot }: { pilot?: MawPilotSnapshot }) {
+export function MawCabinet({
+  pilot,
+  practice,
+}: {
+  pilot?: MawPilotSnapshot;
+  practice?: PracticeSnapshot;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
+  const [balance, setBalance] = useState(
+    pilot ? pilot.balanceUnits / 100 : (practice?.balance ?? null),
+  );
+  const legacy = !!practice?.free;
+  const allowSound = useArcadeSoundAllowed();
 
   useEffect(() => {
     if (!host.current) return;
@@ -24,17 +48,25 @@ export function MawCabinet({ pilot }: { pilot?: MawPilotSnapshot }) {
     const start = () => {
       if (disposed) return;
       try {
+        if (legacy && browser.UglyDexMawMount) {
+          unmount = browser.UglyDexMawMount(target, true);
+          return;
+        }
         if (!browser.UglyDexMawMountCabinet)
           throw Error('Maw client unavailable');
-        unmount = browser.UglyDexMawMountCabinet(target, pilot);
+        unmount = browser.UglyDexMawMountCabinet(target, pilot, {
+          practice,
+          soundAllowed,
+          onBalance: setBalance,
+        });
       } catch {
         setFailed(true);
       }
     };
-    if (browser.UglyDexMawMountCabinet) {
+    if (legacy ? browser.UglyDexMawMount : browser.UglyDexMawMountCabinet) {
       start();
     } else {
-      script.src = '/arcade/maw/cabinet.js';
+      script.src = legacy ? '/arcade/maw/client.js' : '/arcade/maw/cabinet.js';
       script.async = true;
       script.onload = start;
       script.onerror = () => {
@@ -49,14 +81,25 @@ export function MawCabinet({ pilot }: { pilot?: MawPilotSnapshot }) {
       script.remove();
       unmount?.();
     };
-  }, [pilot]);
+  }, [legacy, pilot, practice]);
   return (
     <>
+      <ArcadeCreditReading
+        mode={pilot ? 'real' : 'practice'}
+        balance={balance}
+      />
+      {legacy && (
+        <p role="status">
+          Finish your saved bonus here, then reload to return to the Maw
+          reactor.
+        </p>
+      )}
       {failed && (
         <p role="alert">Enter the Maw could not load. Reload to try again.</p>
       )}
       <div
         ref={host}
+        data-arcade-muted={!allowSound}
         aria-label={
           pilot
             ? 'Enter the Maw Real Credits cabinet'

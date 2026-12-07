@@ -1,5 +1,5 @@
 import '../arcade.css';
-import Link from 'next/link';
+import Image from 'next/image';
 import { requireArcade } from '@/server/arcade-page';
 import { openPracticeWallet } from '@/server/arcade-practice-bank';
 import { dripBalanceView } from '@/server/arcade-wallet';
@@ -19,26 +19,29 @@ export default async function Page() {
     mawExchangeView(access).catch(() => null),
   ]);
   return (
-    <div className="arcade-world arcade-wallet-world">
-      <section className="arcade-hero">
-        <p className="eyebrow">UGLY ARCADE</p>
-        <h1>Wallet</h1>
-        <p>Manage your Real Credits and your separate Practice balance.</p>
+    <div
+      className="arcade-world arcade-wallet-world arcade-station"
+      data-machine="cashier"
+    >
+      <section className="arcade-station-sign">
+        <div>
+          <p className="arcade-kicker">Ugly Labs credit exchange</p>
+          <h1>Arcade cashier</h1>
+          <p>
+            Exchange $CHARM and Real Credits, check your Practice balance, and
+            review recent activity.
+          </p>
+        </div>
+        <Image
+          src="/arcade/lobby/cashier.svg"
+          width={240}
+          height={150}
+          alt=""
+        />
       </section>
-      {exchange && (
-        <>
-          <ArcadeMawExchange initial={exchange} />
-          <Link
-            className="button"
-            href="/arcade/enter-the-maw"
-            prefetch={false}
-          >
-            Return to Enter the Maw
-          </Link>
-        </>
-      )}
+      {exchange && <ArcadeMawExchange initial={exchange} />}
       <ArcadeLiveCharm initial={drip} />
-      <ArcadePracticeWallet initial={practice} />
+      <ArcadePracticeWallet initial={practice} showCounter={!exchange} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import '../arcade.css';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import { practiceGameState } from '@/domain/arcade-practice-ledger';
 import { requireArcade } from '@/server/arcade-page';
 import {
   openPracticeWallet,
@@ -12,6 +13,7 @@ import {
   mawPilotView,
 } from '@/server/arcade-maw-pilot';
 import { ArcadeMawReconcile } from '@/components/arcade-maw-reconcile';
+import { ArcadeCreditReading } from '@/components/arcade-runtime';
 import { MawCabinet } from '@/components/maw-cabinet';
 
 export const dynamic = 'force-dynamic';
@@ -41,8 +43,10 @@ export default async function Page({
   const liveEnabled = mawCharmEnabled();
   const practiceMode = !liveEnabled || practice === '1';
   const practiceAvailable = persistentPracticeEnabled();
-  if (practiceMode && practiceAvailable)
-    await openPracticeWallet(access).catch(() => undefined);
+  const practiceWallet =
+    practiceMode && practiceAvailable
+      ? await openPracticeWallet(access).catch(() => null)
+      : null;
   const pilot = practiceMode
     ? null
     : await mawPilotView(access).catch(() => null);
@@ -52,7 +56,7 @@ export default async function Page({
     (await canReconcileMawDeposit(access).catch(() => false));
 
   return (
-    <>
+    <div className="arcade-machine-room maw-room" data-machine="maw">
       {liveEnabled && (
         <nav className="arcade-controls" aria-label="Maw credit mode">
           <Link
@@ -86,12 +90,32 @@ export default async function Page({
       {practiceMode && !practiceAvailable && (
         <p role="status">Practice is paused.</p>
       )}
-      {(practiceMode ? practiceAvailable : !!pilot) && (
+      {(practiceMode ? !practiceWallet : !pilot) && (
+        <ArcadeCreditReading
+          mode={practiceMode ? 'practice' : 'real'}
+          balance={null}
+        />
+      )}
+      {practiceMode && practiceAvailable && practiceWallet === null && (
+        <p role="status">
+          Practice wallet is temporarily unavailable. Reload to reconnect.
+        </p>
+      )}
+      {(practiceMode ? !!practiceWallet : !!pilot) && (
         <MawCabinet
           key={practiceMode ? 'practice' : 'charm'}
           pilot={pilot ?? undefined}
+          practice={
+            practiceWallet
+              ? {
+                  balance: Number(practiceWallet.units) / 8,
+                  revision: practiceWallet.revision,
+                  free: practiceGameState.parse(practiceWallet.gameState).free,
+                }
+              : undefined
+          }
         />
       )}
-    </>
+    </div>
   );
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { ArcadeCreditReading, soundAllowed } from './arcade-runtime';
+
 import { ArcadeWagerSteps } from './arcade-wager-steps';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -16,6 +18,23 @@ import {
 } from '@/domain/insquigniation-credits';
 
 const endpoint = '/api/arcade/insquigniation/credits';
+function playVerdict(audio: AudioContext, correct: boolean) {
+  if (audio.state !== 'running' || !soundAllowed() || document.hidden) return;
+  const notes = correct ? [440, 587, 784] : [220, 147];
+  notes.forEach((pitch, index) => {
+    const start = audio.currentTime + index * 0.055;
+    const voice = audio.createOscillator();
+    const level = audio.createGain();
+    voice.type = 'triangle';
+    voice.frequency.value = pitch;
+    level.gain.setValueAtTime(0.045, start);
+    level.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+    voice.connect(level).connect(audio.destination);
+    voice.start(start);
+    voice.stop(start + 0.14);
+  });
+}
+
 const format = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 });
 
 async function request(
@@ -52,6 +71,14 @@ export function InsquigniationCredits({
   const [leaving, setLeaving] = useState(false);
   const [now, setNow] = useState(0);
   const sending = useRef(false);
+  const audio = useRef<AudioContext | null>(null);
+  useEffect(
+    () => () => {
+      if (audio.current) void audio.current.close().catch(() => undefined);
+      audio.current = null;
+    },
+    [],
+  );
   const timeoutAttempt = useRef('');
   const clock = useRef({ serverTime: 0, receivedAt: 0 });
   const run = view.run;
@@ -67,8 +94,25 @@ export function InsquigniationCredits({
       sending.current = true;
       setBusy(true);
       setNotice('');
+      if (
+        command?.action === 'answer' &&
+        command.option !== null &&
+        soundAllowed()
+      ) {
+        try {
+          audio.current ??= new AudioContext();
+          void audio.current.resume().catch(() => undefined);
+        } catch {}
+      }
       try {
-        setView(await request(mode, command));
+        const result = await request(mode, command);
+        setView(result);
+        if (
+          command?.action === 'answer' &&
+          audio.current &&
+          result.run?.feedback
+        )
+          playVerdict(audio.current, result.run.feedback.correct);
         setBlocked(false);
         setLeaving(false);
         if (!command) timeoutAttempt.current = '';
@@ -190,7 +234,11 @@ export function InsquigniationCredits({
       className="quiz-cabinet"
       aria-label={'InSquigniation ' + walletName + ' quiz'}
     >
-      <div className="quiz-scene">
+      <ArcadeCreditReading
+        mode={mode === 'practice' ? 'practice' : 'real'}
+        balance={view.balanceUnits / 100}
+      />
+      <div className="quiz-scene" data-state={run?.phase ?? 'standby'}>
         {/* The original 16:9 office scenes are kept intact. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

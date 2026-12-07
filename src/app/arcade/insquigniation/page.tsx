@@ -8,10 +8,9 @@ import {
   quizPracticeView,
 } from '@/server/insquigniation-credits';
 import { requireArcade } from '@/server/arcade-page';
-import { arcadeConfigured, callArcade } from '@/server/arcade-bridge';
+import { ArcadeCreditReading } from '@/components/arcade-runtime';
 import { openPracticeWallet } from '@/server/arcade-practice-bank';
 export const dynamic = 'force-dynamic';
-const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : null);
 export default async function Page({
   searchParams,
 }: {
@@ -22,26 +21,41 @@ export default async function Page({
   const credits = await quizCreditsView(access).catch(() => null);
   if ((credits || quizCreditsReserve() !== null) && practice !== '1') {
     return (
-      <div className="arcade-world">
+      <div
+        className="arcade-world arcade-machine-room"
+        data-machine="broadcast"
+      >
         <section className="arcade-hero">
-          <p className="eyebrow">UGLY ARCADE</p>
-          <h1>InSquigniation</h1>
-          <div className="arcade-controls">
+          <div>
+            <p className="arcade-kicker">Ugly Labs Television</p>
+            <h1>InSquigniation</h1>
+          </div>
+          <nav className="arcade-controls" aria-label="InSquigniation mode">
+            <Link
+              className="button"
+              href="/arcade/insquigniation"
+              aria-current="page"
+            >
+              Real Credits
+            </Link>
             <Link className="button" href="/arcade/insquigniation?practice=1">
               Practice
             </Link>
             <Link className="button" href="/arcade/wallet#charm-credits">
-              Wallet
+              Cashier
             </Link>
-          </div>
+          </nav>
         </section>
         {credits ? (
-          <InsquigniationCredits initial={credits} />
+          <InsquigniationCredits key="real" initial={credits} />
         ) : (
-          <p role="status">
-            Real Credits are temporarily unavailable. Reload to check again, or
-            choose Practice.
-          </p>
+          <>
+            <ArcadeCreditReading mode="real" balance={null} />
+            <p role="status">
+              Real Credits are temporarily unavailable. Reload to check again,
+              or choose Practice.
+            </p>
+          </>
         )}
       </div>
     );
@@ -49,65 +63,41 @@ export default async function Page({
   const practiceView = await openPracticeWallet(access)
     .then(() => quizPracticeView(access))
     .catch(() => null);
-  const r = arcadeConfigured()
-    ? await callArcade(access, 'insquigniationSummary')
-    : null;
-  const d =
-    r?.ok && r.data && typeof r.data === 'object'
-      ? (r.data as Record<string, unknown>)
-      : null;
-  const rows: [string, number | null][] = d
-    ? [
-        ['Runs played', num(d.runs)],
-        ['Best score', num(d.bestScore)],
-        ['Leaderboard rank', num(d.rank)],
-      ]
-    : [];
   return (
-    <div className="arcade-world">
+    <div className="arcade-world arcade-machine-room" data-machine="broadcast">
       <section className="arcade-hero">
-        <p className="eyebrow">UGLY ARCADE</p>
-        <h1>InSquigniation</h1>
-        <p>
-          Enter InSquignito’s office. Survive the questions and keep your
-          dignity in Practice.
-        </p>
-        {(credits || quizCreditsReserve() !== null) && (
-          <Link className="button" href="/arcade/insquigniation">
-            Real Credits
+        <div>
+          <p className="arcade-kicker">Ugly Labs Television</p>
+          <h1>InSquigniation</h1>
+        </div>
+        <nav className="arcade-controls" aria-label="InSquigniation mode">
+          {(credits || quizCreditsReserve() !== null) && (
+            <Link className="button" href="/arcade/insquigniation">
+              Real Credits
+            </Link>
+          )}
+          <Link
+            className="button"
+            href="/arcade/insquigniation?practice=1"
+            aria-current="page"
+          >
+            Practice
           </Link>
-        )}
+        </nav>
       </section>
       {practiceView ? (
-        <InsquigniationCredits initial={practiceView} mode="practice" />
+        <InsquigniationCredits
+          key="practice"
+          initial={practiceView}
+          mode="practice"
+        />
       ) : (
-        <p role="status">
-          Practice is temporarily unavailable. Reload to check again.
-        </p>
-      )}
-      {!d ? (
-        <section className="panel" role="status">
-          <h2>Historical game records unavailable</h2>
-          <p>
-            The Arcade service is not connected, so nothing is shown. No data is
-            cached.
+        <>
+          <ArcadeCreditReading mode="practice" balance={null} />
+          <p role="status">
+            Practice is temporarily unavailable. Reload to check again.
           </p>
-        </section>
-      ) : (
-        <section className="panel">
-          <h2>Original game records</h2>
-          <p className="arcade-muted">
-            Read-only historical results, separate from this practice interview.
-          </p>
-          <dl>
-            {rows.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v ?? 'No record'}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        </>
       )}
     </div>
   );

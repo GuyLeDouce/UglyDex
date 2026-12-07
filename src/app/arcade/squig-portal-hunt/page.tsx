@@ -2,6 +2,7 @@ import '../arcade.css';
 import './portal-hunt.css';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ArcadeCreditReading } from '@/components/arcade-runtime';
 import { ArcadeMinefield } from '@/components/arcade-minefield';
 import { requireArcade } from '@/server/arcade-page';
 import { openPracticeWallet } from '@/server/arcade-practice-bank';
@@ -20,7 +21,10 @@ export default async function SquigPortalHuntPage({
     await openPracticeWallet(access).catch(() => undefined);
   const view = await minefieldView(access, mode).catch(() => null);
   return (
-    <div className="minefield arcade-world">
+    <div
+      className="minefield arcade-world arcade-machine-room"
+      data-machine="portal"
+    >
       <header className="mine-header">
         <div className="mine-header-title">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -48,16 +52,19 @@ export default async function SquigPortalHuntPage({
             Practice
           </Link>
           <Link className="button" href="/arcade/wallet" prefetch={false}>
-            Wallet
+            Cashier
           </Link>
         </nav>
       </header>
       {view ? (
         <ArcadeMinefield key={mode} mode={mode} initial={view} />
       ) : (
-        <p role="status">
-          Portal Hunt is temporarily unavailable. Reload to reconnect.
-        </p>
+        <>
+          <ArcadeCreditReading mode={mode} balance={null} />
+          <p role="status">
+            Portal Hunt is temporarily unavailable. Reload to reconnect.
+          </p>
+        </>
       )}
     </div>
   );

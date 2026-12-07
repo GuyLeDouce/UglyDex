@@ -1,5 +1,7 @@
 'use client';
 
+import { ArcadeCreditReading } from './arcade-runtime';
+
 import { useRef, useState } from 'react';
 type View = {
   enabled: boolean;
@@ -28,7 +30,13 @@ type View = {
 const fmt = (n: number) =>
   n.toLocaleString('en-US', { maximumFractionDigits: 3 });
 
-export function ArcadePracticeWallet({ initial }: { initial: View | null }) {
+export function ArcadePracticeWallet({
+  initial,
+  showCounter,
+}: {
+  initial: View | null;
+  showCounter?: boolean;
+}) {
   const [view, setView] = useState(initial);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -47,6 +55,12 @@ export function ArcadePracticeWallet({ initial }: { initial: View | null }) {
 
   return (
     <>
+      {showCounter && (
+        <ArcadeCreditReading
+          mode="practice"
+          balance={view?.enabled ? view.state.balance : null}
+        />
+      )}
       <section className="panel">
         <h2>Arcade Practice Credits</h2>
         {view ? (
@@ -125,7 +139,9 @@ export function ArcadePracticeWallet({ initial }: { initial: View | null }) {
         </section>
       )}
       <section className="panel">
-        <h2>Recent practice activity</h2>
+        <h2 id={showCounter ? 'credit-activity' : undefined}>
+          Recent practice activity
+        </h2>
         {!view?.entries.length ? (
           <p>No practice transactions yet.</p>
         ) : (

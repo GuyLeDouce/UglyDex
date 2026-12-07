@@ -20,12 +20,13 @@
     [4, 3, 2, 0],
   ];
   const format = (value) =>
-    value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    value.toLocaleString('en-US', { maximumFractionDigits: 3 });
   const credits = (cents) => format(cents / 100);
   const stakeOptions = [5, 10, 25, 50, 100, 250];
   const autoOptions = [10, 20, 50, 100];
 
-  window.UglyDexMawMountCabinet = function (host, pilot) {
+  window.UglyDexMawMountCabinet = function (host, pilot, presentation = {}) {
+    const practice = presentation.practice;
     const creditLabel = pilot ? 'CHARM credits' : 'credits';
     const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     const template = document.createElement('template');
@@ -34,8 +35,8 @@
       <link rel="stylesheet" href="/arcade/maw/cabinet.css">
       <div class="maw-root nudge">
         <nav class="mawtools" aria-label="Maw navigation">
-          <a href="/arcade">‹ Arcade lobby</a>
-          <button type="button" id="sound" aria-label="Game sound" aria-pressed="false">♫</button>
+          <span>Ugly Labs · Maw reactor</span>
+          <button type="button" id="sound" aria-label="Maw sound effects" aria-pressed="false">♫</button>
         </nav>
         <div class="scene" aria-label="Ugly City skyline">
           <div class="sceneart"></div>
@@ -51,7 +52,7 @@
             <strong id="marquee">THE MAW MACHINE</strong>
             <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
           </div>
-          <div class="stats nudge-meters" aria-label="${pilot ? 'CHARM-backed credits' : 'Session practice credits'}">
+          <div class="stats nudge-meters" aria-label="${pilot ? 'CHARM-backed credits' : 'Practice Credits'}">
             <div><span>Balance</span><strong id="balance">1,000</strong></div>
             <div><span>Bet</span><strong id="stake">25</strong></div>
             <div class="win-meter"><span>Round win</span><strong id="total">0</strong></div>
@@ -116,9 +117,10 @@
           <p id="nudgeRules"></p>
           <p id="bonusRules"></p>
           <p id="optionRules"></p>
+          ${practice ? '<p>Practice wallets settle in eighths of a Credit. Smaller fractions from Maw wins accumulate between spins until they can be credited.</p>' : ''}
           <table><thead id="payHead"></thead><tbody id="pay"></tbody></table>
         </details>
-        <footer><span>${pilot ? '1 CHARM credit = 1 CHARM. This balance is settled and saved by UglyDex.' : 'Session practice credits reset when you leave the cabinet.'}</span></footer>
+        <footer><span>${pilot ? '1 CHARM credit = 1 CHARM. This balance is settled and saved by UglyDex.' : practice ? 'Shared Practice wallet · Your credits carry between cabinets.' : 'Session practice credits reset when you leave the cabinet.'}</span></footer>
         <dialog id="buyDialog" aria-labelledby="buyTitle">
           <h2 id="buyTitle">Enter Feeding Frenzy?</h2>
           <p id="buySummary"></p>
@@ -143,7 +145,9 @@
     let engine;
     let ladderNodes = [];
     let busy = false;
-    let balance = pilot?.balanceUnits ?? 100_000;
+    let balance =
+      pilot?.balanceUnits ?? (practice ? practice.balance * 100 : 100_000);
+    let practiceRevision = practice?.revision;
     let wallet = pilot;
     let roundNeedsReload = false;
     let results = [];
@@ -154,6 +158,7 @@
     let autoRemaining = 0;
     let autoTimer;
     $('balance').textContent = credits(balance);
+    presentation.onBalance?.(balance / 100);
     for (const bet of stakeOptions) {
       const option = document.createElement('option');
       option.value = bet;
@@ -206,6 +211,7 @@
 
     $('sound').onclick = async () => {
       const button = $('sound');
+      if (presentation.soundAllowed && !presentation.soundAllowed()) return;
       button.disabled = true;
       try {
         const Context = window.AudioContext || window.webkitAudioContext;
@@ -224,8 +230,22 @@
       }
     };
 
+    if (presentation.soundAllowed) {
+      window.addEventListener(
+        'ugly-arcade-sound-change',
+        () => {
+          if (!presentation.soundAllowed() && audio?.state === 'running') {
+            void audio.suspend().catch(() => {});
+            $('sound').setAttribute('aria-pressed', 'false');
+          }
+        },
+        { signal: lifetime.signal },
+      );
+    }
+
     function tone(hz, seconds, wave, endPitch = hz, delay = 0) {
-      if (audio?.state !== 'running') return;
+      if (audio?.state !== 'running' || presentation.soundAllowed?.() === false)
+        return;
       const start = audio.currentTime + delay;
       const oscillator = audio.createOscillator();
       const volume = audio.createGain();
@@ -643,7 +663,7 @@
         message(
           pilot
             ? 'You need at least 5 CHARM credits to spin.'
-            : 'Out of practice credits. Reopen the cabinet to start a new session.',
+            : 'Insufficient Practice Credits for this wager.',
         );
       else if (balance < spinCost)
         message('Lower the bet or turn off Portal Boost to fit your balance.');
@@ -749,8 +769,9 @@
 
     async function requestServerRound(bet, options, cost) {
       const body = JSON.stringify({
+        ...(practice && { kind: 'MAW_ROUND' }),
         requestId: crypto.randomUUID(),
-        revision: wallet.revision,
+        revision: practice ? practiceRevision : wallet.revision,
         bet,
         portalBoost: options.portalBoost === true,
         buyBonus: options.buyBonus === true,
@@ -759,15 +780,18 @@
       // stake and must only come from the next explicit round.
       for (let attempt = 0; attempt < 2 && !disposed; attempt++) {
         try {
-          const res = await fetch('/api/arcade/maw/charm', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body,
-            signal: AbortSignal.any([
-              lifetime.signal,
-              AbortSignal.timeout(8000),
-            ]),
-          });
+          const res = await fetch(
+            practice ? '/api/arcade/practice/wallet' : '/api/arcade/maw/charm',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body,
+              signal: AbortSignal.any([
+                lifetime.signal,
+                AbortSignal.timeout(8000),
+              ]),
+            },
+          );
           if (res.status >= 400 && res.status < 500) {
             const payload = await res.json().catch(() => null);
             throw Object.assign(
@@ -779,13 +803,22 @@
           }
           if (!res.ok) continue;
           const result = await res.json();
+          const validWallet = practice
+            ? result.practice === true &&
+              result.nonRedeemable === true &&
+              [practiceRevision + 1, practiceRevision + 2].includes(
+                result.state?.revision,
+              ) &&
+              Number.isFinite(result.state.balance) &&
+              result.state.balance >= 0
+            : result.revision === wallet.revision + 1 &&
+              Number.isSafeInteger(result.balanceUnits) &&
+              Number.isSafeInteger(result.availableBackingUnits) &&
+              result.balanceUnits === balance + result.awardUnits;
           if (
-            result.revision !== wallet.revision + 1 ||
+            !validWallet ||
             result.stakeUnits !== cost ||
-            !Number.isSafeInteger(result.balanceUnits) ||
             !Number.isSafeInteger(result.awardUnits) ||
-            !Number.isSafeInteger(result.availableBackingUnits) ||
-            result.balanceUnits !== balance + result.awardUnits ||
             !Array.isArray(result.round?.frames) ||
             result.round.frames.length === 0
           )
@@ -796,7 +829,7 @@
         }
       }
       throw Error(
-        'Round confirmation was lost. Reload the cabinet to read the saved CHARM balance.',
+        'Round confirmation was lost. Reload the cabinet to read your saved balance.',
       );
     }
 
@@ -815,6 +848,7 @@
       if (balance < cost || !canCover(bet, cost)) return false;
       busy = true;
       const before = balance;
+      const previousPracticeRevision = practiceRevision;
       balance -= cost;
       $('balance').textContent = credits(balance);
       $('stake').textContent = format(bet);
@@ -839,17 +873,25 @@
       let settled;
       try {
         const reduced = reducedMotion.matches;
-        if (pilot) {
-          message('Settling the CHARM round…');
+        if (pilot || practice) {
+          message(
+            pilot
+              ? 'Settling the CHARM round…'
+              : 'Settling the Practice round…',
+          );
           settled = await requestServerRound(bet, options, cost);
           if (disposed) return false;
-          wallet = settled;
+          if (pilot) wallet = settled;
+          if (practice) practiceRevision = settled.state.revision;
         }
         const round = settled?.round ?? engine.mawRound(undefined, options);
         if (!(await playRound(round, bet, reduced))) return false;
         const win = settled?.awardUnits ?? Math.round(round.total * 100) * bet;
-        balance = settled?.balanceUnits ?? balance + win;
+        balance = practice
+          ? settled.state.balance * 100
+          : (settled?.balanceUnits ?? balance + win);
         $('balance').textContent = credits(balance);
+        presentation.onBalance?.(balance / 100);
         const complete = round.capped
           ? 'Round cap reached'
           : round.feature
@@ -860,7 +902,16 @@
           : options.portalBoost
             ? 'Boosted cost ' + credits(cost)
             : 'Bet ' + format(bet);
-        message(complete + ' · ' + charge + ' · Won ' + credits(win));
+        message(
+          complete +
+            ' · ' +
+            charge +
+            ' · Won ' +
+            credits(win) +
+            (practice && settled.state.revision > previousPracticeRevision + 1
+              ? ' · Practice credits refilled'
+              : ''),
+        );
         if (win >= 1000 * bet) {
           await showBigWin(win, bet, reduced);
         } else if (win > 0) {
@@ -870,12 +921,15 @@
         return !disposed;
       } catch (error) {
         if (disposed) return false;
-        balance = settled?.balanceUnits ?? before;
+        balance = settled?.state
+          ? settled.state.balance * 100
+          : (settled?.balanceUnits ?? before);
         $('balance').textContent = credits(balance);
+        presentation.onBalance?.(balance / 100);
         $('total').textContent = $('last').textContent = '0';
         results = [];
         showGroup(-1);
-        if (pilot) {
+        if (pilot || practice) {
           roundNeedsReload = true;
           message(
             settled

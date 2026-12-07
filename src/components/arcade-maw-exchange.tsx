@@ -1,5 +1,7 @@
 'use client';
 
+import { ArcadeCreditReading } from './arcade-runtime';
+
 import { useEffect, useState } from 'react';
 import {
   type MawExchangeDirection,
@@ -128,6 +130,7 @@ export function ArcadeMawExchange({ initial }: { initial: MawExchangeView }) {
 
   return (
     <>
+      <ArcadeCreditReading mode="real" balance={view.balanceUnits / 100} />
       <section
         id="charm-credits"
         className="panel"
@@ -214,6 +217,7 @@ export function ArcadeMawExchange({ initial }: { initial: MawExchangeView }) {
       </section>
       <section
         className="panel arcade-real-activity-panel"
+        id="credit-activity"
         aria-labelledby="real-activity-title"
       >
         <h2 id="real-activity-title">Recent Real Credits activity</h2>
@@ -224,6 +228,7 @@ export function ArcadeMawExchange({ initial }: { initial: MawExchangeView }) {
             className="arcade-history arcade-real-activity"
             tabIndex={0}
             role="region"
+            id="credit-activity"
             aria-labelledby="real-activity-title"
           >
             <table>
