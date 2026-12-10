@@ -334,6 +334,29 @@ body > #main:has(> .ugly-arcade) {
 .arcade-records-terminal a {
   text-decoration: underline;
 }
+.arcade-leaderboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 0.85rem;
+}
+.arcade-leaderboard-grid table {
+  width: 100%;
+  margin-bottom: 1rem;
+  border-collapse: collapse;
+  text-align: left;
+}
+.arcade-leaderboard-grid :is(th, td) {
+  padding: 0.45rem 0.3rem;
+  border-bottom: 1px solid #ffffff26;
+  overflow-wrap: anywhere;
+}
+.arcade-leaderboard-grid :is(th, td):last-child {
+  text-align: right;
+}
+.arcade-leaderboard-grid tr[data-viewer] {
+  color: var(--machine);
+  font-weight: 700;
+}
 @media (max-width: 790px) {
   .arcade-concourse {
     flex-wrap: wrap;
@@ -342,6 +365,7 @@ body > #main:has(> .ugly-arcade) {
     padding-block: 0.12rem;
   }
   .arcade-concourse-links {
+    flex-wrap: wrap;
     justify-content: space-between;
     flex-basis: 100%;
     gap: 0.1rem;

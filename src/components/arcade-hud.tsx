@@ -62,6 +62,18 @@ export function ArcadeShell({
               Records
             </Link>
             <Link
+              href={
+                '/arcade/leaderboards' +
+                (mode === 'practice' ? '?practice=1' : '')
+              }
+              prefetch={false}
+              aria-current={
+                path === '/arcade/leaderboards' ? 'page' : undefined
+              }
+            >
+              Leaderboards
+            </Link>
+            <Link
               href="/arcade/help"
               prefetch={false}
               aria-current={path === '/arcade/help' ? 'page' : undefined}
