@@ -1753,6 +1753,133 @@ try {
     } finally {
       globalThis.fetch = originalFetch;
     }
+    const { weeklyArcadeLeaderboards } =
+      await import('../src/server/arcade-leaderboards');
+    const leaderboardPlayer = {
+      ...owner,
+      discordId: '777777777777777777',
+    };
+    await db().arcadePracticeWallet.create({
+      data: {
+        ownerId: leaderboardPlayer.discordId,
+        gameState: emptyPracticeState(),
+      },
+    });
+    const cutoff = new Date('2025-11-03T01:00:00Z');
+    const previousWeek = new Date(cutoff.getTime() - 1);
+    const nextWeek = new Date('2025-11-10T01:00:00Z');
+    const springCutoff = new Date('2025-03-10T00:00:00Z');
+    const quizState = {
+      questions: [{ correct: 0 }, { correct: 2 }, { correct: 1 }],
+      answers: [0, 2, null],
+    };
+    await db().arcadePracticeQuizRun.createMany({
+      data: [
+        { closedAt: previousWeek, state: quizState },
+        { closedAt: cutoff, state: quizState },
+        { closedAt: cutoff, state: { ...quizState, answers: [0] } },
+        { closedAt: null, state: { ...quizState, answers: [0, 2, 1] } },
+      ].map((run) => ({
+        id: randomUUID(),
+        ownerId: leaderboardPlayer.discordId,
+        stakeUnits: 40n,
+        createdAt: previousWeek,
+        ...run,
+      })),
+    });
+    await db().arcadePracticeEntry.create({
+      data: {
+        ownerId: leaderboardPlayer.discordId,
+        revision: 1,
+        kind: 'SPIN',
+        stakeUnits: 40n,
+        awardUnits: 160n,
+        balanceUnits: 160n,
+        request: { kind: 'SPIN' },
+        response: {},
+        createdAt: cutoff,
+      },
+    });
+    const hunt = {
+      ownerId: leaderboardPlayer.discordId,
+      practice: true,
+      entryUnits: 40n,
+      awardUnits: 150n,
+      maxAwardUnits: 200n,
+      hazards: 3,
+      targetBps: 9500,
+      status: 'CASHED_OUT',
+      board: {},
+      commitment: 'e'.repeat(64),
+      createdAt: previousWeek,
+      closedAt: cutoff,
+    };
+    await db().arcadeMinefieldRound.create({
+      data: { ...hunt, id: randomUUID() },
+    });
+    const deck = await db().arcadeHigherDeck.findFirstOrThrow();
+    await db().arcadeHigherRound.create({
+      data: {
+        id: randomUUID(),
+        ownerId: leaderboardPlayer.discordId,
+        practice: true,
+        entryUnits: 40n,
+        maxAwardUnits: 200n,
+        status: 'LOST',
+        correct: 4,
+        attempts: 5,
+        state: {},
+        deckId: deck.id,
+        createdAt: previousWeek,
+        closedAt: cutoff,
+      },
+    });
+    const previous = await weeklyArcadeLeaderboards(
+      leaderboardPlayer,
+      'practice',
+      previousWeek,
+    );
+    assert.equal(previous.resetsAt.toISOString(), cutoff.toISOString());
+    assert.deepEqual(
+      previous.entries.map(({ game, score }) => [game, score]),
+      [['quiz', 2]],
+    );
+    const current = await weeklyArcadeLeaderboards(
+      leaderboardPlayer,
+      'practice',
+      cutoff,
+    );
+    assert.equal(current.resetsAt.toISOString(), nextWeek.toISOString());
+    assert.deepEqual(
+      current.entries.map(({ game, score }) => [game, score]),
+      [
+        ['higher', 4],
+        ['hunt', 3.75],
+        ['maw', 20],
+        ['quiz', 2],
+      ],
+    );
+    assert.ok(
+      current.entries.every(
+        (entry) => entry.rank === 1 && entry.viewer && entry.name === null,
+      ),
+    );
+    assert.deepEqual(
+      (await weeklyArcadeLeaderboards(leaderboardPlayer, 'real', cutoff))
+        .entries,
+      [],
+    );
+    assert.equal(
+      (
+        await weeklyArcadeLeaderboards(
+          leaderboardPlayer,
+          'practice',
+          new Date(springCutoff.getTime() - 1),
+        )
+      ).resetsAt.toISOString(),
+      springCutoff.toISOString(),
+    );
+    console.log('Weekly Arcade rankings and Eastern DST cutoffs: PASS');
     console.log('Arcade two-way CHARM exchange PostgreSQL fixture: PASS');
     console.log('Arcade CHARM pilot PostgreSQL fixture: PASS');
     console.log('Arcade practice ledger PostgreSQL fixture: PASS');
