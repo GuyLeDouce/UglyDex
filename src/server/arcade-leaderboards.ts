@@ -6,7 +6,7 @@ import { db } from './db';
 type Game = 'quiz' | 'maw' | 'hunt' | 'higher';
 
 type WeeklyLeaderboards = {
-  resetsAt: Date;
+  resetsAt: string;
   entries: {
     game: Game;
     rank: number;
@@ -85,7 +85,7 @@ export async function weeklyArcadeLeaderboards(
       WHERE c."isPublic" AND c."showCommunityActivity" AND c."showUsername"
         AND c."mergedIntoCollectorId" IS NULL
     )
-    SELECT b.resets AS "resetsAt", COALESCE((
+    SELECT to_char(b.resets AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "resetsAt", COALESCE((
       SELECT jsonb_agg(jsonb_build_object(
         'game', r.game, 'rank', r.rank, 'score', r.score, 'viewer', r."ownerId" = ${viewer},
         'name', (

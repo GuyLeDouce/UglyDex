@@ -67,8 +67,8 @@ export default async function ArcadeLeaderboardsPage({
           {board && (
             <p>
               Next reset{' '}
-              <time dateTime={board.resetsAt.toISOString()}>
-                {resetDate.format(board.resetsAt)} at 8 p.m. ET
+              <time dateTime={board.resetsAt}>
+                {resetDate.format(new Date(board.resetsAt))} at 8 p.m. ET
               </time>
             </p>
           )}

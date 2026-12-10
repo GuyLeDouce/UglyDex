@@ -1828,6 +1828,7 @@ try {
         status: 'LOST',
         correct: 4,
         attempts: 5,
+        encountered: [1, 2, 3, 4, 5, 6],
         state: {},
         deckId: deck.id,
         createdAt: previousWeek,
@@ -1839,7 +1840,7 @@ try {
       'practice',
       previousWeek,
     );
-    assert.equal(previous.resetsAt.toISOString(), cutoff.toISOString());
+    assert.equal(previous.resetsAt, cutoff.toISOString());
     assert.deepEqual(
       previous.entries.map(({ game, score }) => [game, score]),
       [['quiz', 2]],
@@ -1849,7 +1850,7 @@ try {
       'practice',
       cutoff,
     );
-    assert.equal(current.resetsAt.toISOString(), nextWeek.toISOString());
+    assert.equal(current.resetsAt, nextWeek.toISOString());
     assert.deepEqual(
       current.entries.map(({ game, score }) => [game, score]),
       [
@@ -1876,7 +1877,7 @@ try {
           'practice',
           new Date(springCutoff.getTime() - 1),
         )
-      ).resetsAt.toISOString(),
+      ).resetsAt,
       springCutoff.toISOString(),
     );
     console.log('Weekly Arcade rankings and Eastern DST cutoffs: PASS');
