@@ -503,3 +503,56 @@ body > #main:has(> .ugly-arcade) {
     font-size: 0.7rem;
   }
 }
+
+.arcade-cashier-balances {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.7rem;
+  margin-block: 0.8rem;
+}
+
+.arcade-cashier-balances p,
+.arcade-cashier-review {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid #f9d3814a;
+  border-radius: 0.45rem;
+  background: #21192a;
+}
+
+.arcade-cashier-balances span,
+.arcade-cashier-balances b {
+  display: block;
+}
+
+.arcade-cashier-balances b {
+  color: var(--machine);
+  overflow-wrap: anywhere;
+}
+
+.arcade-cashier-form {
+  display: grid;
+  justify-items: start;
+  gap: 0.65rem;
+  margin-block: 0.8rem;
+}
+
+.arcade-cashier-form label {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 100%;
+}
+
+.arcade-cashier-form input {
+  width: min(16rem, 100%);
+}
+
+#charm-credits [aria-pressed='true'] {
+  color: var(--machine);
+  border-color: var(--machine);
+}
+
+.arcade-cashier-previous {
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}

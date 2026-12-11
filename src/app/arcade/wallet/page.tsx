@@ -10,6 +10,18 @@ import { mawExchangeView } from '@/server/arcade-maw-exchange';
 import { ArcadeLiveCharm } from '@/components/arcade-live-charm';
 import { ArcadePracticeWallet } from '@/components/arcade-practice-wallet';
 import { practiceWalletView } from '@/server/arcade-practice-ledger';
+import { cashierSetupIssue } from '@/server/arcade-maw-pilot';
+
+const setupMessages = {
+  discord: 'Sign in with the Discord account you use for Squigs and DRIP.',
+  consent:
+    'Enable Discord tracking in your wallet settings so UglyDex can verify your DRIP account.',
+  drip: 'We couldn’t verify a DRIP account for your connected Discord. Check that you use the same Discord account in Squigs and DRIP, then try again.',
+  wallet:
+    'We couldn’t match your existing Arcade wallet to the verified DRIP account. Contact Ugly Labs support for help.',
+  service:
+    'The cashier is temporarily unavailable while UglyDex verifies its connection to DRIP.',
+};
 export const dynamic = 'force-dynamic';
 export default async function Page() {
   const access = await requireArcade();
@@ -20,6 +32,11 @@ export default async function Page() {
       .catch(() => null),
     mawExchangeView(access).catch(() => null),
   ]);
+  const setupIssue =
+    !exchange &&
+    (!access.practiceId || process.env.ARCADE_REAL_HOLDERS_ENABLED === '1')
+      ? await cashierSetupIssue(access).catch(() => 'service' as const)
+      : null;
   return (
     <div
       className="arcade-world arcade-wallet-world arcade-station"
@@ -30,9 +47,9 @@ export default async function Page() {
           <p className="arcade-kicker">Ugly Labs credit exchange</p>
           <h1>Arcade cashier</h1>
           <p>
-            {!arcadeCanUseRealCredits(access)
-              ? 'Check your Practice balance and review recent activity.'
-              : 'Exchange $CHARM and Real Credits, check your Practice balance, and review recent activity.'}
+            {arcadeCanUseRealCredits(access)
+              ? 'Buy Real Credits with $CHARM or cash out to DRIP.'
+              : 'Set up Real Credits or check your Practice balance.'}
           </p>
         </div>
         <Image
@@ -43,26 +60,23 @@ export default async function Page() {
         />
       </section>
       {exchange && <ArcadeMawExchange initial={exchange} />}
-      {!exchange &&
-        access.practiceId &&
-        process.env.ARCADE_REAL_HOLDERS_ENABLED === '1' && (
-          <section className="panel">
-            <h2>Connect your Arcade wallet</h2>
-            <p>
-              Real Credits use your verified Discord account and linked DRIP
-              balance.
-            </p>
-            {!access.discordId && (
-              <form method="post" action="/api/auth/discord">
-                <button className="button" type="submit">
-                  Continue with Discord
-                </button>
-              </form>
-            )}
+      {setupIssue && (
+        <section className="panel">
+          <h2>Real Credits setup</h2>
+          <p>{setupMessages[setupIssue]}</p>
+          {setupIssue === 'discord' && (
+            <form method="post" action="/api/auth/discord">
+              <button className="button" type="submit">
+                Continue with Discord
+              </button>
+            </form>
+          )}
+          {['discord', 'consent', 'drip'].includes(setupIssue) && (
             <Link href="/settings/wallets">Manage connections</Link>
-          </section>
-        )}
-      {drip && <ArcadeLiveCharm initial={drip} />}
+          )}
+        </section>
+      )}
+      {drip && !exchange && <ArcadeLiveCharm initial={drip} />}
       <ArcadePracticeWallet initial={practice} showCounter={!exchange} />
     </div>
   );

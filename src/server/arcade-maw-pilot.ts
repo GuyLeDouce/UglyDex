@@ -69,7 +69,7 @@ type WalletStore = Pick<
 
 type PilotConfig = NonNullable<ReturnType<typeof pilotConfig>>;
 
-async function boundMember(
+async function memberBinding(
   store: WalletStore,
   access: ArcadeAccess,
   config: PilotConfig,
@@ -92,18 +92,36 @@ async function boundMember(
   ]);
   const commit = launchContext().commit;
   if (
-    !collector?.discordTrackingConsent ||
-    identity?.status !== 'RESOLVED' ||
-    !verifiedSources.has(identity.source) ||
-    !identity.dripMemberId ||
-    !memberId.test(identity.dripMemberId) ||
-    identity.dripMemberId.toLowerCase() === config.treasury.toLowerCase() ||
     commit === 'unknown' ||
     sync?.alignmentCommit !== commit ||
     !priorDripBindings(sync, config)
   )
-    return null;
-  return identity.dripMemberId;
+    return { issue: 'service' } as const;
+  if (!collector?.discordTrackingConsent) return { issue: 'consent' } as const;
+  if (
+    identity?.status !== 'RESOLVED' ||
+    !verifiedSources.has(identity.source) ||
+    !identity.dripMemberId ||
+    !memberId.test(identity.dripMemberId) ||
+    identity.dripMemberId.toLowerCase() === config.treasury.toLowerCase()
+  )
+    return { issue: 'drip' } as const;
+  return { member: identity.dripMemberId } as const;
+}
+
+async function boundMember(
+  store: WalletStore,
+  access: ArcadeAccess,
+  config: PilotConfig,
+) {
+  return (await memberBinding(store, access, config)).member ?? null;
+}
+
+export async function cashierSetupIssue(access: ArcadeAccess) {
+  if (!access.discordId) return 'discord';
+  const config = pilotConfig();
+  if (!config) return 'service';
+  return (await memberBinding(db(), access, config)).issue ?? 'wallet';
 }
 
 export async function boundWallet(

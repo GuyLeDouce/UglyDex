@@ -2,7 +2,7 @@
 
 import { ArcadeCreditReading } from './arcade-runtime';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   type MawExchangeDirection,
   type MawExchangeView,
@@ -25,10 +25,28 @@ const activityDate = new Intl.DateTimeFormat('en-CA', {
   timeZoneName: 'short',
 });
 
-async function readWallet(signal?: AbortSignal): Promise<MawExchangeView> {
-  const response = await fetch(path, { cache: 'no-store', signal });
-  if (!response.ok)
-    throw new Error('The Arcade wallet is temporarily unavailable.');
+function formatCharm(balance: string) {
+  const [whole, fraction] = balance.split('.');
+  const decimal = fraction?.replace(/0+$/, '');
+  return (
+    format.format(BigInt(whole)) + (decimal ? '.' + decimal : '') + ' $CHARM'
+  );
+}
+
+async function readWallet(
+  signal?: AbortSignal,
+  balance = false,
+): Promise<MawExchangeView> {
+  const response = await fetch(path + (balance ? '?balance=1' : ''), {
+    cache: 'no-store',
+    signal,
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new Error(
+      result?.error ?? 'The Arcade wallet is temporarily unavailable.',
+    );
+  }
   return response.json();
 }
 
@@ -40,15 +58,28 @@ export function ArcadeMawExchange({
   withdrawOnly?: boolean;
 }) {
   const [view, setView] = useState(initial);
-  const [amount, setAmount] = useState('1');
+  const [direction, setDirection] = useState<MawExchangeDirection>(
+    withdrawOnly ? 'SELL' : 'BUY',
+  );
+  const [amount, setAmount] = useState('');
+  const [review, setReview] = useState<number | null>(null);
+  const [charmBalance, setCharmBalance] = useState<string | null>(null);
+  const [checkingBalance, setCheckingBalance] = useState(false);
+  const submission = useRef<{
+    direction: MawExchangeDirection;
+    amount: number;
+    id: string;
+  } | null>(null);
+  const clickLocked = useRef(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [unverified, setUnverified] = useState(false);
   const pending = view.pending;
   const active = !!pending && pending.status !== 'REVIEW';
+  const treasurySettling = !pending && view.treasuryStatus === 'settling';
 
   useEffect(() => {
-    if (!active && !unverified) return;
+    if (!active && !unverified && !treasurySettling) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function check() {
@@ -69,7 +100,7 @@ export function ArcadeMawExchange({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [active, unverified]);
+  }, [active, unverified, treasurySettling]);
 
   useEffect(() => {
     if (active || unverified || busy) return;
@@ -96,29 +127,56 @@ export function ArcadeMawExchange({
     };
   }, [active, busy, unverified]);
 
-  async function exchange(direction: MawExchangeDirection, amount: number) {
+  async function checkBalance() {
+    setCheckingBalance(true);
+    setNotice('');
+    setCharmBalance(null);
+    try {
+      const updated = await readWallet(undefined, true);
+      setView(updated);
+      setCharmBalance(updated.charmBalance ?? null);
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : 'Could not check your DRIP balance.',
+      );
+    } finally {
+      setCheckingBalance(false);
+    }
+  }
+
+  async function exchange(amount: number) {
+    if (clickLocked.current) return;
+    clickLocked.current = true;
     setBusy(true);
     setNotice('');
+    setReview(null);
+    setCharmBalance(null);
+    const prior = submission.current;
+    const request =
+      prior?.direction === direction && prior.amount === amount
+        ? prior
+        : { id: crypto.randomUUID(), direction, amount };
+    submission.current = request;
     try {
       const response = await fetch(path, {
         method: 'POST',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'start',
-          id: crypto.randomUUID(),
-          direction,
-          amount,
-        }),
+        body: JSON.stringify({ action: 'start', ...request }),
       });
       const result = await response.json();
-      if (!response.ok)
-        throw new Error(result?.error ?? 'Could not start the exchange.');
-    } catch (error) {
+      if (response.ok) {
+        submission.current = null;
+        setAmount('');
+      } else {
+        if (response.status < 500) submission.current = null;
+        setNotice(result?.error ?? 'Could not start the exchange.');
+      }
+    } catch {
       setNotice(
-        error instanceof Error
-          ? error.message
-          : 'Could not start the exchange.',
+        'The cashier couldn’t confirm that your request arrived. Check your wallet before trying again.',
       );
     } finally {
       try {
@@ -127,13 +185,39 @@ export function ArcadeMawExchange({
         setUnverified(true);
       }
       setBusy(false);
+      clickLocked.current = false;
+    }
+  }
+
+  async function refreshStatus() {
+    setNotice('');
+    setUnverified(true);
+    try {
+      setView(await readWallet());
+      setUnverified(false);
+    } catch {
+      setNotice('The cashier couldn’t refresh its status. Checking again…');
     }
   }
 
   const parsed = mawExchangeAmount.safeParse(Number(amount));
+  const buying = direction === 'BUY';
+  const maxAmount = buying
+    ? charmBalance === null
+      ? null
+      : Math.min(99_999_999, Number(charmBalance.split('.')[0]))
+    : Math.min(99_999_999, Math.floor(view.balanceUnits / 100));
+  const enough =
+    parsed.success && maxAmount !== null && parsed.data <= maxAmount;
   const latest = view.latest;
-  const allowExchange = view.available && !pending && !unverified;
-
+  const ready =
+    view.available &&
+    view.treasuryStatus === 'ready' &&
+    !pending &&
+    !unverified;
+  const wholeCredits = format.format(Math.floor(view.balanceUnits / 100));
+  const source = buying ? '$CHARM' : 'Real Credits';
+  const destination = buying ? 'Real Credits' : '$CHARM';
   return (
     <>
       <ArcadeCreditReading mode="real" balance={view.balanceUnits / 100} />
@@ -143,84 +227,188 @@ export function ArcadeMawExchange({
         aria-labelledby="charm-exchange-title"
       >
         <h2 id="charm-exchange-title">Real Credits</h2>
+        <div className="arcade-cashier-balances">
+          <p>
+            <span>Arcade balance</span>
+            <b>{format.format(view.balanceUnits / 100)} credits</b>
+          </p>
+          {!withdrawOnly && (
+            <p>
+              <span>DRIP balance</span>
+              <b>
+                {charmBalance === null
+                  ? 'Check in Buy credits'
+                  : formatCharm(charmBalance)}
+              </b>
+            </p>
+          )}
+        </div>
         <p>
-          <strong>{format.format(view.balanceUnits / 100)}</strong> credits
-          available
+          1 $CHARM = 1 Real Credit. You can exchange whole amounts. Any fraction
+          stays in its current balance.
         </p>
-        <p>
-          {withdrawOnly
-            ? 'Sell whole credits at 1 CHARM per credit.'
-            : 'Buy and sell whole credits at 1 credit per CHARM.'}{' '}
-          Any fraction stays in your wallet.
-        </p>
-        {allowExchange && (
-          <>
-            <label>
-              Amount in CHARM
-              <input
-                type="number"
-                inputMode="numeric"
-                min="1"
-                step="1"
-                max="99999999"
-                value={amount}
-                disabled={busy}
-                onChange={(event) => setAmount(event.target.value)}
-              />
-            </label>
-            <div className="arcade-controls">
-              {!withdrawOnly && (
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy || !parsed.success}
-                  onClick={() =>
-                    parsed.success && void exchange('BUY', parsed.data)
-                  }
-                >
-                  Buy Credits
-                </button>
-              )}
+        {!withdrawOnly && (
+          <div className="arcade-controls" aria-label="Exchange direction">
+            {(['BUY', 'SELL'] as const).map((value) => (
               <button
                 type="button"
                 className="button"
-                disabled={
-                  busy ||
-                  !parsed.success ||
-                  parsed.data * 100 > view.balanceUnits
-                }
-                onClick={() =>
-                  parsed.success && void exchange('SELL', parsed.data)
-                }
+                key={value}
+                aria-pressed={direction === value}
+                disabled={busy || review !== null}
+                onClick={() => {
+                  setDirection(value);
+                  setAmount('');
+                  setNotice('');
+                }}
               >
-                Sell Credits
+                {value === 'BUY' ? 'Buy credits' : 'Cash out'}
+              </button>
+            ))}
+          </div>
+        )}
+        {ready && !busy && review === null && (
+          <div className="arcade-cashier-form">
+            {buying ? (
+              <div className="arcade-controls">
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => void checkBalance()}
+                  disabled={checkingBalance}
+                >
+                  {checkingBalance
+                    ? 'Checking DRIP…'
+                    : charmBalance === null
+                      ? 'Check $CHARM balance'
+                      : 'Refresh $CHARM balance'}
+                </button>
+              </div>
+            ) : (
+              <p>
+                You can cash out {wholeCredits} whole credits to your linked
+                DRIP account.
+              </p>
+            )}
+            {(!buying || charmBalance !== null) && (
+              <>
+                <label>
+                  Amount in {source}
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    step="1"
+                    max={maxAmount || undefined}
+                    value={amount}
+                    onChange={(event) => {
+                      setAmount(event.target.value);
+                      setNotice('');
+                    }}
+                  />
+                </label>
+                {parsed.success && maxAmount !== null && !enough && (
+                  <p role="status">
+                    Your {source} balance covers up to{' '}
+                    {format.format(maxAmount)}.
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="button"
+                  disabled={!enough || checkingBalance}
+                  onClick={() => {
+                    if (parsed.success && enough) {
+                      setNotice('');
+                      setReview(parsed.data);
+                    }
+                  }}
+                >
+                  Review exchange
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {review !== null && ready && (
+          <div className="arcade-cashier-review">
+            <h3>Confirm exchange</h3>
+            <p>
+              Send {format.format(review)} {source} and receive{' '}
+              {format.format(review)} {destination}.
+            </p>
+            <div className="arcade-controls">
+              <button
+                type="button"
+                className="button"
+                onClick={() => void exchange(review)}
+              >
+                {buying ? 'Confirm purchase' : 'Confirm cash out'}
+              </button>
+              <button
+                type="button"
+                className="button"
+                onClick={() => setReview(null)}
+              >
+                Back
               </button>
             </div>
-          </>
+          </div>
         )}
         {(busy || unverified || active) && (
           <p role="status">
-            Checking your DRIP balances and verifying the exchange…
+            Checking your exchange with DRIP. You can leave this page and check
+            back here.
           </p>
         )}
         {pending?.status === 'REVIEW' && (
-          <p role="status">
-            DRIP balances did not confirm the exchange. It is on hold for
-            treasury review. Reference {pending.id}.
-          </p>
+          <>
+            <p role="status">
+              Your exchange needs treasury review. Please don’t submit it again.
+              Reference {pending.id}.
+            </p>
+            <button
+              type="button"
+              className="button"
+              disabled={unverified}
+              onClick={() => void refreshStatus()}
+            >
+              Check exchange status
+            </button>
+          </>
+        )}
+        {!pending && view.available && view.treasuryStatus !== 'ready' && (
+          <>
+            <p role="status">
+              {treasurySettling
+                ? 'The cashier is finishing another player’s exchange. We’ll check again automatically.'
+                : 'The cashier is paused while Ugly Labs reviews an exchange.'}{' '}
+              You haven’t been charged for a new exchange.
+            </p>
+            <button
+              type="button"
+              className="button"
+              disabled={unverified}
+              onClick={() => void refreshStatus()}
+            >
+              Check cashier status
+            </button>
+          </>
         )}
         {!view.available && !pending && (
           <p>CHARM exchange is currently paused.</p>
         )}
-        {notice && !pending && <p role="status">{notice}</p>}
+        {notice && !pending && view.treasuryStatus === 'ready' && (
+          <p role="status">{notice}</p>
+        )}
         {latest && !pending && !busy && (
-          <p role="status">
-            Last exchange{' '}
+          <p className="arcade-cashier-previous">
+            Previous exchange{' '}
             {latest.status === 'REJECTED'
               ? 'was declined'
               : latest.direction === 'BUY'
                 ? `bought ${format.format(latest.amount)} credits`
-                : `sold ${format.format(latest.amount)} credits`}
+                : `cashed out ${format.format(latest.amount)} credits`}
             .
           </p>
         )}
@@ -238,7 +426,6 @@ export function ArcadeMawExchange({
             className="arcade-history arcade-real-activity"
             tabIndex={0}
             role="region"
-            id="credit-activity"
             aria-labelledby="real-activity-title"
           >
             <table>

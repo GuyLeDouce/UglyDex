@@ -17,13 +17,23 @@ export async function GET(request: Request) {
   const access = await arcadeApiGuard(request, false, 'exchange');
   if (access instanceof Response) return access;
   try {
-    const view = await mawExchangeView(access);
+    const view = await mawExchangeView(
+      access,
+      new URL(request.url).searchParams.get('balance') === '1',
+    );
     if (view?.pending && view.pending.status !== 'REVIEW')
       after(() => advanceMawExchange(access));
     return view
       ? arcadeJson(view)
       : arcadeJson({ error: 'CHARM exchange unavailable.' }, 404);
-  } catch {
+  } catch (error) {
+    if (error instanceof MawPilotError)
+      return arcadeJson({ error: error.message }, error.status);
+    if (error instanceof Error && error.message === 'DRIP_BUDGET_WAIT')
+      return arcadeJson(
+        { error: 'DRIP is busy. Check your balance again in a few seconds.' },
+        429,
+      );
     return arcadeJson({ error: 'Wallet could not be loaded.' }, 503);
   }
 }

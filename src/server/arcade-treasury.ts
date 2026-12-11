@@ -31,24 +31,38 @@ export class TreasuryBalanceRequired extends Error {
   }
 }
 
-export async function readArcadeBalances(wallet: ArcadeMawPilotWallet) {
+export async function readArcadeBalances(
+  wallet: Pick<
+    ArcadeMawPilotWallet,
+    'memberId' | 'treasuryMemberId' | 'currencyId'
+  >,
+) {
   const ids = [wallet.memberId, wallet.treasuryMemberId];
   const response = await dripRead((reader) =>
     reader.searchMembersByDripId(ids),
   );
   const body = providerBalanceSchema.parse(response.body);
   const [owner, treasury] = exactDripMembers(body.data, ids, wallet.currencyId);
+  if (body.data.length !== ids.length || (body.meta?.totalPages ?? 1) > 1)
+    throw new MawPilotError(409, 'DRIP could not verify both CHARM accounts.');
   if (
-    body.data.length !== ids.length ||
-    (body.meta?.totalPages ?? 1) > 1 ||
-    owner.status !== 'RESOLVED' ||
     treasury.status !== 'RESOLVED' ||
-    owner.balance === null ||
     treasury.balance === null ||
-    owner.balance.startsWith('-') ||
     treasury.balance.startsWith('-')
   )
-    throw new MawPilotError(409, 'DRIP could not verify both CHARM accounts.');
+    throw new MawPilotError(
+      409,
+      'DRIP could not verify the Arcade treasury balance.',
+    );
+  if (
+    owner.status !== 'RESOLVED' ||
+    owner.balance === null ||
+    owner.balance.startsWith('-')
+  )
+    throw new MawPilotError(
+      409,
+      'DRIP could not verify your linked account or its $CHARM balance.',
+    );
   return { owner: owner.balance, treasury: treasury.balance };
 }
 
@@ -156,7 +170,7 @@ export function openTreasuryExchange(
         },
       ],
     },
-    select: { id: true },
+    select: { id: true, status: true },
   });
 }
 
