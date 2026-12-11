@@ -8,6 +8,7 @@ import {
   matchesRestoredObservation,
   validateTestReceipt,
   summarizeTestReceipt,
+  contradictsDripTransfer,
 } from '@/domain/arcade-economy-test';
 
 const quote = economyTestQuote.parse({
@@ -132,6 +133,22 @@ describe('isolated account transfer diagnostic', () => {
     expect(safe.fields).toContainEqual({ field: 'senderId', type: 'missing' });
     expect(JSON.stringify(safe)).not.toContain('private');
     expect(JSON.stringify(safe)).not.toContain('token');
+  });
+  it('distinguishes a minimal creation acknowledgment from contradictory data', () => {
+    const expected = {
+      sender: quote.ownerMember,
+      recipient: quote.recipientMember,
+      currency: quote.currency,
+      amount: 10,
+    };
+    expect(contradictsDripTransfer({ success: true }, expected)).toBe(false);
+    expect(contradictsDripTransfer({ data: { amount: '10' } }, expected)).toBe(
+      false,
+    );
+    expect(contradictsDripTransfer({ success: false }, expected)).toBe(true);
+    expect(
+      contradictsDripTransfer({ data: { recipientId: 'other' } }, expected),
+    ).toBe(true);
   });
   it('blocks repeats, ambiguous sends and inconsistent records', () => {
     const out = 'ECONOMY_TEST_ARM_OUT';

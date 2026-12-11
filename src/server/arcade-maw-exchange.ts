@@ -1,6 +1,9 @@
 import 'server-only';
 import { setTimeout as delay } from 'node:timers/promises';
-import { validateDripTransferReceipt } from '@/domain/arcade-economy-test';
+import {
+  contradictsDripTransfer,
+  validateDripTransferReceipt,
+} from '@/domain/arcade-economy-test';
 import { dripBudget, dripHeaderSpacing } from '@/domain/charm';
 import {
   type ArcadeRealActivity,
@@ -221,25 +224,38 @@ async function recentRealActivity(
 
 export async function mawExchangeView(
   access: ArcadeAccess,
+  includeCharmBalance = false,
 ): Promise<MawExchangeView | null> {
   const config = pilotConfig();
   if (!config || !arcadeCanUseRealCredits(access)) return null;
   const setup = await holderWalletSetup(access);
-  return db().$transaction(
+  const treasury = {
+    realmId: config.realm,
+    currencyId: config.currency,
+    treasuryMemberId: config.treasury,
+  };
+  const result = await db().$transaction(
     async (tx) => {
       const wallet = await boundWallet(tx, access, config);
+      const hold = await openTreasuryExchange(tx, treasury);
+      const treasuryStatus: MawExchangeView['treasuryStatus'] =
+        hold?.status === 'REVIEW' ? 'review' : hold ? 'settling' : 'ready';
       if (!wallet) {
         const hasWallet = await tx.arcadeMawPilotWallet.findUnique({
           where: { ownerId: access.discordId },
           select: { ownerId: true },
         });
-        return setup && !hasWallet
+        return setup && !hasWallet && access.practiceId !== 'withdrawal'
           ? {
-              balanceUnits: 0,
-              available: !!exchangeKey(),
-              pending: null,
-              latest: null,
-              activity: [],
+              memberId: setup.member,
+              view: {
+                balanceUnits: 0,
+                available: !!exchangeKey(),
+                treasuryStatus,
+                pending: null,
+                latest: null,
+                activity: [],
+              },
             }
           : null;
       }
@@ -255,15 +271,32 @@ export async function mawExchangeView(
         recentRealActivity(tx, access, wallet),
       ]);
       return {
-        balanceUnits: Number(wallet.units),
-        available: !!exchangeKey(),
-        pending: pending ? receipt(pending) : null,
-        latest: latest ? receipt(latest) : null,
-        activity,
+        memberId: wallet.memberId,
+        view: {
+          balanceUnits: Number(wallet.units),
+          available: !!exchangeKey(),
+          treasuryStatus,
+          pending: pending ? receipt(pending) : null,
+          latest: latest ? receipt(latest) : null,
+          activity,
+        },
       };
     },
     { isolationLevel: 'RepeatableRead' },
   );
+  if (!result) return null;
+  const { view, memberId } = result;
+  if (
+    includeCharmBalance &&
+    view.available &&
+    !view.pending &&
+    view.treasuryStatus === 'ready' &&
+    access.practiceId !== 'withdrawal'
+  ) {
+    const balances = await readArcadeBalances({ ...treasury, memberId });
+    return { ...view, charmBalance: balances.owner };
+  }
+  return view;
 }
 
 async function boundExchangeWallet(
@@ -504,25 +537,27 @@ async function sendTransfer(
       data: { nextRequestAt },
     })
     .catch(() => {});
-  if (response.status !== 200) {
+  if (response.status !== 200 && response.status !== 201) {
     await response.body?.cancel().catch(() => {});
     return {
       status: response.status,
       proof: null,
+      conflicting: false,
       rejected: [400, 401, 403, 404, 422, 429].includes(response.status),
     };
   }
-  const raw = await readCapped(response, 65_536);
+  const raw = await readCapped(response, 65_536).catch(() => null);
+  let body: unknown;
+  try {
+    body = raw ? parseDripJson(raw) : null;
+  } catch {
+    body = null;
+  }
+  const expected = { sender, recipient, currency, amount };
   return {
     status: response.status,
-    proof: raw
-      ? validateDripTransferReceipt(parseDripJson(raw), {
-          sender,
-          recipient,
-          currency,
-          amount,
-        })
-      : null,
+    proof: validateDripTransferReceipt(body, expected),
+    conflicting: contradictsDripTransfer(body, expected),
     rejected: false,
   };
 }
@@ -585,6 +620,13 @@ async function confirmExchange(access: ArcadeAccess, id: string, key: string) {
     // read the saved state but can never perform this request a second time.
     const sent = await sendTransfer(wallet, operation, key);
     providerStatus = sent.status;
+    if (sent.conflicting) {
+      const reviewed = await store.arcadeMawExchange.update({
+        where: { id, status: 'ARMED' },
+        data: { status: 'REVIEW', providerStatus },
+      });
+      return { operation: receipt(reviewed) };
+    }
     const proof = sent.proof;
     if (proof) {
       await store.arcadeMawExchange.updateMany({
@@ -647,7 +689,13 @@ async function verifyExchange(
     });
     const legacyReview = isLegacyReview(saved);
     if (saved.status !== 'ARMED' && !legacyReview) return true;
-    if (isHolderWallet(wallet) && (!matches || !saved.responseId)) return false;
+    // A DRIP 201 acknowledges creation. For legacy acknowledgments with no
+    // receipt, the exact independent debit and credit are still mandatory.
+    if (
+      isHolderWallet(wallet) &&
+      (!matches || (!saved.responseId && saved.providerStatus !== 201))
+    )
+      return false;
     if (!matches) {
       // The earlier checkout already armed this transfer. Record that original
       // authorization after the migration's recheck, even if it still needs review.

@@ -529,7 +529,8 @@ try {
     let remoteOwner = 90;
     let remoteTreasury = 22230;
     let writes = 0;
-    let providerReply: 'confirmed' | 'ambiguous' | 'denied' | 'unchanged' =
+    let providerReply:
+      'confirmed' | 'created' | 'ambiguous' | 'denied' | 'unchanged' =
       'confirmed';
     globalThis.fetch = async (input, init) => {
       const url = String(input);
@@ -586,6 +587,8 @@ try {
       }
       if (providerReply === 'ambiguous')
         return Response.json({ success: true });
+      if (providerReply === 'created')
+        return Response.json({ success: true }, { status: 201 });
       return Response.json({
         id: 'fixture-provider-balance',
         amount,
@@ -1030,7 +1033,7 @@ try {
       await refillBudget();
       await assert.rejects(
         applyMinefield(pilotAccess, mine),
-        /could not verify both CHARM accounts/,
+        /could not verify the Arcade treasury balance/,
       );
       assert.equal((await minefieldView(pilotAccess, 'real')).balance, 250);
       assert.equal((await minefieldView(pilotAccess, 'real')).round, null);
@@ -1689,10 +1692,13 @@ try {
       exchangeMember = firstWallet!.memberId;
       remoteOwner = 100;
       remoteTreasury = 20_000_000;
-      providerReply = 'confirmed';
+      providerReply = 'created';
+      await refillBudget();
+      assert.equal((await mawExchangeView(first, true))?.charmBalance, '100');
       await refillBudget();
       const firstBuy = request('BUY');
       await applyMawExchange(first, firstBuy);
+      assert.equal((await mawExchangeView(other))?.treasuryStatus, 'settling');
       await assert.rejects(
         applyMawExchange(other, request('BUY')),
         /treasury.*settling/i,
@@ -1706,6 +1712,13 @@ try {
       }
       await firstAdvance;
       assert.equal(writes, providerWrites + 1);
+      const settledPurchase = await db().arcadeMawExchange.findUniqueOrThrow({
+        where: { id: firstBuy.id },
+      });
+      assert.equal(settledPurchase.providerStatus, 201);
+      assert.equal(settledPurchase.responseId, null);
+      assert.equal(settledPurchase.status, 'CONFIRMED');
+      assert.equal((await mawExchangeView(other))?.treasuryStatus, 'ready');
       assert.equal((await mawExchangeView(first))?.balanceUnits, 100);
       assert.equal((await mawExchangeView(other))?.balanceUnits, 0);
       assert.equal(
@@ -1739,6 +1752,7 @@ try {
         /require Arcade access/,
       );
       const sale = request('SELL');
+      providerReply = 'confirmed';
       await refillBudget();
       await applyMawExchange(withdrawal, sale);
       await refillBudget();

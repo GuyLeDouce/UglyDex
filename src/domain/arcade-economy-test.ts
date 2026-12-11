@@ -173,6 +173,34 @@ export function validateDripTransferReceipt(
   return { responseId: data.id, reportedBalance: data.balance };
 }
 
+// Some legacy realms acknowledge creation without the complete receipt.
+// Explicit failure or contradictory transfer details still require review.
+export function contradictsDripTransfer(
+  raw: unknown,
+  expected: {
+    sender: string;
+    recipient: string;
+    currency: string;
+    amount: number;
+  },
+) {
+  const outer = objectRecord(raw);
+  return [outer, objectRecord(outer?.data)].some(
+    (body) =>
+      body !== null &&
+      (body.success === false ||
+        body.error != null ||
+        (body.senderId !== undefined && body.senderId !== expected.sender) ||
+        (body.recipientId !== undefined &&
+          body.recipientId !== expected.recipient) ||
+        (body.currencyId !== undefined &&
+          body.currencyId !== expected.currency) ||
+        (body.amount !== undefined &&
+          body.amount !== expected.amount &&
+          body.amount !== String(expected.amount))),
+  );
+}
+
 export function validateTestReceipt(raw: unknown, quote: EconomyTestQuote) {
   const outbound = quote.leg === 'out';
   return validateDripTransferReceipt(raw, {

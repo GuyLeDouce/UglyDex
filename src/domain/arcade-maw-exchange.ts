@@ -39,6 +39,8 @@ export type ArcadeRealActivity = {
 export type MawExchangeView = {
   balanceUnits: number;
   available: boolean;
+  treasuryStatus: 'ready' | 'settling' | 'review';
+  charmBalance?: string;
   pending: MawExchangeReceipt | null;
   latest: MawExchangeReceipt | null;
   activity: ArcadeRealActivity[];
