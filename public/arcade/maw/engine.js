@@ -22,6 +22,10 @@ export const portalBoostPercent = 25;
 export const bonusBuyMultiple = 30;
 export const portalWeight = 20;
 export const boostedPortalWeight = 40;
+// Calibrated for approximately 115% return on standard wagers, including
+// cascades, nudges and any Feeding Frenzy triggered by the paid spin.
+const standardWildWeight = 29;
+const featureWildWeight = 8;
 const weights = [25, 22, 20, 18, 15];
 
 export function roundCost(bet, { portalBoost = false, buyBonus = false } = {}) {
@@ -44,7 +48,7 @@ export function secureDraw(max) {
   return sample[0] % max;
 }
 
-function symbol(column, draw, nudge, boost) {
+function symbol(column, draw, nudge, boost, wildWeight) {
   const roll = draw(1000);
   if (column >= 1 && column <= 3 && roll < (nudge ? 38 : 15)) {
     const gold = draw(100);
@@ -55,7 +59,7 @@ function symbol(column, draw, nudge, boost) {
   if (nudge && column === 4 && roll < 45) return { id: ARROW };
   const portalStart = 1000 - (boost ? boostedPortalWeight : portalWeight);
   if (roll >= portalStart) return { id: PORTAL };
-  if (roll >= portalStart - 8) return { id: WILD };
+  if (roll >= portalStart - wildWeight) return { id: WILD };
   let pick = draw(100);
   for (const [id, weight] of weights.entries()) {
     if (pick < weight) return { id };
@@ -181,8 +185,11 @@ export function mawRound(
   }
 
   function spin(freeSpin = 0) {
+    const boost = portalBoost && !freeSpin;
+    const wildWeight =
+      portalBoost || freeSpin ? featureWildWeight : standardWildWeight;
     const nextSymbol = (column, nudge = false) =>
-      symbol(column, draw, nudge, portalBoost && !freeSpin);
+      symbol(column, draw, nudge, boost, wildWeight);
     const rollBoard = Array.from({ length: 5 }, (_, x) =>
       Array.from({ length: 4 }, () => nextSymbol(x)),
     );
