@@ -622,12 +622,6 @@
 .reactor .maw-big-win {
   inset: 7% 8%;
 }
-.reactor .maw-big-win[data-tier='frenzy'] {
-  background: #160b1ddc;
-}
-.reactor .maw-big-win[data-tier='frenzy']::before {
-  display: none;
-}
 .reactor .maw-big-win-card {
   background: #111622f2;
   border-color: #b28761;
@@ -635,6 +629,147 @@
 }
 .reactor .maw-big-win-card small {
   color: #f5dcc2;
+}
+
+.reactor .maw-frenzy-dialog {
+  --frenzy-light: #ffabdf;
+  width: min(640px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 2px solid var(--frenzy-light);
+  border-radius: 20px;
+  color: #fff5e9;
+  background:
+    linear-gradient(180deg, #190d28a8, #160d24 82%),
+    url('/arcade/maw/reactor/frenzy.webp') center 22% / cover;
+  box-shadow:
+    0 0 32px #e659b769,
+    0 24px 80px #030109;
+  animation: maw-win-arrive 360ms ease-out both;
+}
+.reactor .maw-frenzy-dialog[data-stage='result'] {
+  --frenzy-light: #ffdc93;
+}
+.reactor .maw-frenzy-dialog::backdrop {
+  background: radial-gradient(ellipse at center, #2a1439e8, #080510f7);
+}
+.reactor .maw-frenzy-card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: clamp(18px, 5vw, 38px);
+  text-align: center;
+}
+.reactor .maw-frenzy-card > img {
+  width: clamp(90px, 23vw, 160px);
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 50%;
+  border: 2px solid var(--frenzy-light);
+  background: radial-gradient(circle, #713773, #20142b 74%);
+  box-shadow: 0 0 32px var(--frenzy-light);
+}
+.reactor .maw-frenzy-card h2 {
+  margin: 0;
+  color: var(--frenzy-light);
+  font:
+    italic 1000 clamp(31px, 8vw, 64px) / 0.98 Impact,
+    system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  text-shadow: 0 4px #301133;
+}
+.reactor .maw-frenzy-card p {
+  margin: 0;
+  color: #fff1e0;
+  line-height: 1.4;
+}
+.reactor #frenzyResults {
+  width: min(100%, 420px);
+  padding: 10px;
+  border-block: 1px solid #ffdc9370;
+  background: #160e24d9;
+}
+.reactor #frenzyAward {
+  display: block;
+  margin: 3px 0 10px;
+  color: var(--frenzy-light);
+  font:
+    900 clamp(24px, 6vw, 44px) / 1.1 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.reactor #frenzyResults dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+.reactor #frenzyResults dt,
+.reactor #frenzyResults > span {
+  color: #e4cdde;
+  font-size: 0.78rem;
+}
+.reactor #frenzyResults dd {
+  margin: 3px 0 0;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.reactor #frenzyAction {
+  min-height: 48px;
+  min-width: min(100%, 190px);
+  border: 1px solid #fff8eb;
+  background: var(--frenzy-light);
+  color: #26152c;
+  font-weight: 900;
+}
+.reactor #frenzyAction:focus-visible {
+  outline: 2px solid #fff7ee;
+  outline-offset: 4px;
+}
+.reactor.frenzy-active .marquee {
+  border-color: var(--energy);
+  background: linear-gradient(90deg, #24142a, #6e294c 50%, #24142a);
+}
+.reactor.frenzy-active .scene h1 em {
+  color: #ffceee;
+  text-shadow:
+    0 3px #661e50,
+    0 0 22px #e66aa4;
+}
+.reactor .maw-boost:has(input:checked) {
+  border-color: #8bdbe8;
+  background: #1e3541;
+  color: #e0faff;
+}
+.reactor.frenzy-active :is(#bonusMeter, #bonusPaid) {
+  padding: 4px 7px;
+  border: 1px solid #bd6289;
+  background: #3b1b38;
+  color: #fff2e4;
+}
+.reactor .nudge-effect {
+  animation-duration: 820ms;
+}
+.reactor .nudge-effect[data-scene='mutation'],
+.reactor .nudge-effect[data-scene='multiplier'] {
+  background: radial-gradient(
+    ellipse,
+    #5b2553ef,
+    #3c184dc7 44%,
+    transparent 84%
+  );
+}
+.reactor #effectDetail {
+  max-width: 90%;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: #201528;
+  color: #fff3dc;
+  text-align: center;
+  font-size: clamp(12px, 2.6vw, 17px);
+  font-weight: 750;
 }
 .reactor footer {
   color: #c5cbcb;

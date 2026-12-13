@@ -5,6 +5,14 @@ import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { mawRound, roundCost } from '../public/arcade/maw/engine.js';
 
+function seedMawRandom(seed) {
+  crypto.getRandomValues = (values) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    values[0] = seed;
+    return values;
+  };
+}
+
 function fixturePortals(portalBoost) {
   let tiles = 0;
   let regular = 0;
@@ -434,16 +442,8 @@ try {
     if (new URL(request.url()).pathname.startsWith('/api/'))
       gameApiRequests.push(request.url());
   });
-  await maw.addInitScript(() => {
-    // This sequence produces a paying base board, six cascades, held Maw
-    // Wilds with an Arrow reset, and five Feeding Frenzy free spins.
-    let state = 40631;
-    crypto.getRandomValues = (values) => {
-      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-      values[0] = state;
-      return values;
-    };
-  });
+  // A paying board, cascades, a Maw Wild nudge with a Portal reset, and Frenzy.
+  await maw.addInitScript(seedMawRandom, 30747);
   await maw.goto('http://127.0.0.1:' + server.address().port + '/maw');
   const status = maw.getByRole('status');
   await status.filter({ hasText: 'Ready to spin' }).waitFor();
@@ -538,6 +538,21 @@ try {
     await maw.setViewportSize({ width: 390, height: 844 });
   }
   await maw.locator('.frenzy-active').waitFor({ timeout: 60000 });
+  const frenzyStart = maw.getByRole('dialog', {
+    name: 'Feeding Frenzy',
+    exact: true,
+  });
+  await frenzyStart.waitFor();
+  assert.match(
+    await frenzyStart.innerText(),
+    /Three Portals opened · 5 free spins/,
+  );
+  assert.equal(await maw.locator('#freeLeft').innerText(), '5');
+  assert.equal(await maw.locator('#modeTitle').innerText(), 'FRENZY');
+  assert.equal(await maw.locator('#spin').isDisabled(), true);
+  await maw.keyboard.press('Escape');
+  assert.equal(await frenzyStart.isVisible(), true);
+  await frenzyStart.getByRole('button', { name: 'Start Frenzy' }).click();
   await maw.locator('#freeLeft').filter({ hasText: '4' }).waitFor();
   assert.equal(
     await mawWindow.evaluate(
@@ -569,18 +584,41 @@ try {
     await maw.setViewportSize({ width: 390, height: 844 });
   }
   await status
-    .filter({ hasText: 'Feeding Frenzy complete · Bet 10 · Won 33.3' })
+    .filter({ hasText: 'Feeding Frenzy complete · Bet 10 · Won 19.8' })
     .waitFor({ timeout: 60_000 });
-  assert.equal(await maw.locator('#total').innerText(), '33.3');
-  assert.equal(await maw.locator('#balance').innerText(), '1,023.3');
+  const frenzyResult = maw.getByRole('dialog', {
+    name: 'Feeding Frenzy complete',
+  });
+  await frenzyResult.waitFor();
+  assert.equal(
+    await frenzyResult.locator('#frenzyAward').innerText(),
+    '3.6 credits',
+  );
+  assert.equal(await frenzyResult.locator('#frenzyRound').innerText(), '19.8');
+  assert.equal(await frenzyResult.locator('#frenzyCost').innerText(), '10');
+  assert.equal(await frenzyResult.locator('#frenzyNet').innerText(), '+9.8');
+  assert.equal(await maw.locator('#spin').isDisabled(), true);
+  await maw.keyboard.press('Escape');
+  assert.equal(await frenzyResult.isVisible(), true);
+  await frenzyResult.getByRole('button', { name: 'Continue' }).click();
+  assert.equal(await maw.locator('#modeTitle').innerText(), 'MAW');
+  assert.equal(await maw.locator('#total').innerText(), '19.8');
+  assert.equal(await maw.locator('#balance').innerText(), '1,009.8');
   assert.equal(await maw.locator('#freeLeft').innerText(), '0');
-  assert.equal(await maw.locator('#bonusMultiplier').innerText(), '2×');
+  assert.equal(await maw.locator('#bonusMultiplier').innerText(), '3×');
   assert.deepEqual(await maw.evaluate(() => window.mawTrace), {
-    reveals: ['MAW NUDGE', 'PORTAL RESET', 'FEEDING FRENZY'],
+    reveals: [
+      'FRENZY UNLOCKED',
+      'MAW NUDGE',
+      'PORTAL RESET',
+      'REEL DEVOURED',
+      '2× BONUS',
+      '3× BONUS',
+    ],
     rolled: true,
     staggered: true,
     firstGroup: 7,
-    firstClear: 6,
+    firstClear: 7,
     goldCleared: 0,
     fell: true,
     ladder: true,
@@ -589,12 +627,12 @@ try {
     bonusGrew: true,
   });
   await maw.getByRole('button', { name: 'Next winning group' }).click();
-  assert.match(await maw.locator('#winDetail').innerText(), /7 × Ugly Cap/);
+  assert.match(await maw.locator('#winDetail').innerText(), /7 × Space Cowboy/);
   assert.equal(
     await maw.locator('#stageDetail').innerText(),
     'Review · Base spin',
   );
-  assert.equal(await maw.locator('#last').innerText(), '0.2');
+  assert.equal(await maw.locator('#last').innerText(), '0.5');
   await maw.emulateMedia({ reducedMotion: 'reduce' });
   await maw.locator('#spin').click();
   await maw.evaluate(() => window.disposeMaw());
@@ -671,14 +709,7 @@ try {
     if (new URL(request.url()).pathname.startsWith('/api/'))
       gameApiRequests.push(request.url());
   });
-  await controls.addInitScript(() => {
-    let state = 35;
-    crypto.getRandomValues = (values) => {
-      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-      values[0] = state;
-      return values;
-    };
-  });
+  await controls.addInitScript(seedMawRandom, 35);
   const cabinetUrl = 'http://127.0.0.1:' + server.address().port + '/maw';
   await controls.goto(cabinetUrl);
   await controls
@@ -701,32 +732,30 @@ try {
   await controls.locator('#buyBonus').click();
   await controls.getByRole('button', { name: 'Cancel' }).click();
   assert.equal(await controls.locator('#balance').innerText(), '1,000');
-  await controls.evaluate(() => {
-    const root = document.getElementById('host').shadowRoot;
-    const layer = root.getElementById('bigWin');
-    const observer = new MutationObserver(() => {
-      if (layer.hidden) return;
-      window.mawBigWin = [
-        layer.dataset.tier,
-        root.getElementById('bigWinTitle').textContent,
-        root.getElementById('bigWinAmount').textContent,
-      ];
-      observer.disconnect();
-    });
-    observer.observe(layer, { attributes: true });
-  });
   await controls.locator('#buyBonus').click();
   await controls.getByRole('button', { name: 'Buy for 300 credits' }).click();
   assert.equal(await controls.locator('#balance').innerText(), '700');
+  const boughtStart = controls.getByRole('dialog', {
+    name: 'Feeding Frenzy',
+    exact: true,
+  });
+  await boughtStart.waitFor();
+  assert.match(await boughtStart.innerText(), /Bonus buy · 5 free spins/);
+  await boughtStart.getByRole('button', { name: 'Start Frenzy' }).click();
+  await controls.getByRole('button', { name: 'Skip animation' }).click();
   await controls
     .getByRole('status')
     .filter({ hasText: 'Feeding Frenzy complete · Bonus cost 300 · Won 308.5' })
     .waitFor();
-  assert.deepEqual(await controls.evaluate(() => window.mawBigWin), [
-    'frenzy',
-    'FEEDING FRENZY COMPLETE',
-    '308.5 payout',
-  ]);
+  const boughtResult = controls.getByRole('dialog', {
+    name: 'Feeding Frenzy complete',
+  });
+  await boughtResult.waitFor();
+  assert.equal(
+    await boughtResult.locator('#frenzyAward').innerText(),
+    '308.5 credits',
+  );
+  await boughtResult.getByRole('button', { name: 'Continue' }).click();
   assert.equal(await controls.locator('#balance').innerText(), '1,008.5');
   await controls.locator('#board[aria-busy]').waitFor({ state: 'hidden' });
   await controls.locator('#spin').click();
@@ -832,6 +861,26 @@ try {
     'A hidden tab settles the current round and stops auto-spin',
   );
   assert(await startAuto.isDisabled());
+  const frenzyAuto = await browser.newPage({ reducedMotion: 'reduce' });
+  frenzyAuto.on('pageerror', (error) => gameErrors.push(error.message));
+  await frenzyAuto.addInitScript(seedMawRandom, 30747);
+  await frenzyAuto.goto(cabinetUrl);
+  await frenzyAuto.getByLabel('Bet size').selectOption('10');
+  await frenzyAuto.locator('#autoSpin').click();
+  await frenzyAuto.getByRole('button', { name: 'Skip animation' }).click();
+  const autoFrenzyStart = frenzyAuto.getByRole('button', {
+    name: 'Start Frenzy',
+  });
+  await autoFrenzyStart.waitFor();
+  assert.equal(await frenzyAuto.locator('#autoSpin').innerText(), 'Start');
+  await autoFrenzyStart.click();
+  await frenzyAuto
+    .getByRole('dialog', { name: 'Feeding Frenzy complete' })
+    .getByRole('button', { name: 'Continue' })
+    .click();
+  await frenzyAuto.locator('#spin:not([disabled])').waitFor();
+  assert.equal(await frenzyAuto.locator('#autoSpin').innerText(), 'Start');
+  assert.equal(await frenzyAuto.locator('#balance').innerText(), '1,009.8');
   assert.deepEqual(gameErrors, []);
   assert.deepEqual(gameApiRequests, []);
   console.log(
