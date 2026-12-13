@@ -57,7 +57,14 @@ async function Rewards({ id }: { id: string }) {
   return (
     <>
       <Link className="ug-reward" href="/claim" prefetch={false}>
-        <Image src="/claim/charm-coin.webp" alt="" width={56} height={56} />
+        <Image
+          src="/claim/charm-coin.webp"
+          alt=""
+          width={56}
+          height={56}
+          unoptimized
+          loading="eager"
+        />
         <small>Ready to claim</small>
         <strong>
           {quote
@@ -405,7 +412,14 @@ export default async function Preview({
 function Disconnected() {
   return (
     <Link prefetch={false} className="ug-reward" href="/settings/wallets">
-      <Image src="/claim/charm-coin.webp" alt="" width={56} height={56} />
+      <Image
+        src="/claim/charm-coin.webp"
+        alt=""
+        width={56}
+        height={56}
+        unoptimized
+        loading="eager"
+      />
       <strong>Unlock $CHARM</strong>
       <span>
         Sign in with Discord and enable reward tracking to see what your Squigs
