@@ -711,6 +711,85 @@ try {
   });
   await controls.addInitScript(seedMawRandom, 35);
   const cabinetUrl = 'http://127.0.0.1:' + server.address().port + '/maw';
+
+  const suspense = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+  });
+  suspense.on('pageerror', (error) => gameErrors.push(error.message));
+  await suspense.addInitScript(() => {
+    const picks = [5, 34, 58, 79, 94];
+    const draws = Array.from({ length: 20 }, (_, tile) =>
+      tile === 0 || tile === 5 || (location.search === '?hit' && tile === 16)
+        ? [990]
+        : [500, picks[tile % 5]],
+    ).flat();
+    let step = 0;
+    crypto.getRandomValues = (values) => {
+      values[0] = draws[step++] ?? (step % 2 === draws.length % 2 ? 94 : 500);
+      return values;
+    };
+  });
+  for (const outcome of ['miss', 'hit', 'skip', 'reduced']) {
+    await suspense.emulateMedia({
+      reducedMotion: outcome === 'reduced' ? 'reduce' : 'no-preference',
+    });
+    await suspense.goto(cabinetUrl + '?' + outcome);
+    await suspense
+      .getByRole('status')
+      .filter({ hasText: 'Ready to spin' })
+      .waitFor();
+    const board = suspense.locator('#board');
+    const marquee = suspense.locator('#marquee');
+    const pending = suspense.locator('.reel.portal-pending');
+    await suspense.locator('#spin').click();
+    if (outcome === 'reduced') {
+      const finish = await Promise.race([
+        pending.waitFor().then(() => 'anticipation'),
+        suspense
+          .getByRole('status')
+          .filter({ hasText: 'Round complete' })
+          .waitFor()
+          .then(() => 'complete'),
+      ]);
+      assert.equal(finish, 'complete');
+    } else {
+      await pending.waitFor();
+      assert.equal(await suspense.locator('.reel.rolling').count(), 3);
+      assert.equal(await suspense.locator('#portals').innerText(), '2 / 3');
+      assert.equal(await marquee.innerText(), 'ONE PORTAL TO GO');
+      assert.equal(
+        await pending
+          .locator('.rolling-strip')
+          .evaluate((strip) => strip.getAnimations()[0].playbackRate),
+        0.55,
+      );
+      if (outcome === 'skip') {
+        await suspense.getByRole('button', { name: 'Skip animation' }).click();
+      } else {
+        await marquee
+          .getByText(
+            outcome === 'hit' ? 'THIRD PORTAL LANDED' : 'TWO PORTALS LANDED',
+          )
+          .waitFor();
+      }
+    }
+    if (outcome === 'hit') {
+      const start = suspense.getByRole('button', { name: 'Start Frenzy' });
+      await start.waitFor();
+      assert.equal(await suspense.locator('#freeLeft').innerText(), '5');
+    } else {
+      await board.waitFor();
+      await suspense.locator('#board[aria-busy]').waitFor({ state: 'hidden' });
+    }
+    assert.equal(
+      await suspense
+        .locator('.portal-pending, .portal-anticipation, .portal-landed')
+        .count(),
+      0,
+    );
+  }
+  await suspense.close();
+
   await controls.goto(cabinetUrl);
   await controls
     .getByRole('status')

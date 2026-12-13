@@ -397,16 +397,77 @@
       }
       tone(185, 0.2, 'sine', 370);
       if (!(await pause(reduced ? 40 : 350))) return false;
-      for (const [column, reel] of reels.entries()) {
-        reel.replaceChildren(...board[column].map(tile));
-        reel.classList.remove('rolling');
-        if (!reduced && !skipAnimation) {
-          for (const tile of reel.children) tile.classList.add('reel-landed');
+      const marquee = $('marquee');
+      const originalMarquee = marquee.textContent;
+      const originalStatus = $('status').textContent;
+      let portals = 0;
+      let heldReels = 0;
+      let anticipation = false;
+      try {
+        for (const [column, reel] of reels.entries()) {
+          if (portals === 2 && !reduced && !skipAnimation) {
+            if (!anticipation) {
+              anticipation = true;
+              reactor.classList.add('portal-anticipation');
+              marquee.textContent = 'ONE PORTAL TO GO';
+              message('Two Portal Scatters · One more triggers free spins');
+              for (const pendingReel of reels.slice(column)) {
+                const [travel] = pendingReel
+                  .querySelector('.rolling-strip')
+                  .getAnimations();
+                travel?.updatePlaybackRate?.(0.55);
+              }
+            }
+            reel.classList.add('portal-pending');
+            tone(105 + 35 * heldReels, 0.44, 'triangle', 275 + 65 * heldReels);
+            if (!(await pause(850 + 200 * heldReels))) return false;
+            heldReels++;
+          }
+          reel.replaceChildren(...board[column].map(tile));
+          reel.classList.remove('rolling', 'portal-pending');
+          portals += board[column].filter(
+            ({ id }) => id === engine.PORTAL,
+          ).length;
+          $('portals').textContent = Math.min(portals, 3) + ' / 3';
+          if (!reduced && !skipAnimation) {
+            for (const cell of reel.children) cell.classList.add('reel-landed');
+          }
+          tone(415, 0.06, 'triangle', 290);
+          if (anticipation && (portals >= 3 || column === reels.length - 1)) {
+            anticipation = false;
+            reactor.classList.remove('portal-anticipation');
+            for (const pendingReel of reels.slice(column + 1)) {
+              const [travel] = pendingReel
+                .querySelector('.rolling-strip')
+                .getAnimations();
+              travel?.updatePlaybackRate?.(1);
+            }
+            if (!skipAnimation) {
+              const landedThird = portals >= 3;
+              marquee.textContent = landedThird
+                ? 'THIRD PORTAL LANDED'
+                : 'TWO PORTALS LANDED';
+              reactor.classList.toggle('portal-landed', landedThird);
+              tone(
+                landedThird ? 340 : 180,
+                0.27,
+                'triangle',
+                landedThird ? 780 : 100,
+              );
+              if (!(await pause(landedThird ? 470 : 280))) return false;
+            }
+            reactor.classList.remove('portal-landed');
+            marquee.textContent = originalMarquee;
+            message(originalStatus);
+          }
+          if (!(await pause(reduced ? 10 : 115))) return false;
         }
-        tone(415, 0.06, 'triangle', 290);
-        if (!(await pause(reduced ? 10 : 115))) return false;
+        return true;
+      } finally {
+        reactor.classList.remove('portal-anticipation', 'portal-landed');
+        for (const reel of reels) reel.classList.remove('portal-pending');
+        marquee.textContent = originalMarquee;
       }
-      return true;
     }
 
     function displayBoard(board) {

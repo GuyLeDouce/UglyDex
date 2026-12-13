@@ -510,6 +510,57 @@
   animation: maw-recoil 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.reactor:not(.skip-motion).portal-anticipation .marquee {
+  color: #ffd1fa;
+  border-color: #f195dc;
+  text-shadow: 0 0 14px #f195dc;
+}
+
+.reactor:not(.skip-motion).portal-anticipation .reelbox {
+  border-color: #f195dc;
+  box-shadow: 0 0 18px #c43cc695;
+}
+
+.reactor:not(.skip-motion).portal-landed .reelbox {
+  border-color: #ffe0a1;
+  box-shadow: 0 0 22px #ffc97aab;
+}
+
+.reactor:not(.skip-motion).portal-anticipation .reel.rolling::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  content: '';
+  border: 1px solid #e083ce;
+  border-radius: 4px;
+  box-shadow: inset 0 0 20px #a331a97d;
+  pointer-events: none;
+}
+
+.reactor:not(.skip-motion).portal-anticipation .reel.portal-pending::after {
+  border: 2px solid #ffd1fa;
+  box-shadow: inset 0 0 28px #ed6decee;
+  animation: maw-portal-charge 850ms ease-in-out infinite alternate;
+}
+
+.reactor:not(.skip-motion).portal-anticipation
+  .reel:not(.rolling)
+  .portal-scatter,
+.reactor:not(.skip-motion).portal-landed .reel:not(.rolling) .portal-scatter {
+  box-shadow: inset 0 0 0 2px #ffd1fa;
+  filter: drop-shadow(0 0 9px #ff8beb);
+  animation: maw-portal-charge 580ms ease-in-out infinite alternate;
+}
+
+@keyframes maw-portal-charge {
+  from {
+    opacity: 0.64;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .reactor .nudge-payout {
   padding: 5px 10px;
   background: #10171c;
