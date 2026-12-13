@@ -207,8 +207,9 @@ export default function Exchange({
           <button onClick={() => dialog.current?.close()}>Close ×</button>
         </div>
         <p>
-          Sample collection · No signatures or charges. Proposed toll 0.0005 ETH
-          + gas.
+          Vault snapshot · Sample collector · No signatures or charges. Pilot
+          toll 0.0005 ETH + gas. The collection validator currently blocks live
+          exchanges.
         </p>
         <p>
           Offer equal or higher rarity with matching OG status. Legendaries
