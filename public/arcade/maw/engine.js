@@ -14,6 +14,7 @@ export const pay = [
 ];
 export const ladder = [1, 1.5, 2, 3];
 export const bonusSpins = 5;
+export const maxFreeSpins = 100;
 export const maxBonusMultiplier = 12;
 export const maxCascades = 6;
 export const maxNudges = 10;
@@ -24,7 +25,7 @@ export const portalWeight = 20;
 export const boostedPortalWeight = 40;
 // Calibrated for approximately 115% return on standard wagers, including
 // cascades, nudges and any Feeding Frenzy triggered by the paid spin.
-const standardWildWeight = 29;
+const standardWildWeight = 21;
 const featureWildWeight = 8;
 const weights = [25, 22, 20, 18, 15];
 
@@ -147,7 +148,9 @@ export function mawRound(
   const maxCents = winCap * 100;
   let total = 0;
   let bonusMultiplier = 1;
-  let bonusQueued = false;
+  let initialFreeSpins = buyBonus ? bonusSpins : 0;
+  let totalFreeSpins = initialFreeSpins;
+  let spinPortalPeak = 0;
   let feature = false;
   let nudged = false;
 
@@ -161,10 +164,29 @@ export function mawRound(
       0,
     );
     const amount = Math.min(maxCents - total, raw);
-    const portals = board.flat().filter(({ id }) => id === PORTAL).length;
-    const openedPortal = !freeSpin && !bonusQueued && portals >= 3;
-    if (openedPortal) bonusQueued = true;
     total += amount;
+    const portals = (options.rollBoard ?? board)
+      .flat()
+      .filter(({ id }) => id === PORTAL).length;
+    const openedPortal =
+      !freeSpin && !initialFreeSpins && portals >= 3 && total < maxCents;
+    const previousInitial = initialFreeSpins;
+    let extraFreeSpins = 0;
+    if (portals >= 3 && portals > spinPortalPeak && total < maxCents) {
+      if (freeSpin) {
+        // Cascades can carry Portals from earlier boards. Credit only the
+        // increase above the highest qualifying count for this free spin.
+        extraFreeSpins = Math.min(
+          portals - spinPortalPeak,
+          maxFreeSpins - totalFreeSpins,
+        );
+        totalFreeSpins += extraFreeSpins;
+      } else {
+        initialFreeSpins = bonusSpins + portals - 3;
+        totalFreeSpins = initialFreeSpins;
+      }
+      spinPortalPeak = portals;
+    }
     if (freeSpin && amount)
       bonusMultiplier = Math.min(maxBonusMultiplier, bonusMultiplier + 1);
     frames.push({
@@ -173,18 +195,22 @@ export function mawRound(
       wins,
       portals,
       openedPortal,
+      extraFreeSpins,
+      initialSpinIncrease: initialFreeSpins - previousInitial,
       amount: amount / 100,
       total: total / 100,
       cascadeMult,
       bonusMult,
       nextMultiplier: bonusMultiplier,
-      freeRemaining: freeSpin ? bonusSpins - freeSpin : 0,
+      freeRemaining:
+        freeSpin && total < maxCents ? totalFreeSpins - freeSpin : 0,
     });
     if (phase === 'nudge') nudged = true;
     return wins;
   }
 
   function spin(freeSpin = 0) {
+    spinPortalPeak = 0;
     const boost = portalBoost && !freeSpin;
     const wildWeight =
       portalBoost || freeSpin ? featureWildWeight : standardWildWeight;
@@ -239,14 +265,15 @@ export function mawRound(
   }
 
   if (!buyBonus) spin();
-  if ((buyBonus || bonusQueued) && total < maxCents) {
+  if (initialFreeSpins && total < maxCents) {
     feature = true;
-    for (let i = 1; i <= bonusSpins && total < maxCents; i++) spin(i);
+    for (let i = 1; i <= totalFreeSpins && total < maxCents; i++) spin(i);
   }
   return {
     frames,
     total: total / 100,
     feature,
+    initialFreeSpins,
     boughtBonus: buyBonus,
     nudged,
     capped: total >= maxCents,

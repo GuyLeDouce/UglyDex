@@ -545,7 +545,7 @@ try {
   await frenzyStart.waitFor();
   assert.match(
     await frenzyStart.innerText(),
-    /Three Portals opened · 5 free spins/,
+    /3 Portals opened · 5 free spins/,
   );
   assert.equal(await maw.locator('#freeLeft').innerText(), '5');
   assert.equal(await maw.locator('#modeTitle').innerText(), 'FRENZY');
@@ -863,24 +863,56 @@ try {
   assert(await startAuto.isDisabled());
   const frenzyAuto = await browser.newPage({ reducedMotion: 'reduce' });
   frenzyAuto.on('pageerror', (error) => gameErrors.push(error.message));
-  await frenzyAuto.addInitScript(seedMawRandom, 30747);
+  await frenzyAuto.addInitScript(seedMawRandom, 29182);
   await frenzyAuto.goto(cabinetUrl);
   await frenzyAuto.getByLabel('Bet size').selectOption('10');
+  await frenzyAuto.evaluate(() => {
+    const effect = document
+      .getElementById('host')
+      .shadowRoot.getElementById('effect');
+    window.sawFrenzyRetrigger = false;
+    const observer = new MutationObserver(() => {
+      if (
+        !effect.hidden &&
+        effect.querySelector('strong').textContent === '+4 FREE SPINS'
+      ) {
+        window.sawFrenzyRetrigger = true;
+        observer.disconnect();
+      }
+    });
+    observer.observe(effect, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
+  });
   await frenzyAuto.locator('#autoSpin').click();
   await frenzyAuto.getByRole('button', { name: 'Skip animation' }).click();
   const autoFrenzyStart = frenzyAuto.getByRole('button', {
     name: 'Start Frenzy',
   });
   await autoFrenzyStart.waitFor();
+  assert.match(
+    await frenzyAuto
+      .getByRole('dialog', { name: 'Feeding Frenzy', exact: true })
+      .innerText(),
+    /4 Portals opened · 6 free spins/,
+  );
   assert.equal(await frenzyAuto.locator('#autoSpin').innerText(), 'Start');
   await autoFrenzyStart.click();
-  await frenzyAuto
-    .getByRole('dialog', { name: 'Feeding Frenzy complete' })
-    .getByRole('button', { name: 'Continue' })
-    .click();
+  const autoFrenzyResult = frenzyAuto.getByRole('dialog', {
+    name: 'Feeding Frenzy complete',
+  });
+  await autoFrenzyResult.waitFor();
+  assert.match(await autoFrenzyResult.innerText(), /10 free spins played/);
+  assert.equal(
+    await frenzyAuto.evaluate(() => window.sawFrenzyRetrigger),
+    true,
+  );
+  await autoFrenzyResult.getByRole('button', { name: 'Continue' }).click();
   await frenzyAuto.locator('#spin:not([disabled])').waitFor();
   assert.equal(await frenzyAuto.locator('#autoSpin').innerText(), 'Start');
-  assert.equal(await frenzyAuto.locator('#balance').innerText(), '1,009.8');
+  assert.equal(await frenzyAuto.locator('#balance').innerText(), '1,415.6');
   assert.deepEqual(gameErrors, []);
   assert.deepEqual(gameApiRequests, []);
   console.log(
