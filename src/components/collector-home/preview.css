@@ -842,3 +842,8 @@
     grid-column: 1/-1;
   }
 }
+.ug-show.ug-guest {
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+}

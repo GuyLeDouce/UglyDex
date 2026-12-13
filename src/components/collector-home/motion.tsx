@@ -84,7 +84,11 @@ export function Showcase({
       ref={root}
       role={className ? undefined : 'region'}
       aria-label={className ? undefined : 'Collector headquarters'}
-      className={'collector-hq ug-preview ug-show ' + className}
+      className={
+        (className === 'ug-guest' ? 'field-hero-art ' : 'collector-hq ') +
+        'ug-preview ug-show ' +
+        className
+      }
       data-paused={paused}
     >
       <button className="ug-motion" onClick={() => setPaused(!paused)}>
