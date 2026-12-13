@@ -21,6 +21,15 @@ import {
   Journey,
   City,
 } from '@/components/headquarters';
+import {
+  canonicalTokens,
+  collectionSets,
+  traitCatalog,
+} from '@/domain/dex-catalog';
+import { completion, evaluateSet, tokenTraits } from '@/domain/dex';
+import { artworkUrl } from '@/domain/artwork-delivery';
+import { CollectorCardFace } from '@/components/collector-card-face';
+import { collectorCardPresentation } from '@/server/sharing';
 import './preview.css';
 
 export const dynamic = 'force-dynamic';
@@ -38,16 +47,7 @@ async function Rewards({ id }: { id: string }) {
     !actor.discord ||
     !actor.discordTrackingConsent
   ) {
-    return (
-      <Link className="ug-reward" href="/settings/wallets">
-        <strong>Unlock $CHARM</strong>
-        <span>
-          Sign in with Discord and enable reward tracking to see what your
-          Squigs have earned.
-        </span>
-        <b>Review connections →</b>
-      </Link>
-    );
+    return <Disconnected />;
   }
   const [quote, balance] = await Promise.all([
     claimPortalQuote().catch(() => null),
@@ -114,12 +114,16 @@ async function Shelf({ id }: { id: string }) {
   const single = rows.length === 1;
   if (!single && (await favoriteTokenIds(id)).length)
     return <Favorites id={id} />;
+  return <Gallery rows={rows} />;
+}
+function Gallery({ rows }: { rows: { tokenId: number }[] }) {
+  const single = rows.length === 1;
   return (
     <section>
       <h2>{single ? 'Meet your Squig' : 'Your Squigs'}</h2>
       <div className={single ? 'ug-single' : 'ug-shelf'}>
         {rows.map(({ tokenId }) => (
-          <Link key={tokenId} href={'/squig/' + tokenId}>
+          <Link prefetch={false} key={tokenId} href={'/squig/' + tokenId}>
             <Artwork
               src={squigArtwork(tokenId)}
               alt={'Squig #' + tokenId}
@@ -153,16 +157,219 @@ const destinations = [
     'Browse OpenSea listings.',
   ],
 ];
-export default async function Preview() {
+function Explore() {
+  return (
+    <section>
+      <h2>Explore Ugly Labs</h2>
+      <Link className="ug-lobby" href="/arcade" prefetch={false}>
+        <Image
+          src="/arcade/minefield/portal-hunt-collection.webp"
+          alt=""
+          fill
+          sizes="100vw"
+        />
+        <strong>Ugly Arcade →</strong>
+        <span>Play Squig Portal Hunt and more</span>
+      </Link>
+      <div className="ug-links">
+        {destinations.map(([href, title, description]) => (
+          <Link prefetch={false} href={href} key={href}>
+            <b>{title} →</b>
+            <span>{description}</span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+const home = '/admin/headquarters';
+function FirstCollector({ selected }: { selected?: string }) {
+  const choices = canonicalTokens.filter((t) => !t.legendary && !t.og);
+  const index = Math.max(
+    0,
+    choices.findIndex((t) => String(t.tokenId) === (selected || '2313')),
+  );
+  const token = choices[index];
+  const next = choices[(index + 1) % choices.length];
+  const traits = tokenTraits(token).length;
+  const sets = collectionSets
+    .filter((s) => !s.hidden)
+    .map((s) => ({ ...s, ...evaluateSet(s, [token]) }));
+  const historical = sets.filter((s) => s.mode === 'HISTORICAL_DISCOVERY');
+  const completed = historical.filter((s) => s.complete).length;
+  const current = sets.filter(
+    (s) => s.mode === 'CURRENT_HOLDING' && s.complete,
+  ).length;
+  const score = completion(
+    1,
+    traits,
+    traitCatalog.length,
+    completed,
+    historical.length,
+    1,
+  );
+  const goals = sets
+    .filter((s) => !s.complete && s.progress > 0)
+    .sort((a, b) => b.progress / b.required - a.progress / a.required)
+    .slice(0, 3);
+  const art = artworkUrl(token.tokenId, 384);
+  const card = collectorCardPresentation(
+    { slug: 'first-squig', isPublic: false },
+    'New Collector',
+    null,
+    null,
+    null,
+  );
+  card.collectorCard = {
+    avatar: art,
+    avatarTokenId: token.tokenId,
+    completion: score.overall,
+    discovered: 1,
+    traits,
+    historicalSets: completed,
+    achievements: null,
+    level: 1,
+  };
+  return (
+    <div className="collector-hq ug-preview">
+      <nav aria-label="Preview">
+        <Link href={home} prefetch={false}>
+          ← My collector view
+        </Link>{' '}
+        ·{' '}
+        <Link
+          href={home + '?view=first&token=' + next.tokenId}
+          prefetch={false}
+        >
+          Try another Squig →
+        </Link>
+        <p>
+          Admin simulation · One Squig, day one, Discord disconnected. Page
+          controls are disabled. Your account is unchanged.
+        </p>
+      </nav>
+      <div className="collector-hq ug-preview" inert>
+        <section className="hq-hero" aria-label="Collector identity">
+          <div className="hq-intro">
+            <p className="hq-kicker">Collector headquarters</p>
+            <h1>New Collector</h1>
+            <p className="hq-byline">Holder · Collector since today</p>
+            <div className="hq-level">
+              <strong>Level 1</strong>
+              <p>Your first Squig is in the Field Guide.</p>
+            </div>
+            <div className="hq-actions">
+              <span className="button primary">My collection →</span>
+              <span className="button">Share collector card</span>
+            </div>
+            <span className="hq-profile">View my profile ↗</span>
+          </div>
+          <div className="hq-vault">
+            <div className="hq-card">
+              <div className="thread-collector-card">
+                <div>
+                  <CollectorCardFace card={card} artwork={art} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section className="hq-overview" aria-label="Collection overview">
+          <div>
+            <strong>1</strong>
+            <span>Currently held</span>
+            <small>0 OG · 0 Legendary</small>
+          </div>
+          <div>
+            <strong>{score.overall.toFixed(1)}%</strong>
+            <span>Field Guide mastery</span>
+          </div>
+          <div>
+            <strong>
+              {traits}
+              <i> / {traitCatalog.length}</i>
+            </strong>
+            <span>Traits discovered</span>
+            <small>{score.trait.toFixed(1)}% of the catalog</small>
+          </div>
+          <div>
+            <strong>{current}</strong>
+            <span>Current sets</span>
+            <small>{completed} historical sets</small>
+          </div>
+        </section>
+        <section>
+          <h2>Your Ugly Wallet</h2>
+          <div className="ug-wallet">
+            <Disconnected />
+            <Link href="/settings/wallets" prefetch={false}>
+              <small>Ugly Arcade</small>
+              <strong>Real credits unavailable</strong>
+              <span>Practice credits are separate.</span>
+              <b>Check access →</b>
+            </Link>
+          </div>
+        </section>
+        <Gallery rows={[token]} />
+        {goals.length > 0 && (
+          <section>
+            <h2>Your next milestones</h2>
+            <div className="hq-goals">
+              {goals.map((g) => (
+                <div className="hq-goal" key={g.key}>
+                  <div>
+                    <small>
+                      {g.mode === 'CURRENT_HOLDING'
+                        ? 'Current set'
+                        : 'Historical set'}
+                    </small>
+                    <h3>{g.name}</h3>
+                    <p>{g.description}</p>
+                    <progress value={g.progress} max={g.required} />
+                    <b>
+                      {g.progress} / {g.required}
+                    </b>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        <Explore />
+        <section>
+          <h2>Your journey</h2>
+          <p>
+            Today · Discovered Squig #{token.tokenId} and {traits} traits.
+          </p>
+        </section>
+      </div>
+    </div>
+  );
+}
+export default async function Preview({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; token?: string }>;
+}) {
   if (!(await adminActor())) notFound();
   const session = await currentSession();
   if (!session) notFound();
+  const params = await searchParams;
+  if (params.view === 'first')
+    return <FirstCollector selected={params.token} />;
   const id = session.collectorId;
   return (
     <div className="collector-hq ug-preview">
       <nav aria-label="Preview">
         <Link href="/admin">← Admin</Link> · Private preview ·{' '}
-        <Link href="/">Current home ↗</Link>
+        <Link href="/">Current home ↗</Link>{' '}
+        <Link
+          className="button primary"
+          prefetch={false}
+          href={home + '?view=first'}
+        >
+          Preview new collector · 1 Squig →
+        </Link>
       </nav>
       <Hero id={id} />
       <section>
@@ -181,31 +388,24 @@ export default async function Preview() {
       <Suspense fallback={<p>Checking listings…</p>}>
         <Discover id={id} />
       </Suspense>
-      <section>
-        <h2>Explore Ugly Labs</h2>
-        <Link className="ug-lobby" href="/arcade" prefetch={false}>
-          <Image
-            src="/arcade/minefield/portal-hunt-collection.webp"
-            alt=""
-            fill
-            sizes="100vw"
-          />
-          <strong>Ugly Arcade →</strong>
-          <span>Play Squig Portal Hunt and more</span>
-        </Link>
-        <div className="ug-links">
-          {destinations.map(([href, title, description]) => (
-            <Link href={href} key={href}>
-              <b>{title} →</b>
-              <span>{description}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
+      <Explore />
       <div className="hq-lower">
         <Journey id={id} />
         <City />
       </div>
     </div>
+  );
+}
+
+function Disconnected() {
+  return (
+    <Link prefetch={false} className="ug-reward" href="/settings/wallets">
+      <strong>Unlock $CHARM</strong>
+      <span>
+        Sign in with Discord and enable reward tracking to see what your Squigs
+        have earned.
+      </span>
+      <b>Review connections →</b>
+    </Link>
   );
 }
