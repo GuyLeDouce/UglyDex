@@ -102,7 +102,7 @@ async function Rank({ id }: { id: string }) {
   ) : null;
 }
 
-async function Hero({ id }: { id: string }) {
+export async function Hero({ id }: { id: string }) {
   const [c, d, p, held, firstHeldAt] = await Promise.all([
     identity(id),
     guide(id),
@@ -231,7 +231,7 @@ async function Hero({ id }: { id: string }) {
   );
 }
 
-async function Goals({ id }: { id: string }) {
+export async function Goals({ id }: { id: string }) {
   const [d, p] = await Promise.all([guide(id), progress(id)]);
   const goals = nextMilestones(d, p);
   return (
@@ -272,7 +272,7 @@ async function Goals({ id }: { id: string }) {
     </section>
   );
 }
-async function Favorites({ id }: { id: string }) {
+export async function Favorites({ id }: { id: string }) {
   const ids = await favoriteTokenIds(id);
   const rows = ids.length
     ? await db().squig.findMany({
@@ -308,7 +308,7 @@ async function Favorites({ id }: { id: string }) {
     </section>
   );
 }
-async function Discover({ id }: { id: string }) {
+export async function Discover({ id }: { id: string }) {
   const d = await guide(id);
   if (!d) return null;
   const picks = await opportunities(id, d, await openSeaListings());
@@ -360,7 +360,7 @@ async function Discover({ id }: { id: string }) {
     </section>
   );
 }
-async function Journey({ id }: { id: string }) {
+export async function Journey({ id }: { id: string }) {
   const [d, p] = await Promise.all([guide(id), progress(id)]);
   const events = await journey(id, d, p);
   return (
@@ -397,7 +397,7 @@ async function Journey({ id }: { id: string }) {
     </section>
   );
 }
-async function City() {
+export async function City() {
   const ranks = await standings();
   const podium =
     ranks?.rows.filter((r) => r.rank !== null && !r.pending).slice(0, 3) ?? [];
