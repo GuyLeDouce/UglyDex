@@ -9,7 +9,13 @@ import {
 } from 'react';
 
 export const MotionPaused = createContext(false);
-export function Showcase({ children }: { children: ReactNode }) {
+export function Showcase({
+  children,
+  className = '',
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
@@ -76,7 +82,13 @@ export function Showcase({ children }: { children: ReactNode }) {
   return (
     <div
       ref={root}
-      className="collector-hq ug-preview ug-show"
+      role={className ? undefined : 'region'}
+      aria-label={className ? undefined : 'Collector headquarters'}
+      className={
+        (className === 'ug-guest' ? 'field-hero-art ' : 'collector-hq ') +
+        'ug-preview ug-show ' +
+        className
+      }
       data-paused={paused}
     >
       <button className="ug-motion" onClick={() => setPaused(!paused)}>

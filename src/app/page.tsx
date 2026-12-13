@@ -4,7 +4,7 @@ import { officialOrigin } from '@/domain/production-domains';
 import { redirect } from 'next/navigation';
 import { onboardingState } from '@/server/onboarding';
 import { SquigsIcon } from '@/components/squigs-icon';
-import { Headquarters } from '@/components/headquarters';
+import { CollectorHome } from '@/components/collector-home';
 import { randomInt } from 'node:crypto';
 import { currentSession } from '@/server/auth';
 import { db } from '@/server/db';
@@ -15,7 +15,8 @@ import {
   type SquigCardData,
 } from '@/server/collections';
 import { EditorialSection } from '@/components/editorial-section';
-import { CardCarousel } from '@/components/card-carousel';
+import { Carousel } from '@/components/collector-home/carousel';
+import { Showcase } from '@/components/collector-home/motion';
 import { TradingCardFace } from '@/components/trading-card-face';
 export const dynamic = 'force-dynamic';
 const shareImage = {
@@ -48,7 +49,7 @@ export default async function Home() {
   if (session) {
     if ((await onboardingState(session.collectorId)).step !== 'COMPLETE')
       redirect('/onboarding');
-    return <Headquarters id={session.collectorId} />;
+    return <CollectorHome id={session.collectorId} />;
   }
   let sample: SquigCardData[] = [];
   try {
@@ -99,16 +100,11 @@ export default async function Home() {
             </Link>
           </div>
         </div>
-        <CardCarousel>
-          {sample.map((item, index) => (
-            <TradingCardFace
-              key={item.tokenId}
-              item={item}
-              priority={index < 2}
-              href={`/squig/${item.tokenId}`}
-            />
-          ))}
-        </CardCarousel>
+        {sample.length > 0 && (
+          <Showcase className="ug-guest">
+            <Carousel cards={sample} favorites={[]} />
+          </Showcase>
+        )}
       </section>
       <div className="field-masthead">
         <span>4,444 ORIGINAL SQUIGS</span>

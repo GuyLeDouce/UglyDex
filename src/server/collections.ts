@@ -409,7 +409,10 @@ export async function currentCollectionScope(
     ],
   };
 }
-export async function collectionSummary(collectorId: string) {
+export async function collectionSummary(
+  collectorId: string,
+  topLimit: 3 | 6 = 3,
+) {
   const summary = await db().$transaction(
     async (tx) => {
       const where = await currentCollectionScope(collectorId, tx);
@@ -441,7 +444,7 @@ export async function collectionSummary(collectorId: string) {
           where,
           select: cardSelect,
           orderBy: collectionOrder('points-desc'),
-          take: 3,
+          take: topLimit,
         }),
         tx.squigTrait.groupBy({
           by: ['traitType', 'value'],
