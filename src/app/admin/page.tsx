@@ -99,6 +99,7 @@ export default async function AdminPage({
       <AdminHealthRefresh />
       <section className="page-heading">
         <h1>Collector support</h1>
+        <Link href="/admin/portal">Portal Exchange</Link> ·{' '}
         <Link href="/admin/collection">
           Squig card downloads and Work access
         </Link>

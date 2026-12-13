@@ -1,0 +1,294 @@
+.shell {
+  --mint: #94ffda;
+  --line: #383450;
+  background: #0b0a16;
+  color: #cec9df;
+  padding: clamp(12px, 3vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  max-width: 1200px;
+  margin: 20px auto;
+  font: 15px/1.45 system-ui;
+}
+.shell header,
+.row,
+.entry {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.shell header {
+  justify-content: space-between;
+}
+.shell h1,
+.shell h2 {
+  color: white;
+  font-weight: 950;
+  letter-spacing: -0.055em;
+  margin: 0;
+  line-height: 1.15;
+}
+.shell h1 {
+  font-size: clamp(29px, 4vw, 54px);
+}
+.shell small,
+.shell summary {
+  color: var(--mint);
+  font: bold 12px/1.5 monospace;
+  letter-spacing: 0.06em;
+}
+.shell button,
+.shell input,
+.shell select {
+  cursor: pointer;
+  background: #19172b;
+  color: white;
+  border: 1px solid #494462;
+  border-radius: 12px;
+  padding: 10px;
+  max-width: 100%;
+  font: inherit;
+}
+.shell button:hover,
+.shell button[aria-pressed='true'] {
+  border-color: var(--mint);
+  box-shadow: 0 0 18px #65ffd32b;
+  color: var(--mint);
+}
+.stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 9%;
+  height: clamp(260px, 40vw, 455px);
+  margin-top: 18px;
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 50% 94%, #996bff70, transparent 35%),
+    radial-gradient(circle, #cebdff 0.7px, transparent 1px) 0 0/57px 79px,
+    radial-gradient(circle, #9583d4 0.6px, transparent 1px) 12px 18px/43px 31px,
+    radial-gradient(ellipse, #503091, #120e27 70%, #050411);
+  scroll-margin-top: 80px;
+}
+.stage:before {
+  content: '';
+  position: absolute;
+  inset: 68% -50% -80%;
+  background:
+    repeating-linear-gradient(90deg, #9373ff44 0 1px, transparent 1px 60px),
+    repeating-linear-gradient(#9373ff44 0 1px, transparent 1px 38px);
+  transform: perspective(220px) rotateX(67deg);
+  transform-origin: top;
+}
+.gate,
+.gate i {
+  position: absolute;
+  border-radius: 50%;
+  box-shadow:
+    0 0 9px white,
+    0 0 28px #46faff,
+    inset 0 0 35px #8d49ff;
+}
+.gate {
+  width: min(41%, 360px);
+  aspect-ratio: 1;
+  left: 50%;
+  translate: -50%;
+  background:
+    radial-gradient(circle, #040111 24%, #3c157eaa 56%, #96fff9 70%),
+    repeating-conic-gradient(#44ffd5 0deg, transparent 4deg 17deg);
+  animation: spin 26s linear infinite;
+}
+.gate i {
+  inset: -5%;
+  border: 3px dashed #9efffa;
+  animation: spin 16s linear infinite reverse;
+}
+.gate i:nth-child(2) {
+  inset: 6%;
+  border: 6px dotted #fff;
+  animation-duration: 10s;
+}
+.gate i:last-child {
+  inset: -13%;
+  border: 1px solid #da90ff;
+  border-bottom: 7px solid white;
+  animation-duration: 5s;
+}
+.shell .card {
+  position: relative;
+  width: 27%;
+  background: linear-gradient(145deg, #39255a, #100c20);
+  border: 2px solid #d69cff;
+  box-shadow:
+    0 15px 35px #0009,
+    0 0 22px #b26cff66;
+  rotate: -6deg;
+  animation: float 4s ease-in-out infinite;
+}
+.card:last-child {
+  rotate: 6deg;
+  border-color: var(--mint);
+  animation-delay: -2s;
+}
+.card strong,
+.grid strong,
+.grid small {
+  display: block;
+}
+.card strong {
+  font-size: clamp(18px, 2vw, 29px);
+}
+.card span,
+.grid button {
+  text-transform: capitalize;
+}
+.shell :global(.artwork) {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 5px auto;
+}
+.stage[data-phase='travel'] .card {
+  animation: enter 2.7s both;
+}
+.stage[data-phase='travel'] .card:last-child {
+  --dir: -1;
+}
+.stage[data-phase='travel'] .gate {
+  animation: burst 2.7s both;
+}
+.stage[data-phase='landed'] .card:first-of-type {
+  visibility: hidden;
+}
+.stage[data-phase='landed'] .card:last-child {
+  translate: -135% 0;
+  rotate: 0deg;
+}
+.action {
+  text-align: center;
+  margin: 16px auto;
+}
+.shell .action button {
+  background: var(--mint);
+  color: #101320;
+  font-weight: 900;
+  padding: 14px 26px;
+  box-shadow: 0 0 26px #69ffcd33;
+}
+.shell p {
+  margin: 7px 0 14px;
+}
+.readout {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  padding: 18px;
+  background: #171429;
+  border-radius: 14px;
+}
+.readout details {
+  max-height: 180px;
+  overflow: auto;
+  cursor: pointer;
+}
+.shell fieldset {
+  border: none;
+  padding: 0;
+  margin: 24px 0;
+  min-width: 0;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  gap: 12px;
+  margin-top: 15px;
+}
+.grid:empty:after {
+  content: 'No matches';
+}
+.entry :global(.artwork) {
+  width: 60px;
+  margin: 5px;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes float {
+  50% {
+    transform: translateY(-9px);
+  }
+}
+@keyframes enter {
+  40%,
+  65% {
+    transform: translateX(calc(var(--dir, 1) * 135%)) scale(0) rotate(360deg);
+  }
+  100% {
+    transform: translateX(calc(var(--dir, 1) * 135%)) rotate(720deg);
+  }
+}
+@keyframes burst {
+  50% {
+    transform: rotate(480deg) scale(0.5);
+    filter: brightness(3);
+  }
+  62% {
+    transform: rotate(540deg) scale(2);
+    filter: brightness(6);
+  }
+  100% {
+    transform: rotate(720deg);
+  }
+}
+@media (max-width: 700px) {
+  .stage {
+    padding: 0 4%;
+  }
+  .shell .card {
+    width: 36%;
+    padding: 5px;
+    font-size: 12px;
+  }
+  .card small {
+    font-size: 10px;
+  }
+  .readout {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stage[data-phase='landed'] .card:last-child {
+    translate: -89% 0;
+  }
+  .card {
+    --dir: 0.66;
+  }
+  .stage[data-phase='travel'] .card:last-child {
+    --dir: -0.66;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell * {
+    animation: none !important;
+  }
+}
+.stage[data-phase='travel'] .card:first-of-type {
+  animation-name: depart;
+}
+@keyframes depart {
+  40%,
+  100% {
+    transform: translateX(calc(var(--dir, 1) * 135%)) scale(0) rotate(360deg);
+  }
+}
