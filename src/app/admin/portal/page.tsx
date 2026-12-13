@@ -24,16 +24,26 @@ export default async function Page() {
       traits: t.traits,
     }))
     .sort((a, b) => ((a.tokenId * 1597) % 4447) - ((b.tokenId * 1597) % 4447));
+  const ids = new Set(
+    (process.env.PORTAL_REHEARSAL_IDS ?? '')
+      .split(',')
+      .filter((id) => /^[1-9][0-9]{0,3}$/.test(id))
+      .map(Number),
+  );
+  const vault = pool.filter((t) => ids.has(t.tokenId));
+  if (!vault.length || vault.length !== ids.size)
+    return <main>Vault snapshot unavailable. Rehearsal paused.</main>;
   const hand = tiers.flatMap((tier) =>
     [false, true].flatMap((og) =>
-      pool.filter((t) => t.og === og && t.rarityTier === tier).slice(0, 2),
+      pool
+        .filter(
+          (t) => !ids.has(t.tokenId) && t.og === og && t.rarityTier === tier,
+        )
+        .slice(0, 2),
     ),
   );
   const seen = new Set(hand.flatMap((t) => tokenTraits(t).map((v) => v.key)));
-  const vault = pool
-    .filter((t) => !hand.includes(t))
-    .slice(0, 50)
-    .sort((a, b) => score(b) - score(a));
+  vault.sort((a, b) => score(b) - score(a));
   function score(t: (typeof pool)[number]) {
     return tokenTraits(t).filter((v) => !seen.has(v.key)).length;
   }
