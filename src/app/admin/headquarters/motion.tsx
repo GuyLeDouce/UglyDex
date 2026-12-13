@@ -1,7 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
+export const MotionPaused = createContext(false);
 export function Showcase({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
@@ -75,7 +82,7 @@ export function Showcase({ children }: { children: ReactNode }) {
       <button className="ug-motion" onClick={() => setPaused(!paused)}>
         {paused ? '▶ Play effects' : 'Ⅱ Pause effects'}
       </button>
-      {children}
+      <MotionPaused.Provider value={paused}>{children}</MotionPaused.Provider>
     </div>
   );
 }

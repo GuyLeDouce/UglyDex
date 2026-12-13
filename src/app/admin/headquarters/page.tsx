@@ -126,26 +126,26 @@ async function Shelf({ id }: { id: string }) {
         Connect a wallet to see your Squigs →
       </Link>
     );
+  if (!ids.length)
+    return (
+      <>
+        <Gallery rows={rows} />
+        {rows.length === 1 && (
+          <Link href="/collection">Choose your favourite →</Link>
+        )}
+      </>
+    );
   const cards = await cardsWithBadges(
     rows.sort((a, b) => ids.indexOf(a.tokenId) - ids.indexOf(b.tokenId)),
   );
   return (
-    <>
-      {!ids.length && cards.length === 1 && <Gallery rows={rows} />}
-      <section className="hq-favorites">
-        <div className="hq-title">
-          <h2>Your favourite Squigs</h2>
-          <Link href="/collection">Manage favourites →</Link>
-        </div>
-        {!ids.length && (
-          <p>
-            No favourites yet. Tap a heart to feature a Squig from your
-            collection.
-          </p>
-        )}
-        <Carousel key={ids.join(',')} cards={cards} favorites={ids} />
-      </section>
-    </>
+    <section className="hq-favorites">
+      <div className="hq-title">
+        <h2>Your favourite Squigs</h2>
+        <Link href="/collection">Manage favourites →</Link>
+      </div>
+      <Carousel key={ids.join(',')} cards={cards} favorites={ids} />
+    </section>
   );
 }
 async function SampleWheel({ tokenId }: { tokenId: number }) {
