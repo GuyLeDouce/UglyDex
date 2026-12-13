@@ -1,0 +1,137 @@
+.panel {
+  color: #eeeafc;
+  font: 15px/1.5 system-ui;
+  max-width: 850px;
+  margin: 24px auto;
+  padding: clamp(10px, 3vw, 28px);
+  background: #090913;
+  border-radius: 24px;
+  overflow-wrap: anywhere;
+}
+.panel section {
+  padding: clamp(14px, 3vw, 24px);
+  margin-top: 12px;
+  border: 1px solid #343048;
+  background: #151425;
+  border-radius: 20px;
+}
+.panel .hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 85% 20%, #483481, transparent 58%), #151526;
+}
+.hero:before {
+  position: absolute;
+  content: '';
+  width: 310px;
+  aspect-ratio: 1;
+  right: -105px;
+  top: -130px;
+  z-index: -1;
+  border-radius: 50%;
+  background: repeating-radial-gradient(
+    circle,
+    #18103c 0 22%,
+    #a48bff 23%,
+    #66ffda 24%,
+    transparent 26% 30%
+  );
+  opacity: 0.36;
+  transform: rotate(-28deg) scaleY(0.72);
+  box-shadow: 0 0 45px #7c67ff;
+}
+.panel h1,
+.panel h2 {
+  font: 850 clamp(25px, 4vw, 40px)/1.12 system-ui;
+  letter-spacing: -0.045em;
+  margin: 6px 0;
+  color: white;
+}
+.panel h2 {
+  font-size: 21px;
+}
+.panel p {
+  color: #c5c2d7;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.panel a,
+.panel small,
+.panel summary,
+.panel h2[data-alert='false'] {
+  color: #95fadd;
+}
+.panel small {
+  font: 700 11px monospace;
+  letter-spacing: 0.09em;
+}
+.panel b,
+.panel [data-alert='true'],
+.panel [role='alert'],
+.safety summary {
+  color: #ffbf98;
+}
+.panel summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 10px 0;
+}
+.panel details {
+  border-top: 1px solid #37334b;
+  margin-top: 5px;
+}
+.panel .safety details {
+  border: 0;
+  margin: 0;
+}
+.panel .safety {
+  padding-block: 6px;
+}
+.panel code {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: #0b0b16;
+  border-radius: 9px;
+  padding: 8px 10px;
+  font-size: 13px;
+  margin: 5px 0 10px;
+  color: #d6ccff;
+}
+.panel button {
+  background: #a4fadd;
+  color: #08211c;
+  border: 0;
+  border-radius: 24px;
+  font: 700 14px system-ui;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+.line,
+.tokens {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tokens {
+  justify-content: start;
+  font: 13px monospace;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 20px;
+  font-size: clamp(11px, 2vw, 14px);
+  color: #c9c4da;
+}
+.metrics strong {
+  font-size: clamp(21px, 4vw, 34px);
+  color: white;
+  letter-spacing: -0.04em;
+  display: block;
+}

@@ -49,7 +49,8 @@ export default async function Page() {
   }
   return (
     <main>
-      <Link href="/admin">← Admin</Link>
+      <Link href="/admin">← Admin</Link> ·{' '}
+      <Link href="/admin/portal/manage">Portal Administration</Link>
       <Exchange
         initial={hand}
         stock={vault}
