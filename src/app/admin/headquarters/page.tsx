@@ -30,6 +30,7 @@ import { completion, evaluateSet, tokenTraits } from '@/domain/dex';
 import { artworkUrl } from '@/domain/artwork-delivery';
 import { CollectorCardFace } from '@/components/collector-card-face';
 import { collectorCardPresentation } from '@/server/sharing';
+import { Showcase } from './motion';
 import './preview.css';
 
 export const dynamic = 'force-dynamic';
@@ -172,8 +173,15 @@ function Explore() {
         <span>Play Squig Portal Hunt and more</span>
       </Link>
       <div className="ug-links">
-        {destinations.map(([href, title, description]) => (
+        {destinations.map(([href, title, description], index) => (
           <Link prefetch={false} href={href} key={href}>
+            <div className="ug-stamp">
+              <Artwork
+                src={squigArtwork([390, 1250, 2896, 3400, 2313, 856][index])}
+                alt=""
+                sizes="90px"
+              />
+            </div>
             <b>{title} →</b>
             <span>{description}</span>
           </Link>
@@ -231,7 +239,7 @@ function FirstCollector({ selected }: { selected?: string }) {
     level: 1,
   };
   return (
-    <div className="collector-hq ug-preview">
+    <Showcase>
       <nav aria-label="Preview">
         <Link href={home} prefetch={false}>
           ← My collector view
@@ -243,10 +251,7 @@ function FirstCollector({ selected }: { selected?: string }) {
         >
           Try another Squig →
         </Link>
-        <p>
-          Admin simulation · One Squig, day one, Discord disconnected. Page
-          controls are disabled. Your account is unchanged.
-        </p>
+        <p>Day one · One Squig · Discord disconnected · Read-only simulation</p>
       </nav>
       <div className="collector-hq ug-preview" inert>
         <section className="hq-hero" aria-label="Collector identity">
@@ -343,7 +348,7 @@ function FirstCollector({ selected }: { selected?: string }) {
           </p>
         </section>
       </div>
-    </div>
+    </Showcase>
   );
 }
 export default async function Preview({
@@ -359,7 +364,7 @@ export default async function Preview({
     return <FirstCollector selected={params.token} />;
   const id = session.collectorId;
   return (
-    <div className="collector-hq ug-preview">
+    <Showcase>
       <nav aria-label="Preview">
         <Link href="/admin">← Admin</Link> · Private preview ·{' '}
         <Link href="/">Current home ↗</Link>{' '}
@@ -393,13 +398,14 @@ export default async function Preview({
         <Journey id={id} />
         <City />
       </div>
-    </div>
+    </Showcase>
   );
 }
 
 function Disconnected() {
   return (
     <Link prefetch={false} className="ug-reward" href="/settings/wallets">
+      <Image src="/claim/charm-coin.webp" alt="" width={56} height={56} />
       <strong>Unlock $CHARM</strong>
       <span>
         Sign in with Discord and enable reward tracking to see what your Squigs
