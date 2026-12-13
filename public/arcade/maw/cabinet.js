@@ -58,7 +58,7 @@
         <header class="scene">
           <div class="scenecontent">
             <div class="eyebrow peach">${pilot ? 'Real Credits' : 'PRACTICE'}</div>
-            <h1><span>ENTER THE</span><em>MAW</em></h1>
+            <h1><span id="modeLead">ENTER THE</span><em id="modeTitle">MAW</em></h1>
           </div>
         </header>
         <section class="cabinet" aria-label="The Maw Machine">
@@ -87,6 +87,7 @@
             <div id="effect" class="nudge-effect" aria-hidden="true" hidden>
               <img id="effectArt" src="${artPath}maw.webp" alt="">
               <strong id="effectText"></strong>
+              <span id="effectDetail"></span>
             </div>
             <div id="bigWin" class="maw-big-win" aria-hidden="true" hidden>
               <div class="maw-big-win-card">
@@ -144,6 +145,23 @@
           <table><thead id="payHead"></thead><tbody id="pay"></tbody></table>
         </details>
         <footer><span>${pilot ? '1 CHARM credit = 1 CHARM. This balance is settled and saved by UglyDex.' : practice ? 'Shared Practice wallet · Your credits carry between cabinets.' : 'Session practice credits reset when you leave the cabinet.'}</span></footer>
+        <dialog id="frenzyDialog" class="maw-frenzy-dialog" aria-labelledby="frenzyTitle" aria-describedby="frenzyDetail">
+          <div class="maw-frenzy-card">
+            <img id="frenzyArt" src="${artPath}scatter.webp" alt="">
+            <h2 id="frenzyTitle"></h2>
+            <p id="frenzyDetail"></p>
+            <div id="frenzyResults" hidden>
+              <span>Frenzy payout</span>
+              <strong id="frenzyAward"></strong>
+              <dl>
+                <div><dt>Round payout</dt><dd id="frenzyRound"></dd></div>
+                <div><dt>Cost</dt><dd id="frenzyCost"></dd></div>
+                <div><dt>Net</dt><dd id="frenzyNet"></dd></div>
+              </dl>
+            </div>
+            <button type="button" class="dialogbtn" id="frenzyAction" autofocus></button>
+          </div>
+        </dialog>
         <dialog id="buyDialog" aria-labelledby="buyTitle">
           <h2 id="buyTitle">Enter Feeding Frenzy?</h2>
           <p id="buySummary"></p>
@@ -168,6 +186,7 @@
     let effectsVolume = 0.65;
     let skipAnimation = false;
     let bonusStartTotal = 0;
+    let frenzyPlayed = false;
     let engine;
     let ladderNodes = [];
     let busy = false;
@@ -516,16 +535,22 @@
         frame.wins.flatMap(({ cells }) => cells),
       );
     }
-    async function reveal(title, effect, reduced) {
+    async function reveal(title, detail, effect, reduced) {
       const layer = $('effect');
       $('effectText').textContent = title;
+      $('effectDetail').textContent = detail;
       $('effectArt').src =
-        artPath + (effect === 'portal' ? 'scatter.webp' : 'maw.webp');
+        artPath +
+        (effect === 'portal'
+          ? 'scatter.webp'
+          : effect === 'mutation'
+            ? 'wild.webp'
+            : 'maw.webp');
       layer.dataset.scene = effect;
       layer.hidden = false;
       tone(98, 0.3, 'triangle', 62);
       tone(effect === 'portal' ? 698 : 523, 0.24, 'sine', 784, 0.08);
-      const active = await pause(reduced ? 180 : 530);
+      const active = await pause(reduced ? 300 : 820);
       layer.hidden = true;
       return active;
     }
@@ -613,7 +638,15 @@
           });
         });
       }
-      if (!(await reveal('PORTAL RESET', 'portal', reduced))) return false;
+      if (
+        !(await reveal(
+          'PORTAL RESET',
+          'Maw Wilds return to the top',
+          'portal',
+          reduced,
+        ))
+      )
+        return false;
       displayBoard(frame.board);
       return true;
     }
@@ -623,7 +656,15 @@
       reel.classList.add('feast');
       message('Feeding Frenzy · The Maw devours reel ' + (frame.feastReel + 1));
       tone(73, 0.48, 'triangle', 37);
-      if (!(await pause(reduced ? 140 : 620))) return false;
+      if (
+        !(await reveal(
+          'REEL DEVOURED',
+          'Reel ' + (frame.feastReel + 1) + ' turns into four Mutation Wilds',
+          'mutation',
+          reduced,
+        ))
+      )
+        return false;
       reel.replaceChildren(...frame.board[frame.feastReel].map(tile));
       reel.classList.remove('feast');
       reel.classList.add('mutated');
@@ -644,14 +685,26 @@
             cabinet.classList.add('nudge-active');
             $('marquee').textContent = 'MAW NUDGE';
             message('Two Maw Wilds · Automatic nudges');
-            if (!(await reveal('MAW NUDGE', 'nudge', reduced))) return false;
+            if (
+              !(await reveal(
+                'MAW NUDGE',
+                'Two Maw Wilds trigger free nudges',
+                'nudge',
+                reduced,
+              ))
+            )
+              return false;
           }
           if (!(await nudge(previous, frame, reduced))) return false;
         } else {
           showGroup(-1);
           cabinet.classList.remove('nudge-active');
           if (frame.freeSpin === 1) {
+            stopAuto();
+            frenzyPlayed = true;
             reactor.classList.add('frenzy-active');
+            $('modeLead').textContent = 'FEEDING';
+            $('modeTitle').textContent = 'FRENZY';
             bonusStartTotal = previous?.total ?? 0;
             $('bonusPaid').hidden = false;
             $('featureLabel').hidden = true;
@@ -665,8 +718,8 @@
                 engine.bonusSpins +
                 ' free spins',
             );
-            if (!(await reveal('FEEDING FRENZY', 'portal', reduced)))
-              return false;
+            $('marquee').textContent = 'FEEDING FRENZY';
+            if (!(await showFrenzy('start', round, bet))) return false;
           }
           $('marquee').textContent = frame.freeSpin
             ? 'FEEDING FRENZY'
@@ -689,6 +742,17 @@
             return false;
         }
         paint(frame, step, bet);
+        if (
+          frame.openedPortal &&
+          round.feature &&
+          !(await reveal(
+            'FRENZY UNLOCKED',
+            'Three Portals opened Feeding Frenzy',
+            'portal',
+            reduced,
+          ))
+        )
+          return false;
         message(
           caption(frame) +
             (frame.amount
@@ -699,12 +763,20 @@
             (frame.openedPortal ? ' · Feeding Frenzy unlocked' : ''),
         );
         if (frame.freeSpin && frame.nextMultiplier > frame.bonusMult) {
-          if (!(await pause(reduced ? 85 : 330))) return false;
           $('bonusMultiplier').textContent = frame.nextMultiplier + '×';
           message(
             'Feeding Frenzy multiplier rose to ' + frame.nextMultiplier + '×',
           );
           tone(392, 0.18, 'triangle', 587);
+          if (
+            !(await reveal(
+              frame.nextMultiplier + '× BONUS',
+              'Frenzy multiplier increased',
+              'multiplier',
+              reduced,
+            ))
+          )
+            return false;
         }
         if (next && !(await pause(reduced ? 85 : frame.amount ? 520 : 240)))
           return false;
@@ -855,17 +927,72 @@
       void playBet(true);
     };
 
-    async function showResult(win, bet, cost, bonus) {
+    const frenzyDialog = $('frenzyDialog');
+    frenzyDialog.addEventListener('cancel', (event) => event.preventDefault());
+
+    function showFrenzy(stage, round, bet, win = 0, cost = 0) {
+      const ending = stage === 'result';
+      const button = $('frenzyAction');
+      frenzyDialog.dataset.stage = stage;
+      $('frenzyArt').src = artPath + (ending ? 'maw.webp' : 'scatter.webp');
+      $('frenzyTitle').textContent = ending
+        ? 'Feeding Frenzy complete'
+        : 'Feeding Frenzy';
+      $('frenzyDetail').textContent = ending
+        ? round.frames.at(-1).freeSpin +
+          ' free spins played' +
+          (round.capped ? ' · Win cap reached' : '')
+        : (round.boughtBonus ? 'Bonus buy' : 'Three Portals opened') +
+          ' · ' +
+          engine.bonusSpins +
+          ' free spins. The Maw devours an entire reel on the first spin.';
+      $('frenzyResults').hidden = !ending;
+      if (ending) {
+        const frenzyWin = Math.max(
+          0,
+          win - Math.round(bonusStartTotal * 100) * bet,
+        );
+        $('frenzyAward').textContent = credits(frenzyWin) + ' credits';
+        $('frenzyRound').textContent = credits(win);
+        $('frenzyCost').textContent = credits(cost);
+        $('frenzyNet').textContent =
+          (win > cost ? '+' : '') + credits(win - cost);
+      }
+      button.textContent = ending ? 'Continue' : 'Start Frenzy';
+      if (ending) {
+        tone(330, 0.3, 'triangle', 660);
+        tone(660, 0.38, 'triangle', 880, 0.09);
+        tone(880, 0.5, 'sine', 1047, 0.18);
+      } else {
+        tone(80, 0.45, 'triangle', 43);
+        tone(392, 0.35, 'sine', 784, 0.12);
+      }
+      return new Promise((resolve) => {
+        const dismiss = () => finish(true);
+        const abort = () => finish(false);
+        function finish(continueRound) {
+          button.removeEventListener('click', dismiss);
+          lifetime.signal.removeEventListener('abort', abort);
+          if (frenzyDialog.open) frenzyDialog.close();
+          resolve(continueRound);
+        }
+        if (disposed) {
+          resolve(false);
+          return;
+        }
+        frenzyDialog.showModal();
+        button.focus();
+        button.addEventListener('click', dismiss);
+        lifetime.signal.addEventListener('abort', abort, { once: true });
+      });
+    }
+
+    async function showResult(win, bet, cost) {
       const multiple = win / (bet * 100);
-      const title = bonus
-        ? 'FEEDING FRENZY COMPLETE'
-        : multiple >= 100
-          ? 'EPIC WIN'
-          : multiple >= 25
-            ? 'MEGA WIN'
-            : 'BIG WIN';
+      const title =
+        multiple >= 100 ? 'EPIC WIN' : multiple >= 25 ? 'MEGA WIN' : 'BIG WIN';
       const layer = $('bigWin');
-      layer.dataset.tier = bonus ? 'frenzy' : title.split(' ')[0].toLowerCase();
+      layer.dataset.tier = title.split(' ')[0].toLowerCase();
       $('bigWinTitle').textContent = title;
       $('bigWinAmount').textContent = credits(win) + ' payout';
       $('bigWinMultiple').textContent =
@@ -986,6 +1113,7 @@
       cabinet.classList.remove('has-win');
       for (const reel of reels) reel.classList.remove('mutated');
       skipAnimation = false;
+      frenzyPlayed = false;
       reactor.classList.remove('frenzy-active', 'skip-motion');
       refreshBet();
       $('board').setAttribute('aria-busy', 'true');
@@ -1034,11 +1162,11 @@
               ? ' · Practice credits refilled'
               : ''),
         );
-        if (
-          !skipAnimation &&
-          (round.feature || (win > cost && win >= 1000 * bet))
-        ) {
-          await showResult(win, bet, cost, round.feature);
+        if (frenzyPlayed) {
+          if (!(await showFrenzy('result', round, bet, win, cost)))
+            return false;
+        } else if (!skipAnimation && win > cost && win >= 1000 * bet) {
+          await showResult(win, bet, cost);
         } else if (win > cost) {
           tone(523, 0.2, 'triangle');
           tone(784, 0.22, 'triangle', 784, 0.09);
@@ -1073,11 +1201,14 @@
           }
           cabinet.classList.remove('nudge-active');
           reactor.classList.remove('frenzy-active', 'skip-motion');
+          $('modeLead').textContent = 'ENTER THE';
+          $('modeTitle').textContent = 'MAW';
           $('skip').hidden = true;
           $('marquee').textContent = 'REACTOR ONLINE';
           $('board').removeAttribute('aria-busy');
           refreshBet();
           $('spinText').textContent = 'SPIN';
+          if (frenzyPlayed && !$('spin').disabled) $('spin').focus();
           if (resultIndex === -1 && results.length) {
             $('winReview').hidden = false;
             $('winDetail').textContent =
