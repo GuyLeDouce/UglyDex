@@ -8,14 +8,19 @@ import { claimPortalViewer, claimPortalQuote } from '@/server/claim-portal';
 import { charmBalance } from '@/server/drip-sync';
 import { arcadeAccess } from '@/server/arcade-bridge';
 import { mawPilotView } from '@/server/arcade-maw-pilot';
-import { currentCollectionScope } from '@/server/collections';
+import { Carousel } from './carousel';
+import {
+  cardSelect,
+  cardsWithBadges,
+  catalogScope,
+  currentCollectionScope,
+} from '@/server/collections';
 import { db } from '@/server/db';
 import { favoriteTokenIds } from '@/server/favorites';
 import { squigArtwork } from '@/domain/assets';
 import { Artwork } from '@/components/artwork';
 import {
   Hero,
-  Favorites,
   Goals,
   Discover,
   Journey,
@@ -107,10 +112,12 @@ async function Credits({ id }: { id: string }) {
   );
 }
 async function Shelf({ id }: { id: string }) {
+  const ids = await favoriteTokenIds(id);
+  const scope = await currentCollectionScope(id);
   const rows = await db().squig.findMany({
-    where: await currentCollectionScope(id),
+    where: ids.length ? { AND: [scope, { tokenId: { in: ids } }] } : scope,
     orderBy: { tokenId: 'asc' },
-    select: { tokenId: true },
+    select: cardSelect,
     take: 6,
   });
   if (!rows.length)
@@ -119,10 +126,42 @@ async function Shelf({ id }: { id: string }) {
         Connect a wallet to see your Squigs →
       </Link>
     );
-  const single = rows.length === 1;
-  if (!single && (await favoriteTokenIds(id)).length)
-    return <Favorites id={id} />;
-  return <Gallery rows={rows} />;
+  const cards = await cardsWithBadges(
+    rows.sort((a, b) => ids.indexOf(a.tokenId) - ids.indexOf(b.tokenId)),
+  );
+  return (
+    <>
+      {!ids.length && cards.length === 1 && <Gallery rows={rows} />}
+      <section className="hq-favorites">
+        <div className="hq-title">
+          <h2>Your favourite Squigs</h2>
+          <Link href="/collection">Manage favourites →</Link>
+        </div>
+        {!ids.length && (
+          <p>
+            No favourites yet. Tap a heart to feature a Squig from your
+            collection.
+          </p>
+        )}
+        <Carousel key={ids.join(',')} cards={cards} favorites={ids} />
+      </section>
+    </>
+  );
+}
+async function SampleWheel({ tokenId }: { tokenId: number }) {
+  const rows = await db().squig.findMany({
+    where: { ...catalogScope, tokenId },
+    select: cardSelect,
+    take: 1,
+  });
+  const cards = await cardsWithBadges(rows);
+  if (!cards.length) return null;
+  return (
+    <section>
+      <h2>Your favourite Squigs</h2>
+      <Carousel key={tokenId} cards={cards} favorites={[tokenId]} simulation />
+    </section>
+  );
 }
 function Gallery({ rows }: { rows: { tokenId: number }[] }) {
   const single = rows.length === 1;
@@ -323,6 +362,9 @@ function FirstCollector({ selected }: { selected?: string }) {
           </div>
         </section>
         <Gallery rows={[token]} />
+      </div>
+      <SampleWheel tokenId={token.tokenId} />
+      <div className="collector-hq ug-preview" inert>
         {goals.length > 0 && (
           <section>
             <h2>Your next milestones</h2>
