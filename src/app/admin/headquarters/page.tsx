@@ -114,37 +114,51 @@ async function Credits({ id }: { id: string }) {
 async function Shelf({ id }: { id: string }) {
   const ids = await favoriteTokenIds(id);
   const scope = await currentCollectionScope(id);
-  const rows = await db().squig.findMany({
-    where: ids.length ? { AND: [scope, { tokenId: { in: ids } }] } : scope,
-    orderBy: { tokenId: 'asc' },
-    select: cardSelect,
-    take: 6,
-  });
+  const selected = ids.length
+    ? await db().squig.findMany({
+        where: { AND: [scope, { tokenId: { in: ids } }] },
+        select: cardSelect,
+        take: 6,
+      })
+    : [];
+  selected.sort((a, b) => ids.indexOf(a.tokenId) - ids.indexOf(b.tokenId));
+  const pinned = selected.map((row) => row.tokenId);
+  const others =
+    selected.length < 6
+      ? await db().squig.findMany({
+          where: pinned.length
+            ? { AND: [scope, { tokenId: { notIn: pinned } }] }
+            : scope,
+          orderBy: { tokenId: 'asc' },
+          select: cardSelect,
+          take: 6 - selected.length,
+        })
+      : [];
+  const rows = [...selected, ...others];
   if (!rows.length)
     return (
       <Link href="/settings/wallets">
         Connect a wallet to see your Squigs →
       </Link>
     );
-  if (!ids.length)
-    return (
-      <>
-        <Gallery rows={rows} />
-        {rows.length === 1 && (
-          <Link href="/collection">Choose your favourite →</Link>
-        )}
-      </>
-    );
-  const cards = await cardsWithBadges(
-    rows.sort((a, b) => ids.indexOf(a.tokenId) - ids.indexOf(b.tokenId)),
-  );
+  const cards = await cardsWithBadges(rows);
   return (
     <section className="hq-favorites">
       <div className="hq-title">
-        <h2>Your favourite Squigs</h2>
+        <h2>
+          {others.length
+            ? rows.length === 1
+              ? 'Your Squig'
+              : 'Your Squigs'
+            : 'Your favourite Squigs'}
+        </h2>
         <Link href="/collection">Manage favourites →</Link>
       </div>
-      <Carousel key={ids.join(',')} cards={cards} favorites={ids} />
+      <Carousel
+        key={rows.map((row) => row.tokenId).join(',')}
+        cards={cards}
+        favorites={pinned}
+      />
     </section>
   );
 }
@@ -158,8 +172,8 @@ async function SampleWheel({ tokenId }: { tokenId: number }) {
   if (!cards.length) return null;
   return (
     <section>
-      <h2>Your favourite Squigs</h2>
-      <Carousel key={tokenId} cards={cards} favorites={[tokenId]} simulation />
+      <h2>Your Squig</h2>
+      <Carousel key={tokenId} cards={cards} favorites={[]} simulation />
     </section>
   );
 }

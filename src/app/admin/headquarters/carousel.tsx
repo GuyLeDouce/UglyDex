@@ -210,7 +210,7 @@ export function Carousel({
         <div className="ug-turn">
           <button
             type="button"
-            aria-label="Previous favourite"
+            aria-label="Previous Squig"
             onClick={() => move(-1)}
           >
             ←
@@ -218,11 +218,7 @@ export function Carousel({
           <span aria-live={paused ? 'polite' : 'off'} aria-atomic="true">
             Squig #{cards[active].tokenId} · {active + 1} / {count}
           </span>
-          <button
-            type="button"
-            aria-label="Next favourite"
-            onClick={() => move(1)}
-          >
+          <button type="button" aria-label="Next Squig" onClick={() => move(1)}>
             →
           </button>
         </div>
