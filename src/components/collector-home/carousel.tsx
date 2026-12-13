@@ -8,10 +8,12 @@ import type { SquigCardData } from '@/server/collections';
 export function Carousel({
   cards,
   favorites,
+  editable = false,
   simulation = false,
 }: {
   cards: SquigCardData[];
   favorites: number[];
+  editable?: boolean;
   simulation?: boolean;
 }) {
   const [turn, setTurn] = useState(0);
@@ -191,7 +193,7 @@ export function Carousel({
                   items={[card]}
                   controls={false}
                   favorites={favorites}
-                  editableFavorites={!simulation}
+                  editableFavorites={editable && !simulation}
                 />
               </div>
               {step !== 0 && (count === 2 || step !== count / 2) && (

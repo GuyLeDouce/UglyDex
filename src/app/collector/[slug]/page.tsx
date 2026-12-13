@@ -16,7 +16,10 @@ import { formatAmount } from '@/domain/activity';
 import { ownedEditions } from '@/server/editions';
 import { EditionGrid } from '@/components/editions';
 import { CollectorCardFace } from '@/components/collector-card-face';
-import { CollectionGrid } from '@/components/collection-grid';
+import { Carousel } from '@/components/collector-home/carousel';
+import { Showcase } from '@/components/collector-home/motion';
+import '@/components/headquarters.css';
+import '@/components/collector-home/preview.css';
 import { CollectorThread } from '@/components/collector-thread';
 import {
   TrophyCase,
@@ -102,11 +105,14 @@ export default async function Collector({
     guide,
     progress,
   );
-  const highlights = r.featured.length
-    ? r.featured
-    : full
-      ? r.summary.top.slice(0, 3)
-      : [];
+  const favorites = r.featured.map((card) => card.tokenId);
+  const highlights = [
+    ...r.featured,
+    ...(full
+      ? r.summary.top.filter((card) => !favorites.includes(card.tokenId))
+      : []),
+  ].slice(0, 6);
+  const mixed = favorites.length > 0 && highlights.length > favorites.length;
   const page =
     typeof query.threadPage === 'string' && /^\d{1,4}$/.test(query.threadPage)
       ? Math.max(1, Number(query.threadPage))
@@ -156,9 +162,9 @@ export default async function Collector({
     (a, b) => b.at.localeCompare(a.at) || a.title.localeCompare(b.title),
   );
   return (
-    <div className={appearanceClass(style) + ' public-exhibition'}>
-      <section className="ex-hero" aria-label="Collector identity">
-        <div className="ex-identity">
+    <Showcase className={appearanceClass(style) + ' public-exhibition'}>
+      <section className="ex-hero hq-hero" aria-label="Collector identity">
+        <div className="ex-identity hq-intro">
           <p className="eyebrow">
             {p.unclaimed
               ? 'UNCLAIMED HOLDER'
@@ -207,8 +213,9 @@ export default async function Collector({
             </details>
           )}
         </div>
-        <figure className="ex-card">
+        <figure className="ex-card hq-vault">
           <Link
+            className="hq-card"
             href={card.path + '#interactive-card'}
             aria-label={'Inspect ' + name + '’s Collector Card'}
           >
@@ -224,7 +231,10 @@ export default async function Collector({
           </Link>
         </figure>
       </section>
-      <section className="ex-holdings" aria-label="Current collection">
+      <section
+        className="ex-holdings hq-overview"
+        aria-label="Current collection"
+      >
         <div>
           <strong>{r.summary.owned.toLocaleString('en-US')}</strong>
           <span>Squigs currently held</span>
@@ -254,12 +264,14 @@ export default async function Collector({
           <div className="ex-section-title">
             <div>
               <p className="eyebrow">
-                {r.featured.length
-                  ? 'PERSONALLY SELECTED'
-                  : 'AUTOMATIC SELECTION · CURRENT HOLDINGS'}
+                {mixed
+                  ? 'FAVOURITES FIRST · CURRENT HOLDINGS'
+                  : r.featured.length
+                    ? 'PERSONALLY SELECTED'
+                    : 'AUTOMATIC SELECTION · CURRENT HOLDINGS'}
               </p>
               <h2>
-                {r.featured.length
+                {r.featured.length && !mixed
                   ? 'Favourite Squigs'
                   : 'Collection highlights'}
               </h2>
@@ -270,11 +282,7 @@ export default async function Collector({
               </Link>
             )}
           </div>
-          <CollectionGrid
-            items={highlights}
-            controls={false}
-            favorites={r.featured.map((s) => s.tokenId)}
-          />
+          <Carousel key={p.slug} cards={highlights} favorites={favorites} />
         </section>
       )}
       <CollectorHighlights id={id} slug={p.slug} />
@@ -347,6 +355,6 @@ export default async function Collector({
           </div>
         </aside>
       )}
-    </div>
+    </Showcase>
   );
 }

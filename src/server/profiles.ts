@@ -39,7 +39,7 @@ export async function collectorProfile(slug: string) {
     if (!c?.isPublic || c.mergedIntoCollectorId)
       return { status: 'missing' } as const;
     const [summary, featured] = await Promise.all([
-      collectionSummary(c.id),
+      collectionSummary(c.id, c.collectionVisibility === 'FULL' ? 6 : 3),
       db().squig.findMany({
         where: {
           AND: [

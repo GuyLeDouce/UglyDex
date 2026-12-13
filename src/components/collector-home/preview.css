@@ -1,7 +1,7 @@
 .ug-preview {
   gap: clamp(20px, 3vw, 40px);
 }
-.ug-preview nav,
+.ug-preview > nav[aria-label='Preview'],
 .ug-preview b,
 .ug-preview section > a:not(.ug-lobby) {
   color: var(--acid);
@@ -160,7 +160,7 @@
   --edge: #344353;
   --slate: #151e27;
 }
-.ug-show nav {
+.ug-show > nav[aria-label='Preview'] {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 14px;
@@ -169,7 +169,7 @@
   font-size: 14px;
   min-height: 36px;
 }
-.ug-show nav p {
+.ug-show > nav[aria-label='Preview'] p {
   flex-basis: 100%;
   color: #b3c0c7;
   font-size: 13px;
@@ -488,7 +488,7 @@
   }
 }
 @media (max-width: 700px) {
-  .ug-show nav {
+  .ug-show > nav[aria-label='Preview'] {
     padding-right: 0;
     padding-top: 40px;
   }
@@ -565,7 +565,7 @@
   max-width: 100%;
 }
 @media (max-width: 700px) and (prefers-reduced-motion: reduce) {
-  .ug-show nav {
+  .ug-show > nav[aria-label='Preview'] {
     padding-top: 0;
   }
 }
@@ -779,5 +779,66 @@
   .ug-wheel .ug-slot {
     animation: none !important;
     transition: none !important;
+  }
+}
+.ug-show:not(:has(> nav[aria-label='Preview'])) > .ug-motion {
+  position: static;
+  align-self: flex-end;
+  justify-self: end;
+  margin-bottom: -12px;
+}
+.ug-show.ug-guest {
+  padding: 0;
+  gap: 20px;
+  min-width: 0;
+  width: 100%;
+}
+.ug-show.ug-guest .ug-slot {
+  width: min(46cqw, 206px);
+}
+.ug-show.public-exhibition {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ug-show.public-exhibition .ex-hero {
+  border-bottom-color: var(--personal-accent, var(--ice));
+}
+.ug-show.public-exhibition .ex-card {
+  width: 100%;
+  justify-self: stretch;
+}
+.ug-show.public-exhibition .ex-card .thread-collector-card {
+  transform: none;
+}
+.ug-show.public-exhibition .ex-holdings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 14px 0;
+  padding: 18px 6px;
+}
+.ug-show.public-exhibition .ex-holdings strong {
+  font-size: clamp(24px, 3vw, 42px);
+}
+.ug-show.public-exhibition .ex-holdings > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ug-show.public-exhibition .ex-journey,
+.ug-show.public-exhibition .ex-archive {
+  background: linear-gradient(115deg, #172532, #101922);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  padding: clamp(14px, 2vw, 26px);
+}
+@media (max-width: 600px) {
+  .ug-show.public-exhibition .ex-hero {
+    display: flex;
+    align-items: stretch;
+    gap: 18px;
+  }
+  .ug-show.public-exhibition .ex-holdings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ug-show.public-exhibition .ex-holdings > :only-child {
+    grid-column: 1/-1;
   }
 }
