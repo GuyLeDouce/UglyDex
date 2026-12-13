@@ -3,14 +3,14 @@
   --line: #383450;
   background: #0b0a16;
   color: #cec9df;
-  padding: clamp(12px, 3vw, 36px);
+  padding: clamp(10px, 2vw, 22px);
   border: 1px solid var(--line);
   border-radius: 24px;
   max-width: 1200px;
   margin: 20px auto;
   font: 15px/1.45 system-ui;
 }
-.shell header,
+.brand,
 .row,
 .entry {
   display: flex;
@@ -18,7 +18,7 @@
   align-items: center;
   flex-wrap: wrap;
 }
-.shell header {
+.brand {
   justify-content: space-between;
 }
 .shell h1,
@@ -30,7 +30,7 @@
   line-height: 1.15;
 }
 .shell h1 {
-  font-size: clamp(29px, 4vw, 54px);
+  font-size: clamp(21px, 3vw, 34px);
 }
 .shell small,
 .shell summary {
@@ -64,8 +64,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 9%;
-  height: clamp(260px, 40vw, 455px);
-  margin-top: 18px;
+  height: clamp(230px, 40vw, 450px);
+  margin-top: 4px;
   border-radius: 20px;
   background:
     radial-gradient(ellipse at 50% 94%, #996bff70, transparent 35%),
@@ -74,50 +74,63 @@
     radial-gradient(ellipse, #503091, #120e27 70%, #050411);
   scroll-margin-top: 80px;
 }
+
 .stage:before {
   content: '';
   position: absolute;
-  inset: 68% -50% -80%;
+  inset: 0;
   background:
-    repeating-linear-gradient(90deg, #9373ff44 0 1px, transparent 1px 60px),
-    repeating-linear-gradient(#9373ff44 0 1px, transparent 1px 38px);
-  transform: perspective(220px) rotateX(67deg);
-  transform-origin: top;
+    linear-gradient(#0b0a16, transparent 24% 75%, #0b0a16),
+    linear-gradient(90deg, #0b0a16, transparent 30% 70%, #0b0a16);
 }
 .gate,
 .gate i {
   position: absolute;
   border-radius: 50%;
-  box-shadow:
-    0 0 9px white,
-    0 0 28px #46faff,
-    inset 0 0 35px #8d49ff;
 }
 .gate {
-  width: min(41%, 360px);
+  width: min(39%, 320px);
   aspect-ratio: 1;
   left: 50%;
   translate: -50%;
-  background:
-    radial-gradient(circle, #040111 24%, #3c157eaa 56%, #96fff9 70%),
-    repeating-conic-gradient(#44ffd5 0deg, transparent 4deg 17deg);
-  animation: spin 26s linear infinite;
+  background: radial-gradient(
+    circle,
+    #030210 13%,
+    #170843 34%,
+    #502fab 52%,
+    #5dfdeb66 62%,
+    transparent 70%
+  );
+  box-shadow:
+    0 0 65px #4923c3,
+    inset 0 0 33px #19ddff;
+  animation: spin 35s linear infinite;
 }
 .gate i {
-  inset: -5%;
-  border: 3px dashed #9efffa;
-  animation: spin 16s linear infinite reverse;
+  border: 2px solid transparent;
+  border-right-color: #acffed;
+  border-left-color: #dfaeff;
+  box-shadow:
+    inset 10px 0 14px #a641ff88,
+    0 -3px 12px #39fff488;
+  animation: spin linear infinite;
+  border-radius: 48% 52% 45% 55%;
 }
-.gate i:nth-child(2) {
-  inset: 6%;
-  border: 6px dotted #fff;
-  animation-duration: 10s;
+.gate i:nth-child(3n) {
+  animation-direction: reverse;
+  border-top-color: white;
+  filter: blur(1px);
 }
-.gate i:last-child {
-  inset: -13%;
-  border: 1px solid #da90ff;
-  border-bottom: 7px solid white;
-  animation-duration: 5s;
+.gate i:after {
+  content: '';
+  position: absolute;
+  top: 48%;
+  left: -3px;
+  width: 5px;
+  height: 5px;
+  background: white;
+  box-shadow: 0 0 9px 4px #bb86ff;
+  border-radius: 50%;
 }
 .shell .card {
   position: relative;
@@ -185,33 +198,146 @@
 .shell p {
   margin: 7px 0 14px;
 }
-.readout {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  padding: 18px;
-  background: #171429;
-  border-radius: 14px;
+
+.shell .action .info {
+  display: block;
+  background: transparent;
+  box-shadow: none;
+  color: #c5bde2;
+  font: 500 14px system-ui;
+  padding: 10px 14px;
+  margin: 0 auto;
+  border: none;
 }
-.readout details {
-  max-height: 180px;
+.shell .action button {
+  border-radius: 40px;
+}
+.action {
+  margin: 0 auto 6px;
+}
+.readout {
+  background: #161229;
+  color: #ddd8ff;
+  border: 1px solid #7456ad;
+  padding: 22px;
+  width: min(92vw, 490px);
+  max-height: 78dvh;
   overflow: auto;
+  border-radius: 24px;
+  margin: auto;
+}
+.readout::backdrop {
+  background: #030210aa;
+  backdrop-filter: blur(8px);
+}
+.readout summary {
   cursor: pointer;
 }
 .shell fieldset {
-  border: none;
   padding: 0;
-  margin: 24px 0;
+  margin: 0;
   min-width: 0;
+  border: 0;
+}
+.tabs,
+.track,
+.grid {
+  display: flex;
+  align-items: center;
+}
+.tabs {
+  gap: 3px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.tabs button,
+.track > button {
+  background: transparent;
+  border: none;
+  padding: 9px;
+  color: #beb6d9;
+  border-radius: 30px;
+}
+.tabs button[aria-pressed='true'] {
+  background: #94ffda17;
+  box-shadow: none;
+}
+.track > button {
+  font-size: 32px;
+  padding: 8px;
 }
 .grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  flex: 1;
+  overflow-x: auto;
   gap: 12px;
-  margin-top: 15px;
+  padding: 14px 5px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: #675492 transparent;
+}
+.grid button {
+  flex: 0 0 clamp(94px, 10vw, 128px);
+  scroll-snap-align: start;
+  background: transparent;
+  padding: 4px;
+  font-size: 12px;
+  border-color: transparent;
+  transition: transform 0.2s;
+}
+.grid button:hover {
+  transform: translateY(-5px);
+}
+.grid button strong {
+  font-size: 14px;
+}
+.grid small {
+  font-size: 11px;
 }
 .grid:empty:after {
   content: 'No matches';
+}
+.row {
+  justify-content: center;
+  flex-wrap: nowrap;
+  padding-top: 10px;
+  gap: 4px;
+}
+.row input {
+  flex: 1;
+  min-width: 0;
+}
+.row input,
+.row select,
+.row button {
+  padding: 7px;
+  font-size: 13px;
+}
+.shell .card {
+  padding: 4px 5px 9px;
+  border-radius: 10%;
+  background: #141022cc;
+  border-width: 1px;
+  transition:
+    scale 0.25s,
+    rotate 0.25s;
+}
+.shell .card:hover {
+  rotate: 0deg;
+  scale: 1.04;
+}
+.shell .card :global(.artwork) {
+  border-radius: 10%;
+  margin: 2px auto;
+}
+.card strong {
+  font-size: clamp(16px, 1.8vw, 22px);
+}
+.card span {
+  color: #ded1f4;
+  font-size: 13px;
+}
+.card small {
+  line-height: 2;
 }
 .entry :global(.artwork) {
   width: 60px;
@@ -261,12 +387,30 @@
   .card small {
     font-size: 10px;
   }
-  .readout {
-    grid-template-columns: 1fr;
-    gap: 6px;
+
+  .tabs button {
+    font-size: clamp(11px, 3vw, 14px);
+    padding: 9px 4px;
+  }
+  .tabs {
+    justify-content: space-between;
+    gap: 0;
+  }
+  .brand small {
+    font-size: 10px;
+  }
+  .track > button {
+    font-size: 22px;
+    padding: 4px;
   }
   .grid {
-    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .card span {
+    font-size: 11px;
+  }
+  .gate {
+    width: 47%;
   }
   .stage[data-phase='landed'] .card:last-child {
     translate: -89% 0;
@@ -281,6 +425,7 @@
 @media (prefers-reduced-motion: reduce) {
   .shell * {
     animation: none !important;
+    transition: none !important;
   }
 }
 .stage[data-phase='travel'] .card:first-of-type {
