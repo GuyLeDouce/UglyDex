@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { cache, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { claimPortalViewer, claimPortalQuote } from '@/server/claim-portal';
@@ -73,8 +73,9 @@ async function Rewards({ id }: { id: string }) {
     </>
   );
 }
+const walletAccess = cache(() => arcadeAccess().catch(() => null));
 async function Credits({ id }: { id: string }) {
-  const access = await arcadeAccess().catch(() => null);
+  const access = await walletAccess();
   const wallet =
     access?.collectorId === id
       ? await mawPilotView(access).catch(() => null)
@@ -118,23 +119,34 @@ async function Shelf({ id }: { id: string }) {
   const rows = [...selected, ...others];
   if (!rows.length)
     return (
-      <Link href="/settings/wallets">
-        Connect a wallet to see your Squigs →
-      </Link>
+      <section className="hq-favorites">
+        <h2>Your favourite Squigs</h2>
+        <div className="hq-invitation">
+          <strong>Save a place for your favourites.</strong>
+          <p>
+            Connect a wallet and choose up to six Squigs from your collection.
+          </p>
+          <Link href="/settings/wallets">Manage wallets →</Link>{' '}
+          <Link href="/collection">Choose my Squigs →</Link>
+        </div>
+      </section>
     );
   const cards = await cardsWithBadges(rows);
   return (
     <section className="hq-favorites">
       <div className="hq-title">
-        <h2>
-          {others.length
-            ? rows.length === 1
-              ? 'Your Squig'
-              : 'Your Squigs'
-            : 'Your favourite Squigs'}
-        </h2>
-        <Link href="/collection">Manage favourites →</Link>
+        <h2>Your favourite Squigs</h2>
+        <Link href="/collection">
+          {pinned.length ? 'Manage favourites' : 'Choose my Squigs'} →
+        </Link>
       </div>
+      {others.length > 0 && (
+        <p className="hq-sub">
+          {pinned.length
+            ? 'Favourites first, followed by other Squigs you own.'
+            : 'Showing your owned Squigs. Tap a heart to choose a favourite.'}
+        </p>
+      )}
       <Carousel
         key={rows.map((row) => row.tokenId).join(',')}
         cards={cards}
@@ -185,11 +197,20 @@ const destinations = [
     'Browse OpenSea listings.',
   ],
 ];
-export function Explore() {
+export async function Explore({
+  simulation = false,
+}: {
+  simulation?: boolean;
+}) {
+  const canPlay = simulation || !!(await walletAccess());
   return (
     <section>
       <h2>Explore Ugly Labs</h2>
-      <Link className="ug-lobby" href="/arcade" prefetch={false}>
+      <Link
+        className="ug-lobby"
+        href={canPlay ? '/arcade' : '/settings/wallets'}
+        prefetch={false}
+      >
         <Image
           src="/arcade/minefield/portal-hunt-collection.webp"
           alt=""
@@ -197,7 +218,11 @@ export function Explore() {
           sizes="100vw"
         />
         <strong>Ugly Arcade →</strong>
-        <span>Play Squig Portal Hunt and more</span>
+        <span>
+          {canPlay
+            ? 'Play Squig Portal Hunt and more'
+            : 'Check wallet access to play'}
+        </span>
       </Link>
       <div className="ug-links">
         {destinations.map(([href, title, description], index) => (

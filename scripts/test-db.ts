@@ -1140,32 +1140,59 @@ try {
           await page.evaluate(() => window.scrollTo(0, 0));
         }
         if (process.argv.includes('--catalog')) {
-          await page.locator('.hero-card-track img').first().waitFor();
+          await page.locator('.ug-guest .ug-slot img').first().waitFor();
           await page.waitForFunction(() =>
             Array.from(
               document.querySelectorAll<HTMLImageElement>(
-                '.hero-card-track img',
+                '.ug-guest .ug-slot img',
               ),
             )
               .slice(0, 2)
               .every((img) => img.complete && img.naturalWidth > 0),
           );
-          await page
-            .getByRole('button', { name: 'Next Squig card', exact: true })
+          const wheel = page.locator('.ug-guest .ug-wheel');
+          const cards = wheel.locator('.ug-slot');
+          const first = wheel
+            .locator('.ug-slot[data-step="0"] a[href^="/squig/"]')
+            .first();
+          await wheel.focus();
+          const original = await first.getAttribute('href');
+          const order = await cards.evaluateAll((nodes) =>
+            nodes.map((node) =>
+              node.querySelector('a[href^="/squig/"]')?.getAttribute('href'),
+            ),
+          );
+          check(
+            !!original &&
+              order.length > 1 &&
+              new Set(order).size === order.length,
+            'guest carousel shows distinct Squig passports',
+          );
+          const next = order[(order.indexOf(original) + 1) % order.length];
+          await wheel
+            .getByRole('button', { name: 'Next Squig', exact: true })
             .click();
           await page.waitForFunction(
-            () =>
-              (document.querySelector('.hero-card-track')?.scrollLeft ?? 0) >
-              100,
+            (href) =>
+              document
+                .querySelector(
+                  '.ug-guest .ug-slot[data-step="0"] a[href^="/squig/"]',
+                )
+                ?.getAttribute('href') === href,
+            next,
           );
           check(true, 'home carousel next arrow advances real collector cards');
-          await page
-            .getByRole('button', { name: 'Previous Squig card', exact: true })
+          await wheel
+            .getByRole('button', { name: 'Previous Squig', exact: true })
             .click();
           await page.waitForFunction(
-            () =>
-              (document.querySelector('.hero-card-track')?.scrollLeft ?? 999) <=
-              4,
+            (href) =>
+              document
+                .querySelector(
+                  '.ug-guest .ug-slot[data-step="0"] a[href^="/squig/"]',
+                )
+                ?.getAttribute('href') === href,
+            original,
           );
           check(true, 'home carousel previous arrow returns to the first card');
           for (const width of [360, 390, 430, 768, 1440]) {

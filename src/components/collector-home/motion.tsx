@@ -82,6 +82,8 @@ export function Showcase({
   return (
     <div
       ref={root}
+      role={className ? undefined : 'region'}
+      aria-label={className ? undefined : 'Collector headquarters'}
       className={'collector-hq ug-preview ug-show ' + className}
       data-paused={paused}
     >

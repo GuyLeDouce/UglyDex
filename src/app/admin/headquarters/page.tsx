@@ -198,7 +198,7 @@ function FirstCollector({ selected }: { selected?: string }) {
             </div>
           </section>
         )}
-        <Explore />
+        <Explore simulation />
         <section>
           <h2>Your journey</h2>
           <p>
