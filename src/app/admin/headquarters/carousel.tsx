@@ -126,7 +126,7 @@ export function Carousel({
           blockClick.current = false;
           start.current = { x: e.clientX, y: e.clientY };
         }}
-        onPointerCancel={() => {
+        onPointerCancel={(e) => {
           e.currentTarget
             .querySelector('.ug-slot')
             ?.removeAttribute('data-lit');
