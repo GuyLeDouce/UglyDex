@@ -674,6 +674,7 @@
     }
 
     async function playRound(round, bet) {
+      const openingFreeSpins = round.initialFreeSpins ?? engine.bonusSpins;
       for (const [step, frame] of round.frames.entries()) {
         const reduced = reducedMotion.matches || skipAnimation;
         const previous = round.frames[step - 1];
@@ -709,13 +710,13 @@
             $('bonusPaid').hidden = false;
             $('featureLabel').hidden = true;
             $('bonusMeter').hidden = false;
-            $('freeLeft').textContent = engine.bonusSpins;
+            $('freeLeft').textContent = openingFreeSpins;
             message(
               (round.boughtBonus
                 ? 'Feeding Frenzy purchased'
-                : 'Three Portals opened') +
+                : 'Portals opened') +
                 ' · ' +
-                engine.bonusSpins +
+                openingFreeSpins +
                 ' free spins',
             );
             $('marquee').textContent = 'FEEDING FRENZY';
@@ -743,11 +744,13 @@
         }
         paint(frame, step, bet);
         if (
-          frame.openedPortal &&
+          (frame.openedPortal || frame.initialSpinIncrease > 0) &&
           round.feature &&
           !(await reveal(
-            'FRENZY UNLOCKED',
-            'Three Portals opened Feeding Frenzy',
+            frame.openedPortal
+              ? 'FRENZY UNLOCKED'
+              : '+' + frame.initialSpinIncrease + ' FREE SPINS',
+            frame.portals + ' Portals opened Feeding Frenzy',
             'portal',
             reduced,
           ))
@@ -762,6 +765,23 @@
               : ' · No match') +
             (frame.openedPortal ? ' · Feeding Frenzy unlocked' : ''),
         );
+        if (frame.extraFreeSpins > 0) {
+          message(
+            'Frenzy retrigger · +' + frame.extraFreeSpins + ' free spins',
+          );
+          if (
+            !(await reveal(
+              '+' + frame.extraFreeSpins + ' FREE SPINS',
+              frame.portals +
+                ' Portals · ' +
+                frame.freeRemaining +
+                ' spins left',
+              'portal',
+              reduced,
+            ))
+          )
+            return false;
+        }
         if (frame.freeSpin && frame.nextMultiplier > frame.bonusMult) {
           $('bonusMultiplier').textContent = frame.nextMultiplier + '×';
           message(
@@ -932,6 +952,7 @@
 
     function showFrenzy(stage, round, bet, win = 0, cost = 0) {
       const ending = stage === 'result';
+      const openingFreeSpins = round.initialFreeSpins ?? engine.bonusSpins;
       const button = $('frenzyAction');
       frenzyDialog.dataset.stage = stage;
       $('frenzyArt').src = artPath + (ending ? 'maw.webp' : 'scatter.webp');
@@ -942,9 +963,11 @@
         ? round.frames.at(-1).freeSpin +
           ' free spins played' +
           (round.capped ? ' · Win cap reached' : '')
-        : (round.boughtBonus ? 'Bonus buy' : 'Three Portals opened') +
+        : (round.boughtBonus
+            ? 'Bonus buy'
+            : openingFreeSpins - engine.bonusSpins + 3 + ' Portals opened') +
           ' · ' +
-          engine.bonusSpins +
+          openingFreeSpins +
           ' free spins. The Maw devours an entire reel on the first spin.';
       $('frenzyResults').hidden = !ending;
       if (ending) {
@@ -1235,8 +1258,10 @@
           rules.maxNudges +
           ' free nudges. The Maw Wilds drop a row and the other cells refill. A Portal Arrow lifts the Maw Wilds back to the top.';
         $('bonusRules').textContent =
-          'Three Portals on any base-round board unlock Feeding Frenzy and ' +
+          'Three Portals unlock Feeding Frenzy with ' +
           rules.bonusSpins +
+          ' free spins. Each extra Portal adds one more. In Frenzy, 3 or more Portals add one spin per Portal. Each spin uses its highest Portal count across cascades and nudges. A Frenzy can award up to ' +
+          rules.maxFreeSpins +
           ' free spins. The first free spin turns an entire reel into Mutation Wilds. Each winning bonus board raises the shared multiplier for the next board, up to ' +
           rules.maxBonusMultiplier +
           '×. The table shows base awards per credit bet. Up to ' +
