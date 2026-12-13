@@ -265,7 +265,7 @@ export default async function Collector({
             <div>
               <p className="eyebrow">
                 {mixed
-                  ? 'FAVOURITES FIRST · CURRENT HOLDINGS'
+                  ? 'PERSONALLY SELECTED FAVOURITES + OTHER HOLDINGS'
                   : r.featured.length
                     ? 'PERSONALLY SELECTED'
                     : 'AUTOMATIC SELECTION · CURRENT HOLDINGS'}
