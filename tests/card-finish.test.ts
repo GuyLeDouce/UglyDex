@@ -57,7 +57,20 @@ it('uses premium opal foil on every OG and keeps stronger finishes on overlappin
   expect(prismFor({ rarity: 'unclassified', og: false, legendary: true })).toBe(
     'legendary',
   );
-  expect(prismFor({ rarity: 'epic', og: false, collector: true })).toBeNull();
+});
+it('gives collector cards full prismatic foil independent of avatar rarity', () => {
+  for (const rarity of [
+    'unclassified',
+    'common',
+    'epic',
+    'legendary',
+  ] as const) {
+    const finish = { rarity, og: false, collector: true };
+    expect(prismFor(finish)).toBe('collector');
+    expect(cardMaterial(finish).foil).toBe(
+      cardMaterial({ rarity: 'legendary', og: false }).foil,
+    );
+  }
 });
 it('clamps interaction and produces a continuous restrained loop', () => {
   expect(clampPose(2)).toBe(1);

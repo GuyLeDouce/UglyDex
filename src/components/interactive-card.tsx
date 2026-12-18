@@ -253,9 +253,7 @@ export function InteractiveCard({
                 {finish.collector ? 'UGLYDEX COLLECTOR' : 'SQUIGS RELOADED'}
               </p>
               <h2 id="card-viewer-title">
-                {finish.collector
-                  ? 'Blue & gold holographic'
-                  : cardMaterial(finish).label}
+                {cardMaterial(finish).label}
                 {finish.og && prismFor(finish) !== 'og' ? ' · OG' : ''}
               </h2>
             </div>

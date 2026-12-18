@@ -109,7 +109,7 @@ export function ShareControls({
           )}
           {collector && (
             <p>
-              1500 × 2100 · Blue & yellow holographic collector card. Confirmed
+              1500 × 2100 · Blue & gold prismatic collector card. Confirmed
               profile progress; pending values remain unscored.
             </p>
           )}

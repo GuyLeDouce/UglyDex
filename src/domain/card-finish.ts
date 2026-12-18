@@ -20,10 +20,10 @@ export type CardFinish = {
   legendary?: boolean;
 };
 export function cardMaterial(finish: CardFinish) {
-  const { rarity, collector } = finish;
+  const { rarity } = finish;
   const prism = prismFor(finish);
   if (prism) return prismInks[prism];
-  return collector ? cardFinishes.epic : cardFinishes[rarity];
+  return cardFinishes[rarity];
 }
 export function parseCardFinish(
   rarity: string | null,
@@ -44,9 +44,18 @@ export function loopPose(progress: number): CardPose {
   return { x: Math.sin(angle) * 0.85, y: Math.cos(angle) * 0.65 };
 }
 
-// The same three inks drive the web face, downloaded print and rotating foil.
+// The same inks drive the web face, downloaded print and rotating foil.
 // Pastel stock sits behind dark type. Only the trim gets full-strength colour.
 export const prismInks = {
+  collector: {
+    foil: 1,
+    sheen: 0.94,
+    facets: 3,
+    label: 'Blue & gold prismatic foil',
+    edge: '#176aff, #40edff, #fff, #ffdf28, #ffac38, #ff91dc, #8168ff, #18cfff, #fff, #ffea57, #176aff',
+    stock:
+      '#8dbaff, #86f8ff, #fff, #fff18c, #ffce82, #ffb9e7, #c5baff, #85ebff, #fff, #fff095, #8dbaff',
+  },
   og: {
     foil: 0.82,
     sheen: 0.8,
@@ -76,7 +85,8 @@ export const prismInks = {
   },
 } as const;
 export function prismFor(finish: CardFinish) {
-  if (finish.collector || finish.trophy) return null;
+  if (finish.trophy) return null;
+  if (finish.collector) return 'collector';
   if (finish.legendary || finish.rarity === 'legendary') return 'legendary';
   if (finish.rarity === 'epic') return 'epic';
   return finish.og ? 'og' : null;

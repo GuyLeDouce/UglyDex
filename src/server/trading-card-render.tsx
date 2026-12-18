@@ -60,7 +60,7 @@ const label = {
 const display = { fontFamily: 'Lilita', fontWeight: 400 } as const;
 
 let prismTexture: string | undefined;
-function texture() {
+export function cardPrismTexture() {
   return (prismTexture ??=
     'data:image/svg+xml;base64,' +
     readFileSync(join(process.cwd(), 'public/card-prism.svg')).toString(
@@ -123,7 +123,7 @@ export function tradingCardElement(card: TradingCardData, artwork: string) {
       />
       {prism && (
         <img
-          src={texture()}
+          src={cardPrismTexture()}
           alt=""
           width={1372}
           height={1972}

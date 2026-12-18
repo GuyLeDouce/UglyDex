@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- Shared HTML and export card face. */
+import { prismInks } from '@/domain/card-finish';
 import type { CSSProperties } from 'react';
 import type { ShareCard } from '@/domain/sharing';
 // Same print dimensions and material masks as the Squig cards. The profile has
@@ -24,12 +25,15 @@ const number = (value: number | null) =>
 export function CollectorCardFace({
   card,
   artwork,
-  print = false,
+  printTexture,
 }: {
   card: ShareCard;
   artwork?: string | null;
-  print?: boolean;
+  printTexture?: string;
 }) {
+  const print = !!printTexture;
+  const { stock, edge } = prismInks.collector;
+  const bar = `linear-gradient(105deg, ${gold}, ${stock}, ${gold})`;
   const display = {
     fontFamily: print ? 'Lilita' : 'var(--font-lilita-one), sans-serif',
     fontWeight: 400,
@@ -61,8 +65,7 @@ export function CollectorCardFace({
           ...box(12, 12, 1476, 2076),
           borderRadius: 80,
           border: '5px solid #c5ecff',
-          background:
-            'linear-gradient(120deg,#134d94 0%,#168bff 22%,#bcecff 36%,#ffe32b 49%,#168bff 65%,#a3eaff 80%,#124f9e 100%)',
+          background: `linear-gradient(119deg, ${edge})`,
         }}
       />
       <div
@@ -77,8 +80,29 @@ export function CollectorCardFace({
         style={{
           ...box(60, 60, 1380, 1980),
           borderRadius: 46,
-          background: '#fbf4da',
+          background: `linear-gradient(119deg, ${stock})`,
           border: `2px solid ${gold}`,
+        }}
+      />
+      <img
+        src={printTexture ?? '/card-prism.svg'}
+        alt=""
+        width={1372}
+        height={1972}
+        style={{ ...box(64, 64, 1372, 1972), borderRadius: 42 }}
+      />
+      {!print && (
+        <div
+          className="collector-prism-light"
+          aria-hidden="true"
+          style={{ ...box(64, 64, 1372, 1972), borderRadius: 42 }}
+        />
+      )}
+      <div
+        style={{
+          ...box(110, 1710, 1280, 256),
+          borderRadius: 24,
+          background: 'rgba(255,255,255,0.65)',
         }}
       />
       <div
@@ -96,7 +120,7 @@ export function CollectorCardFace({
           alignItems: 'center',
           justifyContent: 'center',
           border: '5px solid #fff6a5',
-          background: gold,
+          background: bar,
           fontSize: 52,
           letterSpacing: 8,
         }}
@@ -137,7 +161,7 @@ export function CollectorCardFace({
           ...box(143, 278, 1214, 1214),
           borderRadius: 26,
           border: `4px solid ${ink}`,
-          background: 'linear-gradient(125deg,#168bff,#b9f0ff,#ffe32b,#168bff)',
+          background: `linear-gradient(125deg, ${edge})`,
         }}
       />
       {artwork ? (
@@ -184,7 +208,7 @@ export function CollectorCardFace({
       <div
         style={{
           ...box(120, 1601, 1260, 90),
-          background: gold,
+          background: bar,
           border: `4px solid ${blue}`,
           borderRadius: 22,
           alignItems: 'center',
@@ -217,7 +241,7 @@ export function CollectorCardFace({
         style={{
           ...box(95, 1986, 1310, 50),
           borderRadius: 15,
-          background: gold,
+          background: bar,
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '0 22px',

@@ -606,3 +606,27 @@
 .ug-show[data-paused='true'] .trading-face[data-prism] .trading-face-inner {
   animation: none;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .collector-prism-light {
+    pointer-events: none;
+    background: linear-gradient(
+        115deg,
+        transparent 35%,
+        #57eaff66 43%,
+        #fff 49%,
+        transparent 51%,
+        #fff9 52%,
+        #ffdf4466 55%,
+        transparent 65%
+      )
+      100% 50% / 300% 100% no-repeat;
+  }
+  .hq-card .collector-prism-light,
+  .thread-collector-card:hover .collector-prism-light {
+    animation: prism-travel 3.2s ease-in-out infinite alternate;
+  }
+  .ug-show[data-paused='true'] .collector-prism-light {
+    animation-play-state: paused;
+  }
+}
