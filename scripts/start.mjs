@@ -75,14 +75,47 @@ const arcadeReserve = process.env.ARCADE_HOLDER_RESERVE_CHARM
 arcadeReserve?.on('error', () =>
   console.error('Arcade holder reserve check could not start.'),
 );
+// The web deployment has the Arcade treasury configuration. Supervise the
+// timer here so it runs even when nobody has a leaderboard open.
+let prizes;
+let stopping = false;
+function startPrizes() {
+  if (
+    stopping ||
+    process.env.APP_ENV !== 'production' ||
+    process.env.ARCADE_WEEKLY_PRIZES_DISABLED === '1'
+  )
+    return;
+  prizes = spawn(
+    process.execPath,
+    [
+      '--import',
+      'tsx',
+      '--conditions=react-server',
+      'scripts/arcade-prizes.ts',
+    ],
+    { stdio: 'inherit', env: process.env },
+  );
+  prizes.on('error', () =>
+    console.error('Arcade prize worker could not start.'),
+  );
+  prizes.once('close', () => {
+    if (!stopping) setTimeout(startPrizes, 30000).unref();
+  });
+}
+startPrizes();
 for (const signal of ['SIGINT', 'SIGTERM'])
   process.on(signal, () => {
+    stopping = true;
+    prizes?.kill(signal);
     artwork?.kill(signal);
     arcadeReserve?.kill(signal);
     collections?.kill(signal);
     child.kill(signal);
   });
 child.on('exit', (code) => {
+  stopping = true;
+  prizes?.kill('SIGTERM');
   artwork?.kill('SIGTERM');
   arcadeReserve?.kill('SIGTERM');
   collections?.kill('SIGTERM');

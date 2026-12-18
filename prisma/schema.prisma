@@ -1525,3 +1525,26 @@ model ArcadePracticeQuizRun {
 
   @@index([ownerId, createdAt])
 }
+
+// A single durable schedule and one immutable entitlement per winning player.
+model ArcadePrizeSchedule {
+  id Int @id
+  nextReset DateTime @db.Timestamptz(3)
+}
+
+model ArcadeWeeklyPrize {
+  resetAt DateTime @db.Timestamptz(3)
+  game String @db.VarChar(8)
+  practice Boolean
+  ownerId String @db.VarChar(20)
+  tied Int
+  real Boolean
+  destination String @db.VarChar(20)
+  memberId String? @db.VarChar(24)
+  units BigInt
+  revision Int?
+  paidAt DateTime? @db.Timestamptz(3)
+  retryAt DateTime @default(now()) @db.Timestamptz(3)
+  @@id([resetAt,game,practice,ownerId])
+  @@index([paidAt,retryAt])
+}

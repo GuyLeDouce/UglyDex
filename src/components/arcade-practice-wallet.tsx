@@ -160,25 +160,27 @@ export function ArcadePracticeWallet({
                 {view.entries.map((e) => (
                   <tr key={e.revision}>
                     <td>
-                      {e.kind === 'RESET'
-                        ? 'Practice balance reset'
-                        : e.kind === 'FUND'
-                          ? 'Test funding'
-                          : e.kind === 'BUY_BONUS'
-                            ? 'Feeding Frenzy'
-                            : e.kind === 'MINE_ENTRY'
-                              ? 'Portal Hunt entry'
-                              : e.kind === 'MINE_PAY'
-                                ? 'Portal Hunt payout'
-                                : e.kind === 'HIGHER_ENTRY'
-                                  ? 'Higher or Uglier entry'
-                                  : e.kind === 'HIGHER_PAY'
-                                    ? 'Higher or Uglier payout'
-                                    : e.kind === 'QUIZ_ENTRY'
-                                      ? 'InSquigniation entry'
-                                      : e.kind === 'QUIZ_PAY'
-                                        ? 'InSquigniation payout'
-                                        : 'Maw spin'}
+                      {e.kind === 'WEEKLY_PRIZE'
+                        ? 'Weekly leaderboard prize'
+                        : e.kind === 'RESET'
+                          ? 'Practice balance reset'
+                          : e.kind === 'FUND'
+                            ? 'Test funding'
+                            : e.kind === 'BUY_BONUS'
+                              ? 'Feeding Frenzy'
+                              : e.kind === 'MINE_ENTRY'
+                                ? 'Portal Hunt entry'
+                                : e.kind === 'MINE_PAY'
+                                  ? 'Portal Hunt payout'
+                                  : e.kind === 'HIGHER_ENTRY'
+                                    ? 'Higher or Uglier entry'
+                                    : e.kind === 'HIGHER_PAY'
+                                      ? 'Higher or Uglier payout'
+                                      : e.kind === 'QUIZ_ENTRY'
+                                        ? 'InSquigniation entry'
+                                        : e.kind === 'QUIZ_PAY'
+                                          ? 'InSquigniation payout'
+                                          : 'Maw spin'}
                     </td>
                     <td>{fmt(e.stake)}</td>
                     <td>{fmt(e.award)}</td>

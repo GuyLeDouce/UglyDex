@@ -84,9 +84,9 @@ function entryKind(kind: string, request: unknown) {
     request &&
     typeof request === 'object' &&
     'kind' in request &&
-    request.kind === 'RESET'
+    (request.kind === 'RESET' || request.kind === 'WEEKLY_PRIZE')
   )
-    return 'RESET';
+    return request.kind;
   if (
     kind === 'SPIN' &&
     request &&

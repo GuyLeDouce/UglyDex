@@ -1,7 +1,10 @@
 import Link from 'next/link';
 import { quizRounds } from '@/domain/insquigniation-credits';
 import { arcadeCanUseRealCredits } from '@/server/arcade-bridge';
-import { weeklyArcadeLeaderboards } from '@/server/arcade-leaderboards';
+import {
+  weeklyArcadeLeaderboards,
+  personalArcadePrizes,
+} from '@/server/arcade-leaderboards';
 import { requireArcade } from '@/server/arcade-page';
 
 const number = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 3 });
@@ -53,6 +56,7 @@ export default async function ArcadeLeaderboardsPage({
   const access = await requireArcade();
   const realAvailable = arcadeCanUseRealCredits(access);
   const practice = !realAvailable || (await searchParams).practice === '1';
+  const prizes = await personalArcadePrizes(access, practice).catch(() => null);
   const board = await weeklyArcadeLeaderboards(
     access,
     practice ? 'practice' : 'real',
@@ -92,6 +96,42 @@ export default async function ArcadeLeaderboardsPage({
           Practice
         </Link>
       </nav>
+      <section className="arcade-records-terminal">
+        <h2>Weekly prizes</h2>
+        <p>
+          {practice
+            ? 'First place in each game earns 500 Real Credits with verified Discord and linked DRIP, or 2,000 Practice Credits without both. Connect before the cutoff. You don’t need to open the cashier first.'
+            : 'First place in each game earns 2,000 Real Credits.'}
+        </p>
+        <p>
+          Prizes go to your Arcade balance automatically after the Sunday reset.
+          Tied winners split first place equally.{' '}
+          {practice &&
+            'Each winner gets their share in the credit type they qualify for. '}
+          Shares are rounded to the smallest wallet unit.
+        </p>
+        {prizes === null ? (
+          <p role="status">Prize history is temporarily unavailable.</p>
+        ) : (
+          prizes.length > 0 && (
+            <>
+              <h3>Your recent prizes</h3>
+              <ul>
+                {prizes.map((p) => (
+                  <li key={p.resetAt.toISOString() + p.game}>
+                    {resetDate.format(p.resetAt)} ·{' '}
+                    {games.find((g) => g.id === p.game)?.name}
+                    {p.tied > 1 && ' · Split ' + p.tied + ' ways'} ·{' '}
+                    {number.format(Number(p.units) / (p.real ? 100 : 8))}{' '}
+                    {p.real ? 'Real' : 'Practice'} Credits ·{' '}
+                    {p.paidAt ? 'Paid' : 'Pending'}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )
+        )}
+      </section>
       {board ? (
         <div className="arcade-leaderboard-grid">
           {games.map((game) => {

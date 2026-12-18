@@ -36,7 +36,7 @@ import {
 export { MawPilotError } from './arcade-treasury';
 
 const memberId = /^[a-f0-9]{24}$/i;
-const verifiedSources = new Set([
+export const verifiedSources = new Set([
   'VERIFIED_WALLET_LINK',
   'EXACT_DRIP_CREDENTIAL',
   'EXACT_DISCORD_CREDENTIAL',
@@ -163,35 +163,46 @@ export async function openHolderRealWallet(access: ArcadeAccess) {
   const { config, member } = setup;
   return db().$transaction(async (tx) => {
     await lockMawWallet(tx, access.discordId);
-    const prior = await tx.arcadeMawPilotWallet.findUnique({
-      where: { ownerId: access.discordId },
-    });
-    if (prior) return boundWallet(tx, access, config);
-    if (
-      (await boundMember(tx, access, config)) !== member ||
-      (await tx.arcadeMawPilotWallet.findFirst({
-        where: {
-          realmId: config.realm,
-          currencyId: config.currency,
-          memberId: member,
-        },
-        select: { ownerId: true },
-      }))
-    )
-      return null;
-    return tx.arcadeMawPilotWallet.create({
-      data: {
-        ownerId: access.discordId,
+    return ensureHolderWallet(tx, access, config, member);
+  });
+}
+
+// The cashier and weekly awards must use exactly the same binding and lock.
+export async function ensureHolderWallet(
+  tx: Prisma.TransactionClient,
+  access: ArcadeAccess,
+  config: PilotConfig,
+  member: string,
+) {
+  if (!access.practiceId || !access.discordId) return null;
+  const prior = await tx.arcadeMawPilotWallet.findUnique({
+    where: { ownerId: access.discordId },
+  });
+  if (prior) return boundWallet(tx, access, config);
+  if (
+    (await boundMember(tx, access, config)) !== member ||
+    (await tx.arcadeMawPilotWallet.findFirst({
+      where: {
         realmId: config.realm,
         currencyId: config.currency,
         memberId: member,
-        treasuryMemberId: config.treasury,
-        units: 0n,
-        backingUnits: 0n,
-        initialBackingUnits: 0n,
-        fundingReference: 'holder:' + access.discordId,
       },
-    });
+      select: { ownerId: true },
+    }))
+  )
+    return null;
+  return tx.arcadeMawPilotWallet.create({
+    data: {
+      ownerId: access.discordId,
+      realmId: config.realm,
+      currencyId: config.currency,
+      memberId: member,
+      treasuryMemberId: config.treasury,
+      units: 0n,
+      backingUnits: 0n,
+      initialBackingUnits: 0n,
+      fundingReference: 'holder:' + access.discordId,
+    },
   });
 }
 

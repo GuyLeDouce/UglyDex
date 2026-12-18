@@ -3,7 +3,7 @@ import { Prisma } from '@/generated/prisma/client';
 import { arcadePracticeOwner, type ArcadeAccess } from './arcade-bridge';
 import { db } from './db';
 
-type Game = 'quiz' | 'maw' | 'hunt' | 'higher';
+export type Game = 'quiz' | 'maw' | 'hunt' | 'higher';
 
 type WeeklyLeaderboards = {
   resetsAt: string;
@@ -16,13 +16,8 @@ type WeeklyLeaderboards = {
   }[];
 };
 
-export async function weeklyArcadeLeaderboards(
-  access: ArcadeAccess,
-  mode: 'practice' | 'real',
-  now = new Date(),
-) {
-  const practice = mode === 'practice';
-  const viewer = practice ? arcadePracticeOwner(access) : access.discordId;
+// Both the public standings and weekly prizes use this exact scoring window.
+export function rankedArcadeWeek(practice: boolean, now: Date) {
   const quizRuns = practice
     ? Prisma.sql`"ArcadePracticeQuizRun"`
     : Prisma.sql`"ArcadeQuizRun"`;
@@ -31,7 +26,7 @@ export async function weeklyArcadeLeaderboards(
     : Prisma.sql`"ArcadeMawPilotRound"`;
   const mawFilter = practice ? Prisma.sql`AND m.kind = 'SPIN'` : Prisma.empty;
 
-  const [result] = await db().$queryRaw<WeeklyLeaderboards[]>`
+  return Prisma.sql`
     WITH local_cutoff AS (
       SELECT date_trunc('week', (${now.toISOString()}::timestamptz
         AT TIME ZONE 'America/Toronto') + interval '4 hours') - interval '4 hours' AS starts
@@ -76,7 +71,18 @@ export async function weeklyArcadeLeaderboards(
       SELECT *, rank() OVER (PARTITION BY game ORDER BY score DESC)::int AS rank,
         row_number() OVER (PARTITION BY game ORDER BY score DESC, achieved, "ownerId") AS position
       FROM best
-    ), names AS (
+    )`;
+}
+
+export async function weeklyArcadeLeaderboards(
+  access: ArcadeAccess,
+  mode: 'practice' | 'real',
+  now = new Date(),
+) {
+  const practice = mode === 'practice';
+  const viewer = practice ? arcadePracticeOwner(access) : access.discordId;
+  const [result] = await db().$queryRaw<WeeklyLeaderboards[]>`
+    ${rankedArcadeWeek(practice, now)}, names AS (
       SELECT c."displayName", c.slug, i."externalId",
         'w' || left(translate(encode(sha256(convert_to(c.id::text, 'UTF8')), 'base64'), '+/', '-_'), 19) AS "practiceId"
       FROM "Collector" c
@@ -95,9 +101,31 @@ export async function weeklyArcadeLeaderboards(
           LIMIT 1
         )
       ) ORDER BY r.game, r.position)
-      FROM ranked r WHERE r.position <= 10
+      FROM ranked r WHERE r.position <= 10 OR r.rank = 1
     ), '[]'::jsonb) AS entries
     FROM bounds b
   `;
   return result;
+}
+
+// Only return the signed-in player's own receipts in the selected competition.
+export async function personalArcadePrizes(
+  access: ArcadeAccess,
+  practice: boolean,
+) {
+  const ownerId = practice ? arcadePracticeOwner(access) : access.discordId;
+  if (!ownerId) return [];
+  return db().arcadeWeeklyPrize.findMany({
+    where: { ownerId, practice },
+    orderBy: [{ resetAt: 'desc' }, { game: 'asc' }],
+    take: 12,
+    select: {
+      game: true,
+      resetAt: true,
+      tied: true,
+      real: true,
+      units: true,
+      paidAt: true,
+    },
+  });
 }

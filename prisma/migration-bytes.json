@@ -148,5 +148,10 @@
     "source": "4d3e52e63545a4eeacec273c48478b049a7b2172670c807d74fed905685be139",
     "production": "4d3e52e63545a4eeacec273c48478b049a7b2172670c807d74fed905685be139",
     "staging": "4d3e52e63545a4eeacec273c48478b049a7b2172670c807d74fed905685be139"
+  },
+  "202612180001_arcade_weekly_prizes": {
+    "source": "7854ba58a789a7eed2cae6fc9df5c3782ab9f267e2a9aac4d1b5e94682ec059e",
+    "production": "7854ba58a789a7eed2cae6fc9df5c3782ab9f267e2a9aac4d1b5e94682ec059e",
+    "staging": "7854ba58a789a7eed2cae6fc9df5c3782ab9f267e2a9aac4d1b5e94682ec059e"
   }
 }
