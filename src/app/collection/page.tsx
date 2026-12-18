@@ -1,3 +1,4 @@
+import { cityPreview } from '@/server/city';
 import { favoriteTokenIds } from '@/server/favorites';
 import { DexNav, DexScore, DiscoveryActions } from '@/components/dex';
 import { dexView } from '@/server/dex';
@@ -23,32 +24,51 @@ export default async function CollectionPage({
   ]);
   return (
     <>
-      <section className="page-heading">
-        <p className="eyebrow">YOUR LIVING COLLECTION</p>
-        <h1>My Collection.</h1>
-        <p>
-          Every active, verified wallet. One beautifully strange collection.
-        </p>
-        <a className="button primary" href="#collection-cards">
-          Browse my cards ↓
-        </a>
-        <Link className="text-link" href="/collection/discovered">
-          Open your discoveries →
-        </Link>
-      </section>
-      <DiscoveryActions />
-      <DexNav />
-      <Stats summary={summary} />
-      <DexScore view={view} />
-      <nav className="anchor-nav" aria-label="Find Squigs for your Dex">
-        <Link href="/squigs?dex=advances&sort=sets-desc">
-          Advances my UglyDex
-        </Link>
-        <Link href="/squigs?dex=traits">Missing traits</Link>
-        <Link href="/squigs?dex=undiscovered">Undiscovered Squigs</Link>
-        <Link href="/squigs">Search all Squigs</Link>
-      </nav>
-      <Refresh initial={status} />
+      {(await cityPreview()) ? (
+        <>
+          <div className="uc-summary">
+            <h1>My vault</h1>
+            <Stats summary={summary} />
+          </div>
+          <details className="uc-options">
+            <summary>Discoveries, refresh &amp; Field Guide</summary>
+            <DexNav />
+            <Refresh initial={status} />
+            <DiscoveryActions />
+            <DexScore view={view} />
+          </details>
+        </>
+      ) : (
+        <>
+          {' '}
+          <section className="page-heading">
+            <p className="eyebrow">YOUR LIVING COLLECTION</p>
+            <h1>My Collection.</h1>
+            <p>
+              Every active, verified wallet. One beautifully strange collection.
+            </p>
+            <a className="button primary" href="#collection-cards">
+              Browse my cards ↓
+            </a>
+            <Link className="text-link" href="/collection/discovered">
+              Open your discoveries →
+            </Link>
+          </section>
+          <DiscoveryActions />
+          <DexNav />
+          <Stats summary={summary} />
+          <DexScore view={view} />
+          <nav className="anchor-nav" aria-label="Find Squigs for your Dex">
+            <Link href="/squigs?dex=advances&sort=sets-desc">
+              Advances my UglyDex
+            </Link>
+            <Link href="/squigs?dex=traits">Missing traits</Link>
+            <Link href="/squigs?dex=undiscovered">Undiscovered Squigs</Link>
+            <Link href="/squigs">Search all Squigs</Link>
+          </nav>
+          <Refresh initial={status} />
+        </>
+      )}
       <section id="collection-cards" aria-label="Your Squig cards">
         <Catalog
           params={await searchParams}

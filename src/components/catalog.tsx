@@ -1,3 +1,4 @@
+import { cityPreview } from '@/server/city';
 import { cookies } from 'next/headers';
 import {
   catalogLink,
@@ -74,7 +75,8 @@ export async function Catalog({
     total: data.total,
     inspect: typeof params.inspect === 'string' ? params.inspect : undefined,
   };
-  return (
+  const city = await cityPreview();
+  const controls = (
     <>
       <form
         key={JSON.stringify({ ...f, q: params.q ?? '' })}
@@ -219,6 +221,20 @@ export async function Catalog({
         Search by token number, #number, UglyDex Passport link or Squigs
         Reloaded OpenSea link.
       </p>
+    </>
+  );
+  return (
+    <>
+      {city ? (
+        <details className="uc-filters" open={!!data.searchError}>
+          <summary>
+            Search &amp; filters · {data.total.toLocaleString()} Squigs
+          </summary>
+          {controls}
+        </details>
+      ) : (
+        controls
+      )}
       {data.searchError && (
         <p role="alert">
           That doesn’t look like a Squigs Reloaded token or link. Enter a number

@@ -1,9 +1,12 @@
+import { Hunt } from '@/components/city/hunt';
+import { cityPreview } from '@/server/city';
 import Link from 'next/link';
 import { requireCollector } from '@/server/session';
 import { dexView } from '@/server/dex';
 import { DexNav, DexScore, SetGrid } from '@/components/dex';
 export default async function Page() {
-  const view = await dexView(await requireCollector());
+  const id = await requireCollector();
+  const view = await dexView(id);
   const cards = view?.status === 'ready' ? view.holdingCards : [];
   const closest = cards
     .filter((c) => c.revealed && !c.complete && c.progress > 0)
@@ -33,6 +36,9 @@ export default async function Page() {
         <h2>What should I hunt?</h2>
         <p>Collection gaps, drawn from your indexed history.</p>
       </section>
+      {view?.status === 'ready' && (await cityPreview()) && (
+        <Hunt id={id} at={view.updatedAt} />
+      )}
       <div className="anchor-nav">
         <Link className="button" href="/squigs?dex=advances&sort=sets-desc">
           Advances my UglyDex ↗

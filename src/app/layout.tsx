@@ -1,3 +1,5 @@
+import { cityPreview } from '@/server/city';
+import { CityLayout } from '@/components/city';
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -96,13 +98,25 @@ export default async function RootLayout({
             </a>
           </nav>
         )}
-        <SiteHeader
-          slug={slug}
-          isPublic={isPublic}
-          arcade={arcade}
-          claimPortal={claimPortal}
-        />
-        <main id="main">{children}</main>
+        {(await cityPreview()) ? (
+          <CityLayout
+            slug={isPublic ? slug : null}
+            claim={claimPortal}
+            arcade={arcade}
+          >
+            {children}
+          </CityLayout>
+        ) : (
+          <>
+            <SiteHeader
+              slug={slug}
+              isPublic={isPublic}
+              arcade={arcade}
+              claimPortal={claimPortal}
+            />
+            <main id="main">{children}</main>
+          </>
+        )}
         <footer>
           <span>UGLY LABS · BEAUTIFULLY MALFORMED</span>
           <a href="mailto:UglyLabs@gmail.com?subject=UglyDex%20early%20access%20feedback">

@@ -99,6 +99,10 @@ export default async function AdminPage({
       <AdminHealthRefresh />
       <section className="page-heading">
         <h1>Collector support</h1>
+        <Link href="/admin/city" prefetch={false}>
+          UglyDex 2.0 preview
+        </Link>{' '}
+        ·{' '}
         <Link href="/admin/headquarters" prefetch={false}>
           Preview collector home
         </Link>{' '}

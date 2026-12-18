@@ -1,3 +1,5 @@
+import { Wardrobe } from './city/wardrobe';
+import { cityPreview } from '@/server/city';
 import { Suspense, cache } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -112,6 +114,16 @@ export async function Hero({ id }: { id: string }) {
   ]);
   const avatar = await collectorAvatar(id, c.avatar),
     card = collectorCardPresentation(c, publicCollectorName(c), avatar, d, p);
+  const city = await cityPreview();
+  const honours = p?.cards
+    .filter((card) => card.unlocked && card.badge.status === 'earned')
+    .sort(
+      (x, y) =>
+        Number(p.featured.includes(y.name)) -
+          Number(p.featured.includes(x.name)) ||
+        (y.at ?? '').localeCompare(x.at ?? ''),
+    )
+    .slice(0, 3);
   const name = c.displayName || collectorHandle(c.slug);
   return (
     <>
@@ -119,6 +131,32 @@ export async function Hero({ id }: { id: string }) {
         <div className="hq-intro">
           <p className="hq-kicker">Collector headquarters</p>
           <h1>{name}</h1>
+          {city && (
+            <div className="uc-honours">
+              <strong>
+                {held.owned >= 100 ? 'Infestation' : (p?.title ?? 'Collector')}{' '}
+                · {held.owned} Squigs
+              </strong>
+              {honours?.map(
+                (card) =>
+                  card.badge.status === 'earned' && (
+                    <Link
+                      href="/me/achievements"
+                      title={card.name}
+                      key={card.key}
+                    >
+                      <Image
+                        src={card.badge.url}
+                        alt={card.name}
+                        unoptimized
+                        width={42}
+                        height={42}
+                      />
+                    </Link>
+                  ),
+              )}
+            </div>
+          )}
           <p className="hq-byline">
             {p?.title && <strong>{p.title} · </strong>}
             {firstHeldAt
@@ -179,6 +217,17 @@ export async function Hero({ id }: { id: string }) {
           </Link>
         </div>
       </section>
+      {city && (
+        <Wardrobe
+          account={c.slug}
+          access={[
+            true,
+            !!p?.count,
+            !!d?.currentSets,
+            (d?.discovered ?? 0) >= 100,
+          ]}
+        />
+      )}
       <section className="hq-overview" aria-label="Collection overview">
         <div>
           <strong>{scoreFormat(held.owned)}</strong>

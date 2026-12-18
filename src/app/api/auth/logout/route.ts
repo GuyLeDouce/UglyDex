@@ -17,6 +17,7 @@ export async function POST(request: Request) {
         where: { tokenHash: authHash(token) },
       });
     jar.delete(sessionCookie);
+    jar.delete('uglydex_city_preview');
     return Response.redirect(requestAuthOrigin(request), 303);
   } catch (error) {
     return authError(error);

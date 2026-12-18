@@ -1,3 +1,6 @@
+import { cityPreview } from '@/server/city';
+import { Artwork } from '@/components/artwork';
+import { squigArtwork } from '@/domain/assets';
 import Link from 'next/link';
 import { requireCollector } from '@/server/session';
 import { traitView } from '@/server/dex';
@@ -9,6 +12,7 @@ export default async function Page({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const city = await cityPreview();
   const data = await traitView(await requireCollector()),
     p = await searchParams;
   const traits = data.traits.filter(
@@ -85,6 +89,15 @@ export default async function Page({
                     href={traitPath(t.type, t.value)}
                     key={t.key}
                   >
+                    {city && (
+                      <div className="uc-sample">
+                        <Artwork
+                          src={squigArtwork(t.first?.tokenId ?? t.firstToken)}
+                          alt=""
+                          sizes="66px"
+                        />
+                      </div>
+                    )}
                     <span className="eyebrow">
                       {data.status !== 'ready'
                         ? 'NOT EVALUATED'

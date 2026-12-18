@@ -1,3 +1,6 @@
+import { Artwork } from './artwork';
+import { squigArtwork } from '@/domain/assets';
+import { cityPreview } from '@/server/city';
 import Link from 'next/link';
 import { SetBadge } from './set-badge';
 import { dexView, type DexView, type SetCard } from '@/server/dex';
@@ -14,7 +17,7 @@ export function DexNav() {
     </nav>
   );
 }
-export function DexScore({ view }: { view: DexView }) {
+export async function DexScore({ view }: { view: DexView }) {
   if (!view) return null;
   if (view.status === 'pending')
     return (
@@ -31,7 +34,18 @@ export function DexScore({ view }: { view: DexView }) {
     <section className="dex-score">
       <div>
         <p className="eyebrow">FIELD GUIDE MASTERY</p>
-        <h2>
+        <h2
+          style={
+            (await cityPreview())
+              ? {
+                  backgroundImage:
+                    'radial-gradient(circle closest-side,#100f22 83%,transparent 84%),conic-gradient(#71fce9 ' +
+                    view.score.overall +
+                    '%,#36334c 0)',
+                }
+              : undefined
+          }
+        >
           {view.score.overall.toFixed(1)}
           <span>%</span>
         </h2>
@@ -110,7 +124,17 @@ export function DexScore({ view }: { view: DexView }) {
     </section>
   );
 }
-export function SetTile({ card }: { card: SetCard }) {
+export function SetTile({
+  card,
+  city = false,
+}: {
+  card: SetCard;
+  city?: boolean;
+}) {
+  const tokens =
+    city && card.revealed
+      ? [...new Set(card.requirements.flatMap((r) => r.tokens))].slice(0, 4)
+      : [];
   return (
     <Link
       className={`set-tile ${card.complete ? 'set-complete' : ''}`}
@@ -129,6 +153,23 @@ export function SetTile({ card }: { card: SetCard }) {
         {card.name}
       </h3>
       <p>{card.description}</p>
+      {city && card.revealed && (
+        <div className="uc-setstrip">
+          {tokens.map((n) => (
+            <Artwork
+              key={n}
+              src={squigArtwork(n)}
+              alt={'Squig #' + n}
+              sizes="52px"
+            />
+          ))}
+          {!card.complete && (
+            <span aria-label="Remaining requirements">
+              +{Math.max(0, card.required - card.progress)}
+            </span>
+          )}
+        </div>
+      )}
       {card.revealed ? (
         <>
           <progress
@@ -196,16 +237,17 @@ export function SetHistory({ cards }: { cards: SetCard[] }) {
     <p className="panel">No set history matches this view.</p>
   );
 }
-export function SetGrid({ cards }: { cards: SetCard[] }) {
+export async function SetGrid({ cards }: { cards: SetCard[] }) {
   const current = cards.filter((c) => c.mode === 'CURRENT_HOLDING');
   const history = cards.filter((c) => c.mode === 'HISTORICAL_DISCOVERY');
+  const city = await cityPreview();
   return cards.length ? (
     <>
       {!!history.length && <SetHistory cards={history} />}
       {!!current.length && (
         <div className="set-grid">
           {current.map((c) => (
-            <SetTile key={c.key} card={c} />
+            <SetTile city={city} key={c.key} card={c} />
           ))}
         </div>
       )}
