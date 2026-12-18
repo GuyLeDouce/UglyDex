@@ -44,6 +44,8 @@
   box-shadow: 0 6px 22px #06061755;
 }
 .uc .uc-logo img {
+  width: 66px;
+  height: 60px;
   display: block;
   object-fit: contain;
 }

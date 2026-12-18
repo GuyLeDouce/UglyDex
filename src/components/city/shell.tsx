@@ -152,8 +152,8 @@ export function CityShell({
         <Link href="/" className="uc-logo" aria-label="UglyDex home">
           <Image
             src="https://i.imgur.com/cFeByAf.png"
-            width={270}
-            height={158}
+            width={66}
+            height={66}
             alt="UglyDex"
             priority
           />

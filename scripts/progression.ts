@@ -1,3 +1,4 @@
+import { liveProgression } from '../src/server/live-progression';
 import { assertOperation } from '../src/server/deployment';
 import 'dotenv/config';
 import { z } from 'zod';
@@ -38,7 +39,7 @@ try {
       'progression',
       async (signal) => {
         await seedProgression();
-        return processProgression(50, () => signal.aborted);
+        return liveProgression(() => signal.aborted);
       },
       { once: args.includes('--once') },
     );
