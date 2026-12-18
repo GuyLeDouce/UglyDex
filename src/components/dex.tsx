@@ -1,6 +1,6 @@
 import { Artwork } from './artwork';
 import { squigArtwork } from '@/domain/assets';
-import { cityPreview } from '@/server/city';
+import { cityEnabled } from '@/server/city';
 import Link from 'next/link';
 import { SetBadge } from './set-badge';
 import { dexView, type DexView, type SetCard } from '@/server/dex';
@@ -19,7 +19,7 @@ export function DexNav() {
 }
 export async function DexScore({ view }: { view: DexView }) {
   if (!view) return null;
-  const city = await cityPreview();
+  const city = await cityEnabled();
   if (view.status === 'pending')
     return (
       <section className="panel">
@@ -241,7 +241,7 @@ export function SetHistory({ cards }: { cards: SetCard[] }) {
 export async function SetGrid({ cards }: { cards: SetCard[] }) {
   const current = cards.filter((c) => c.mode === 'CURRENT_HOLDING');
   const history = cards.filter((c) => c.mode === 'HISTORICAL_DISCOVERY');
-  const city = await cityPreview();
+  const city = await cityEnabled();
   return cards.length ? (
     <>
       {!!history.length && <SetHistory cards={history} />}

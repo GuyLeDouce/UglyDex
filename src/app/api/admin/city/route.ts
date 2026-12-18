@@ -16,12 +16,12 @@ export async function POST(request: Request) {
     new URL('/', requestAuthOrigin(request)),
     303,
   );
-  response.cookies.set(cityCookie, mode, {
+  response.cookies.set(cityCookie, 'classic', {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    maxAge: mode === 'on' ? 28800 : 0,
+    maxAge: mode === 'off' ? 28800 : 0,
   });
   response.headers.set('Cache-Control', 'private, no-store');
   return response;

@@ -100,7 +100,7 @@ export default async function AdminPage({
       <section className="page-heading">
         <h1>Collector support</h1>
         <Link href="/admin/city" prefetch={false}>
-          UglyDex 2.0 preview
+          Ugly City display settings
         </Link>{' '}
         ·{' '}
         <Link href="/admin/headquarters" prefetch={false}>

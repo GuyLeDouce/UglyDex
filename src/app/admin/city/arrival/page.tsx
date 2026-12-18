@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
-import { cityPreview } from '@/server/city';
+import { cityEnabled } from '@/server/city';
 import { VisitorHome } from '@/components/visitor-home';
 export default async function Arrival() {
-  if (!(await cityPreview())) notFound();
+  if (!(await cityEnabled())) notFound();
   return <VisitorHome />;
 }

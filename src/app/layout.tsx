@@ -1,4 +1,4 @@
-import { cityPreview } from '@/server/city';
+import { cityEnabled } from '@/server/city';
 import { CityLayout } from '@/components/city';
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
@@ -98,7 +98,7 @@ export default async function RootLayout({
             </a>
           </nav>
         )}
-        {(await cityPreview()) ? (
+        {(await cityEnabled()) ? (
           <CityLayout
             slug={isPublic ? slug : null}
             claim={claimPortal}

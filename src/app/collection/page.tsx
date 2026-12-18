@@ -1,4 +1,4 @@
-import { cityPreview } from '@/server/city';
+import { cityEnabled } from '@/server/city';
 import { favoriteTokenIds } from '@/server/favorites';
 import { DexNav, DexScore, DiscoveryActions } from '@/components/dex';
 import { dexView } from '@/server/dex';
@@ -24,7 +24,7 @@ export default async function CollectionPage({
   ]);
   return (
     <>
-      {(await cityPreview()) ? (
+      {(await cityEnabled()) ? (
         <>
           <div className="uc-summary">
             <h1>My vault</h1>

@@ -1,5 +1,5 @@
 import { Hunt } from '@/components/city/hunt';
-import { cityPreview } from '@/server/city';
+import { cityEnabled } from '@/server/city';
 import Link from 'next/link';
 import { requireCollector } from '@/server/session';
 import { dexView } from '@/server/dex';
@@ -36,7 +36,7 @@ export default async function Page() {
         <h2>What should I hunt?</h2>
         <p>Collection gaps, drawn from your indexed history.</p>
       </section>
-      {view?.status === 'ready' && (await cityPreview()) && (
+      {view?.status === 'ready' && (await cityEnabled()) && (
         <Hunt id={id} at={view.updatedAt} />
       )}
       <div className="anchor-nav">

@@ -1,4 +1,4 @@
-import { cityPreview } from '@/server/city';
+import { cityEnabled } from '@/server/city';
 import { Artwork } from '@/components/artwork';
 import { squigArtwork } from '@/domain/assets';
 import Link from 'next/link';
@@ -12,7 +12,7 @@ export default async function Page({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const city = await cityPreview();
+  const city = await cityEnabled();
   const data = await traitView(await requireCollector()),
     p = await searchParams;
   const traits = data.traits.filter(

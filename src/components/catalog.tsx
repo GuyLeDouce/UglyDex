@@ -1,4 +1,4 @@
-import { cityPreview } from '@/server/city';
+import { cityEnabled } from '@/server/city';
 import { cookies } from 'next/headers';
 import {
   catalogLink,
@@ -75,7 +75,7 @@ export async function Catalog({
     total: data.total,
     inspect: typeof params.inspect === 'string' ? params.inspect : undefined,
   };
-  const city = await cityPreview();
+  const city = await cityEnabled();
   const controls = (
     <>
       <form

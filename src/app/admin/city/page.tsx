@@ -1,7 +1,7 @@
-import { cityPreview } from '@/server/city';
+import { cityEnabled } from '@/server/city';
 import Link from 'next/link';
 export default async function City() {
-  const active = await cityPreview();
+  const active = await cityEnabled();
   return (
     <section
       className="page-heading"
@@ -12,11 +12,11 @@ export default async function City() {
         borderRadius: 24,
       }}
     >
-      <p className="eyebrow">UGLY LABS / ADMIN PREVIEW</p>
+      <p className="eyebrow">UGLY LABS / ADMIN SETTINGS</p>
       <h1>Ugly City</h1>
       <p>
-        Explore UglyDex 2.0 with your live collection. Only this admin browser
-        sees the preview. Claims, trades and account changes are real.
+        Ugly City is live. You can switch this admin browser to the classic
+        layout for eight hours. Claims, trades and account changes are real.
       </p>
       <form method="post" action="/api/admin/city">
         <button
@@ -24,7 +24,7 @@ export default async function City() {
           name="mode"
           value={active ? 'off' : 'on'}
         >
-          {active ? 'Exit preview' : 'Enter Ugly City →'}
+          {active ? 'Use classic layout' : 'Enter Ugly City →'}
         </button>
       </form>
       {active && (

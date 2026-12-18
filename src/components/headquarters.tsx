@@ -1,5 +1,5 @@
 import { Wardrobe } from './city/wardrobe';
-import { cityPreview } from '@/server/city';
+import { cityEnabled } from '@/server/city';
 import { Suspense, cache } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -114,7 +114,7 @@ export async function Hero({ id }: { id: string }) {
   ]);
   const avatar = await collectorAvatar(id, c.avatar),
     card = collectorCardPresentation(c, publicCollectorName(c), avatar, d, p);
-  const city = await cityPreview();
+  const city = await cityEnabled();
   const honours = p?.cards
     .filter((card) => card.unlocked && card.badge.status === 'earned')
     .sort(

@@ -638,12 +638,79 @@ try {
       .getSetCookie()
       .find((v) => v.startsWith('uglydex_session='))!
       .split(';')[0];
-    const forged = { Cookie: activeCookie + '; uglydex_city_preview=on' };
+    const forged = { Cookie: activeCookie + '; uglydex_city_preview=classic' };
+    const holderHtml = await (
+      await fetch(base + '/collection', { headers: forged })
+    ).text();
     check(
-      !(
-        await (await fetch(base + '/collection', { headers: forged })).text()
-      ).includes('class="uc-bar"'),
-      'non-admin cannot unlock city with cookie',
+      holderHtml.includes('class="uc-bar"') &&
+        !holderHtml.includes('ADMIN PREVIEW'),
+      'ordinary holder sees city without admin controls',
+    );
+    if (process.argv.includes('--city')) {
+      const { chromium } = await import('@playwright/test');
+      const browser = await chromium.launch({ headless: true });
+      try {
+        for (const member of [false, true]) {
+          const context = await browser.newContext({
+            viewport: { width: 390, height: 844 },
+          });
+          if (member)
+            await context.addCookies([
+              {
+                name: 'uglydex_session',
+                value: activeCookie.split('=')[1],
+                url: base,
+              },
+            ]);
+          const page = await context.newPage();
+          page.setDefaultTimeout(7000);
+          await page.goto(base + (member ? '/collection' : '/'), {
+            waitUntil: 'domcontentloaded',
+          });
+          const bar = page.locator('.uc-bar');
+          await bar.waitFor();
+          await page.waitForFunction(() =>
+            document
+              .querySelector<HTMLElement>('.uc')
+              ?.style.getPropertyValue('--sky-offset'),
+          );
+          check(
+            (await bar.locator('a[href="/connect"]').count()) ===
+              (member ? 0 : 1),
+            'sign in only for guests',
+          );
+          for (const name of member
+            ? ['My Dex', 'Explore', 'City', 'Studio', 'Account']
+            : ['Explore', 'City']) {
+            console.log('city menu', member, name);
+            await bar.getByRole('button', { name, exact: true }).click();
+            await bar.locator('.uc-list').waitFor();
+            check(
+              !(await bar.locator('a[href^="/admin"]').count()),
+              'no admin navigation for ' + name,
+            );
+            await page.keyboard.press('Escape');
+            await bar.locator('.uc-list').waitFor({ state: 'hidden' });
+          }
+          check(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+            'public city fits mobile',
+          );
+          await context.close();
+        }
+      } finally {
+        await browser.close();
+      }
+    }
+    const guestHtml = await (await fetch(base + '/')).text();
+    check(
+      guestHtml.includes('class="uc-bar"') &&
+        guestHtml.includes('href="/connect"') &&
+        !guestHtml.includes('href="/admin/portal"'),
+      'public city landing includes sign in',
     );
     check(
       (
@@ -914,7 +981,6 @@ try {
             value: activeCookie.split('=')[1],
             url: base,
           },
-          { name: 'uglydex_city_preview', value: 'on', url: base },
         ]);
         const page = await context.newPage();
         page.setDefaultTimeout(6000);

@@ -4,7 +4,7 @@ import { artworkUrl } from '@/domain/artwork-delivery';
 import { charmBalance } from '@/server/drip-sync';
 import { db } from '@/server/db';
 import { currentSession } from '@/server/auth';
-import { notFound } from 'next/navigation';
+import { adminActor } from '@/server/admin';
 export async function CityLayout({
   children,
   slug,
@@ -16,21 +16,37 @@ export async function CityLayout({
   claim: boolean;
   arcade: boolean;
 }) {
-  const session = await currentSession();
-  if (!session) notFound();
+  const session = await currentSession().catch(() => null);
+  if (!session)
+    return (
+      <CityShell
+        signedIn={false}
+        admin={false}
+        avatar={null}
+        balance={null}
+        slug={null}
+        arcade={false}
+        claim={false}
+      >
+        {children}
+      </CityShell>
+    );
   const id = session.collectorId;
-  const profile = await db().collector.findUniqueOrThrow({
+  const profile = await db().collector.findUnique({
     where: { id },
     select: { avatar: true, discordTrackingConsent: true },
   });
-  const [avatar, points] = await Promise.all([
-    collectorAvatar(id, profile.avatar),
-    claim && profile.discordTrackingConsent
+  const [admin, avatar, points] = await Promise.all([
+    adminActor().catch(() => null),
+    profile ? collectorAvatar(id, profile.avatar).catch(() => null) : null,
+    claim && profile?.discordTrackingConsent
       ? charmBalance(id, false).catch(() => null)
       : null,
   ]);
   return (
     <CityShell
+      signedIn
+      admin={Boolean(admin)}
       slug={slug}
       arcade={arcade}
       claim={claim}

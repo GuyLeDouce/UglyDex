@@ -6,6 +6,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './city.css';
 
 const districts = [
+  ['/connect', 'Sign in', 'arrival'],
+  ['/onboarding', 'Welcome', 'arrival'],
+  ['/privacy', 'Privacy', 'info'],
+  ['/terms', 'Terms', 'info'],
   ['/admin/city/arrival', 'Arrival', 'arrival'],
   ['/admin/portal', 'Portal Exchange', 'portal'],
   ['/admin/headquarters', 'Headquarters', 'home'],
@@ -33,6 +37,8 @@ const districts = [
 ];
 type Item = [string, string];
 export function CityShell({
+  signedIn,
+  admin,
   children,
   slug,
   avatar,
@@ -40,6 +46,8 @@ export function CityShell({
   arcade,
   claim,
 }: {
+  signedIn: boolean;
+  admin: boolean;
   children: ReactNode;
   slug: string | null;
   avatar: string | null;
@@ -50,11 +58,13 @@ export function CityShell({
   const path = usePathname();
   const [, label, zone] =
     path === '/'
-      ? ['', 'Headquarters', 'home']
+      ? signedIn
+        ? ['', 'Headquarters', 'home']
+        : ['', 'Arrival', 'arrival']
       : (districts.find(([prefix]) => path.startsWith(prefix)) ?? [
           '',
-          'Admin',
-          'admin',
+          path.startsWith('/admin') && admin ? 'Admin' : 'UglyDex',
+          path.startsWith('/admin') && admin ? 'admin' : 'info',
         ]);
   const [menu, setMenu] = useState('');
   const header = useRef<HTMLElement>(null);
@@ -123,11 +133,6 @@ export function CityShell({
           ))}
           {name === 'Account' && (
             <>
-              <form action="/api/admin/city" method="post">
-                <button name="mode" value="off">
-                  Exit preview
-                </button>
-              </form>
               <form action="/api/auth/logout" method="post">
                 <button>Sign out</button>
               </form>
@@ -159,74 +164,92 @@ export function CityShell({
           />
         </Link>
         <nav aria-label="Ugly City" className="uc-nav">
-          {group('My Dex', [
-            ['/', 'Headquarters'],
-            ['/collection', 'My collection'],
-            ['/collection/dex', 'Field Guide'],
-            ['/collection/traits', 'Trait Dex'],
-            ['/collection/sets', 'Sets'],
-            ['/me/achievements', 'Achievements'],
-            ['/me', 'Progress'],
-            ['/me/activity', 'Survival & Duels'],
-          ])}
+          {signedIn ? (
+            group('My Dex', [
+              ['/', 'Headquarters'],
+              ['/collection', 'My collection'],
+              ['/collection/dex', 'Field Guide'],
+              ['/collection/traits', 'Trait Dex'],
+              ['/collection/sets', 'Sets'],
+              ['/me/achievements', 'Achievements'],
+              ['/me', 'Progress'],
+              ['/me/activity', 'Survival & Duels'],
+            ])
+          ) : (
+            <Link href="/">Home</Link>
+          )}
           {group('Explore', [
             ['/squigs', 'All Squigs'],
             ['/squigs/listings', 'Listed Squigs'],
             ['/editions', 'Customs'],
-            ['/admin/portal', 'Portal Exchange'],
+            ...(admin ? [['/admin/portal', 'Portal Exchange'] as Item] : []),
           ])}
           {group('City', [
             ['/thread', 'Community'],
             ['/collectors', 'Top collectors'],
-            ['/admin/city/arrival', 'Visitor landing'],
-            ['/admin/headquarters?view=first', 'One Squig preview'],
-            ['/admin/city', 'Preview controls'],
+            ...(admin
+              ? ([
+                  ['/admin/city/arrival', 'Visitor landing'],
+                  ['/admin/headquarters?view=first', 'One Squig preview'],
+                  ['/admin/city', 'Display settings'],
+                ] as Item[])
+              : []),
           ])}
           {arcade && <Link href="/arcade">Arcade</Link>}
-          {group('Studio', [
-            ['/settings/sharing', 'Share Studio'],
-            ['/settings/appearance', 'Collector card'],
-            ['/#wardrobe', 'Customise HQ'],
-          ])}
+          {signedIn &&
+            group('Studio', [
+              ['/settings/sharing', 'Share Studio'],
+              ['/settings/appearance', 'Collector card'],
+              ['/#wardrobe', 'Customise HQ'],
+            ])}
         </nav>
-        <Link
-          href={claim ? '/claim' : '/charm'}
-          className="uc-cash"
-          prefetch={false}
-        >
-          <Image
-            src="/claim/charm-coin.webp"
-            width={26}
-            height={26}
-            alt=""
-            unoptimized
-          />
-          {balance ?? '$CHARM'}
-        </Link>
-        {group(
-          'Account',
-          [
-            ...(slug ? [['/collector/' + slug, 'Public profile'] as Item] : []),
-            ['/settings/profile', 'Profile settings'],
-            ['/settings/wallets', 'Wallets'],
-            ['/charm', 'DRIP balance'],
-            ...(claim ? [['/claim', 'Claim $CHARM'] as Item] : []),
-            ['/admin', 'Admin'],
-          ],
-          avatar ? (
-            <Image
-              src={avatar}
-              width={40}
-              height={40}
-              alt="Account"
-              unoptimized
-            />
-          ) : undefined,
+        {signedIn ? (
+          <>
+            <Link
+              href={claim ? '/claim' : '/charm'}
+              className="uc-cash"
+              prefetch={false}
+            >
+              <Image
+                src="/claim/charm-coin.webp"
+                width={26}
+                height={26}
+                alt=""
+                unoptimized
+              />
+              {balance ?? '$CHARM'}
+            </Link>
+            {group(
+              'Account',
+              [
+                ...(slug
+                  ? [['/collector/' + slug, 'Public profile'] as Item]
+                  : []),
+                ['/settings/profile', 'Profile settings'],
+                ['/settings/wallets', 'Wallets'],
+                ['/charm', 'DRIP balance'],
+                ...(claim ? [['/claim', 'Claim $CHARM'] as Item] : []),
+                ...(admin ? [['/admin', 'Admin'] as Item] : []),
+              ],
+              avatar ? (
+                <Image
+                  src={avatar}
+                  width={40}
+                  height={40}
+                  alt="Account"
+                  unoptimized
+                />
+              ) : undefined,
+            )}
+          </>
+        ) : (
+          <Link className="uc-cash" href="/connect">
+            Sign in ↗
+          </Link>
         )}
       </header>
       <main id="main">
         <div className="uc-location">
-          <Link href="/admin/city">ADMIN PREVIEW</Link>
           <span>UGLY CITY　/　{label}</span>
         </div>
         {children}

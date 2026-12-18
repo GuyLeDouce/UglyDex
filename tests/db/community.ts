@@ -430,29 +430,26 @@ export async function communityTests(
       }
       check(
         await page
-          .locator('.brand-mark')
+          .locator('.uc-logo')
           .evaluate(
             (el) => getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)',
           ),
         'logo button has a transparent background',
       );
-      const mobile = width <= 1100;
-      const navigation = page.locator(
-        mobile ? '.mobile-menu > nav' : '.primary-nav',
-      );
-      const menu = page
-        .locator(mobile ? '.mobile-menu' : '.primary-nav .nav-group')
-        .first();
-      if (mobile) await page.locator('.mobile-menu > summary').click();
-      const uglyDex = navigation.locator('.nav-group').first();
-      await uglyDex.locator(':scope > summary').click();
+      const navigation = page.locator('.uc-bar');
+      const menu = navigation.getByRole('button', {
+        name: 'My Dex',
+        exact: true,
+      });
+      await menu.click();
+      const uglyDex = navigation.locator('.uc-list');
       for (const label of [
-        'Collection',
+        'My collection',
         'Achievements',
         'Progress',
-        '$CHARM',
-        'Community',
-        'My Collector Card',
+        'Field Guide',
+        'Trait Dex',
+        'Sets',
       ])
         check(
           await uglyDex
@@ -466,22 +463,24 @@ export async function communityTests(
         fullPage: false,
       });
       await uglyDex
-        .getByRole('link', { name: 'Collection', exact: true })
+        .getByRole('link', { name: 'My collection', exact: true })
         .click();
       await page.waitForURL('**/collection');
       check(
-        (await menu.getAttribute('open')) === null,
+        (await menu.getAttribute('aria-expanded')) === 'false',
         'navigation click closes the header menu',
       );
-      if (mobile) await page.locator('.mobile-menu > summary').click();
       await navigation
-        .getByRole('link', { name: 'Settings', exact: true })
+        .getByRole('button', { name: 'Account', exact: true })
+        .click();
+      await navigation
+        .getByRole('link', { name: 'Profile settings', exact: true })
         .click();
       await page.waitForURL('**/settings/profile');
-      await menu.locator(':scope > summary').click();
+      await menu.click();
       await page.keyboard.press('Escape');
       check(
-        (await menu.getAttribute('open')) === null,
+        (await menu.getAttribute('aria-expanded')) === 'false',
         'Escape closes the menu',
       );
     }
