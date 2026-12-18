@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   updateIdentity: vi.fn(),
   createSession: vi.fn(),
   updateCollector: vi.fn(),
+  createCollector: vi.fn(),
   setCookie: vi.fn(),
 }));
 vi.mock('next/headers', () => ({
@@ -30,6 +31,7 @@ vi.mock('@/server/db', () => {
     },
     collector: {
       updateMany: mocks.updateCollector,
+      create: mocks.createCollector,
       findUniqueOrThrow: async () => ({ slug: 'same-collector' }),
     },
     authSession: { create: mocks.createSession },
@@ -88,4 +90,31 @@ describe('returning Discord authentication', () => {
     ).rejects.toThrow('WALLET_REQUIRED');
     expect(mocks.createSession).not.toHaveBeenCalled();
   });
+});
+it('creates only a private profile on first Arcade OAuth sign-in', async () => {
+  mocks.identity.mockResolvedValue(null);
+  mocks.createCollector.mockResolvedValue({ id: 'fresh' });
+  await authenticateDiscord('123456789012345678', 'player', null, true);
+  expect(mocks.createCollector).toHaveBeenCalledWith({
+    data: expect.objectContaining({ isPublic: false }),
+  });
+  expect(mocks.createIdentity).toHaveBeenCalledWith({
+    data: expect.objectContaining({
+      collectorId: 'fresh',
+      provider: 'DISCORD',
+      authenticatedAt: expect.any(Date),
+    }),
+  });
+  expect(mocks.createSession).toHaveBeenCalledTimes(1);
+});
+it('never adopts a discovered Discord identity through Arcade sign-in', async () => {
+  mocks.identity.mockResolvedValue({
+    collectorId: 'existing',
+    authenticatedAt: null,
+  });
+  await expect(
+    authenticateDiscord('123456789012345678', 'player', null, true),
+  ).rejects.toThrow('WALLET_REQUIRED');
+  expect(mocks.createCollector).not.toHaveBeenCalled();
+  expect(mocks.createSession).not.toHaveBeenCalled();
 });

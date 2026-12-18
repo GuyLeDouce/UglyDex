@@ -91,6 +91,13 @@ function canonicalCard(record: (typeof snapshot.records)[number]) {
     : [];
 }
 const catalog = higherDeck(snapshot.records.flatMap(canonicalCard));
+// A small rotating sample of public specimens keeps guest downloads light.
+export function guestCards() {
+  const cards = catalog.sorted;
+  const step = Math.max(1, Math.floor(cards.length / 180));
+  const offset = randomInt(step);
+  return cards.filter((_, i) => i % step === offset);
+}
 function deckDigest(cards: HigherDeck['sorted']) {
   return sha(
     JSON.stringify(

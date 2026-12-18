@@ -353,11 +353,23 @@ export function HigherRecords({ view }: { view: HigherView }) {
   );
 }
 
+import { guestHigher } from '@/client/guest-arcade';
+export function GuestHigher(props: {
+  cards: HigherCard[];
+  settings: HigherView['settings'];
+}) {
+  const [game] = useState(() => guestHigher(props.cards, props.settings));
+  return (
+    <ArcadeHigher initial={game.initial} mode="practice" guest={game.play} />
+  );
+}
 export function ArcadeHigher({
+  guest,
   initial,
   mode,
 }: {
   initial: HigherView;
+  guest?: ReturnType<typeof guestHigher>['play'];
   mode: HigherMode;
 }) {
   const [view, setView] = useState(initial);
@@ -399,24 +411,28 @@ export function ArcadeHigher({
       if (command.action === 'predict') audio.play('predict');
     }
     try {
-      const response = await fetch(
-        '/api/arcade/higher?mode=' + mode,
-        command
-          ? {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(command),
-              cache: 'no-store',
-            }
-          : { cache: 'no-store' },
-      );
-      const payload = await response.json();
-      if (!response.ok) {
-        setNotice(payload.error ?? 'The action could not be confirmed.');
-        setStale(response.status >= 500 || response.status === 409);
-        return;
+      let next: HigherView;
+      if (guest) next = await guest(command);
+      else {
+        const response = await fetch(
+          '/api/arcade/higher?mode=' + mode,
+          command
+            ? {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(command),
+                cache: 'no-store',
+              }
+            : { cache: 'no-store' },
+        );
+        const payload = await response.json();
+        if (!response.ok) {
+          setNotice(payload.error ?? 'The action could not be confirmed.');
+          setStale(response.status >= 500 || response.status === 409);
+          return;
+        }
+        next = payload;
       }
-      const next: HigherView = payload;
       setView(next);
       setStale(false);
       if (command?.action === 'predict') {
@@ -785,7 +801,7 @@ export function ArcadeHigher({
         </p>
       </details>
       {round && <RoundLog round={round} key={round.id} />}
-      <HigherRecords view={view} />
+      {!guest && <HigherRecords view={view} />}
     </>
   );
 }

@@ -34,6 +34,7 @@ export default async function Page() {
   ]);
   const setupIssue =
     !exchange &&
+    !access.discordOnly &&
     (!access.practiceId || process.env.ARCADE_REAL_HOLDERS_ENABLED === '1')
       ? await cashierSetupIssue(access).catch(() => 'service' as const)
       : null;
@@ -49,7 +50,9 @@ export default async function Page() {
           <p>
             {arcadeCanUseRealCredits(access)
               ? 'Buy Real Credits with $CHARM or cash out to DRIP.'
-              : 'Set up Real Credits or check your Practice balance.'}
+              : access.discordOnly
+                ? 'Your Practice credits are shared across all four games. Real Credits require a verified Squig holding.'
+                : 'Set up Real Credits or check your Practice balance.'}
           </p>
         </div>
         <Image
@@ -59,6 +62,11 @@ export default async function Page() {
           alt=""
         />
       </section>
+      {access.discordOnly && (
+        <Link className="button" href="/">
+          Link your wallet on UglyDex →
+        </Link>
+      )}
       {exchange && <ArcadeMawExchange initial={exchange} />}
       {setupIssue && (
         <section className="panel">

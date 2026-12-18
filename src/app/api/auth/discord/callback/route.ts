@@ -132,7 +132,12 @@ export async function GET(request: Request) {
       .parse(await userResponse.json());
     stage = 'identity_and_session';
     try {
-      await authenticateDiscord(user.id, user.username, challenge.collectorId);
+      await authenticateDiscord(
+        user.id,
+        user.username,
+        challenge.collectorId,
+        binding.arcade === true,
+      );
     } catch (error) {
       if (error instanceof MergeConfirmationRequired)
         return Response.redirect(
@@ -148,7 +153,10 @@ export async function GET(request: Request) {
         true,
         new Date(challenge.expiresAt.getTime() - 5 * 60_000),
       );
-    const next = await nextAfterAuthentication(signedIn!.collectorId);
+    const next =
+      binding.arcade === true
+        ? '/arcade'
+        : await nextAfterAuthentication(signedIn!.collectorId);
     return Response.redirect(`${origin}${next}`, 303);
   } catch (error) {
     if (error instanceof Error && error.message === 'WALLET_REQUIRED')

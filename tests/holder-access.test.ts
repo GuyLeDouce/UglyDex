@@ -191,3 +191,22 @@ it('requires the holder Real Credits switch, an approved cap and the matching Di
   mocks.balances.mockResolvedValue([{ status: 'success', result: 0n }]);
   expect(await arcadeAccess()).toBeNull();
 });
+
+it('allows verified Discord players to rank without granting holder wallets', async () => {
+  vi.stubEnv('ARCADE_HOLDERS_ENABLED', '1');
+  vi.stubEnv('ARCADE_REAL_HOLDERS_ENABLED', '1');
+  vi.stubEnv('ARCADE_HOLDER_RESERVE_CHARM', '10000000');
+  mocks.wallets.mockResolvedValue([]);
+  mocks.identities.mockResolvedValue([{ externalId: discordId }]);
+  const player = await arcadeAccess();
+  expect(player?.practiceId).toMatch(/^w.{19}$/);
+  expect(player?.discordId).toBe('');
+  expect(arcadeCanUseRealCredits(player!)).toBe(false);
+  mocks.session.mockResolvedValue({
+    ...session,
+    credentialFingerprint: 'wrong',
+  });
+  expect(await arcadeAccess()).toBeNull();
+  mocks.session.mockResolvedValue(null);
+  expect(await arcadeAccess()).toBeNull();
+});

@@ -75,12 +75,16 @@ export function rankedArcadeWeek(practice: boolean, now: Date) {
 }
 
 export async function weeklyArcadeLeaderboards(
-  access: ArcadeAccess,
+  access: ArcadeAccess | null,
   mode: 'practice' | 'real',
   now = new Date(),
 ) {
   const practice = mode === 'practice';
-  const viewer = practice ? arcadePracticeOwner(access) : access.discordId;
+  const viewer = !access
+    ? ''
+    : practice
+      ? arcadePracticeOwner(access)
+      : access.discordId;
   const [result] = await db().$queryRaw<WeeklyLeaderboards[]>`
     ${rankedArcadeWeek(practice, now)}, names AS (
       SELECT c."displayName", c.slug, i."externalId",

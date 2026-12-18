@@ -406,6 +406,7 @@ export async function authenticateDiscord(
   id: string,
   username: string,
   collectorId: string | null,
+  arcadeSignup = false,
 ) {
   const activeSession = await currentSession();
   const result = await db().$transaction(async (tx) => {
@@ -468,6 +469,27 @@ export async function authenticateDiscord(
         });
       }
       return null;
+    }
+    // Only the Arcade OAuth challenge allows first-time Discord signup.
+    // Never adopt an inferred (unverified) identity or its wallets.
+    if (arcadeSignup && !collectorId && !identity && !activeSession) {
+      const player = await tx.collector.create({
+        data: {
+          slug: `collector-${randomUUID()}`,
+          claimedAt: new Date(),
+          isPublic: false,
+        },
+      });
+      await tx.externalIdentity.create({
+        data: {
+          provider: 'DISCORD',
+          externalId: id,
+          collectorId: player.id,
+          username,
+          authenticatedAt: new Date(),
+        },
+      });
+      return player.id;
     }
     if (!collectorId && !identity?.authenticatedAt)
       throw new Error('WALLET_REQUIRED');

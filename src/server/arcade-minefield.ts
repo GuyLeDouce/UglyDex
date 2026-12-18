@@ -83,6 +83,11 @@ const squigPool = new Map(
       .map((squig) => squig.tokenId),
   ]),
 );
+export function guestPool() {
+  return Object.fromEntries(
+    minefieldTiers.map((tier) => [tier, squigPool.get(tier)!]),
+  ) as import('@/client/guest-arcade').GuestPool;
+}
 type Start = Extract<MinefieldCommand, { action: 'start' }>;
 type Move = Exclude<MinefieldCommand, { action: 'start' }>;
 

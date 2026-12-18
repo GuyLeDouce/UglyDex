@@ -23,6 +23,7 @@ export type ArcadeAccess = {
   collectorId: string;
   discordId: string;
   practiceId?: string;
+  discordOnly?: boolean;
 };
 
 export const arcadePracticeOwner = (access: ArcadeAccess) =>
@@ -70,18 +71,24 @@ export async function arcadeAccess(): Promise<ArcadeAccess | null> {
   const admin = await arcadeAdminAccess();
   if (admin || process.env.ARCADE_HOLDERS_ENABLED !== '1') return admin;
   const holder = await currentSquigHolder();
-  if (!holder) return null;
+  // A verified Discord player without a holding gets only their own
+  // Practice key. Never pass a Discord wallet ID to the Real Credits APIs.
+  const player = holder ?? (await currentSession());
+  if (!player || (!holder && !(await verifiedArcadeDiscord(player))))
+    return null;
   // The w prefix keeps collector-scoped Practice keys separate from Discord IDs.
   const key = createHash('sha256')
-    .update(holder.collectorId)
+    .update(player.collectorId)
     .digest('base64url');
   const discordId =
+    holder &&
     process.env.ARCADE_REAL_HOLDERS_ENABLED === '1' &&
     holderReserveLimit() !== null
       ? await verifiedArcadeDiscord(holder)
       : '';
   return {
-    collectorId: holder.collectorId,
+    collectorId: player.collectorId,
+    ...(!holder && { discordOnly: true }),
     discordId,
     practiceId: 'w' + key.slice(0, 19),
   };

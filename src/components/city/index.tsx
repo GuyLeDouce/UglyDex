@@ -25,7 +25,7 @@ export async function CityLayout({
         avatar={null}
         balance={null}
         slug={null}
-        arcade={false}
+        arcade={arcade}
         claim={false}
       >
         {children}

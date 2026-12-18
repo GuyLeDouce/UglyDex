@@ -3,7 +3,7 @@ import '../arcade.css';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { practiceGameState } from '@/domain/arcade-practice-ledger';
-import { requireArcade } from '@/server/arcade-page';
+import { arcadePlayer } from '@/server/arcade-page';
 import {
   openPracticeWallet,
   persistentPracticeEnabled,
@@ -30,7 +30,13 @@ export default async function Page({
     practice?: string;
   }>;
 }) {
-  const access = await requireArcade();
+  const access = await arcadePlayer();
+  if (!access)
+    return (
+      <div className="arcade-machine-room maw-room" data-machine="maw">
+        <MawCabinet key="guest" />
+      </div>
+    );
   const { rehearsal, nudge, cascade, charm, practice } = await searchParams;
   const cabinet = '/arcade/enter-the-maw';
   const practiceCabinet = cabinet + '?practice=1';

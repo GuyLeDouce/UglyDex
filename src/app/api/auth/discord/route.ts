@@ -35,7 +35,11 @@ export async function POST(request: Request) {
       data: {
         id: authHash(state),
         kind: 'discord',
-        message: JSON.stringify({ origin, trackingConsent }),
+        message: JSON.stringify({
+          origin,
+          trackingConsent,
+          arcade: form.get('destination') === 'arcade',
+        }),
         subject: verifier,
         collectorId: session?.collectorId,
         expiresAt: new Date(Date.now() + 5 * 60000),

@@ -11,9 +11,13 @@ const number = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 3 });
 export function ArcadeShell({
   children,
   initial,
+  guest = false,
+  practiceOnly = false,
 }: {
   children: ReactNode;
   initial: Reading;
+  guest?: boolean;
+  practiceOnly?: boolean;
 }) {
   const [reading, setReading] = useState<Reading | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -44,8 +48,16 @@ export function ArcadeShell({
             aria-live="polite"
             aria-atomic="true"
           >
-            <span>{mode === 'real' ? 'Real Credits' : 'Practice'}</span>
-            <strong>{balance === null ? '—' : number.format(balance)}</strong>
+            <span>
+              {guest ? 'Guest' : mode === 'real' ? 'Real Credits' : 'Practice'}
+            </span>
+            <strong>
+              {guest && balance === null
+                ? 'Free play'
+                : balance === null
+                  ? '—'
+                  : number.format(balance)}
+            </strong>
           </div>
           <button
             type="button"
@@ -63,20 +75,24 @@ export function ArcadeShell({
               if ((event.target as Element).closest('a')) setMenuOpen(false);
             }}
           >
-            <Link
-              href="/arcade/wallet"
-              prefetch={false}
-              aria-current={path === '/arcade/wallet' ? 'page' : undefined}
-            >
-              Cashier
-            </Link>
-            <Link
-              href="/arcade/records"
-              prefetch={false}
-              aria-current={path === '/arcade/records' ? 'page' : undefined}
-            >
-              Records
-            </Link>
+            {!guest && (
+              <>
+                <Link
+                  href="/arcade/wallet"
+                  prefetch={false}
+                  aria-current={path === '/arcade/wallet' ? 'page' : undefined}
+                >
+                  {practiceOnly ? 'Practice wallet' : 'Cashier'}
+                </Link>
+                <Link
+                  href="/arcade/records"
+                  prefetch={false}
+                  aria-current={path === '/arcade/records' ? 'page' : undefined}
+                >
+                  Records
+                </Link>
+              </>
+            )}
             <Link
               href={
                 '/arcade/leaderboards' +
@@ -96,12 +112,56 @@ export function ArcadeShell({
             >
               Help
             </Link>
-            <ArcadeSoundMenu />
+            {!guest && <ArcadeSoundMenu />}
             <Link href="/">
               UglyDex <span aria-hidden="true">↗</span>
             </Link>
           </div>
         </nav>
+        {practiceOnly && path === '/arcade' && (
+          <div className="guest-invite">
+            <div>
+              <p>
+                Discord connected. Your Practice scores count toward the weekly
+                leaderboards.
+              </p>
+              <Link href="/">Link your Squig wallet →</Link>
+            </div>
+          </div>
+        )}
+        {guest && (
+          <details
+            key={path}
+            className="guest-invite"
+            open={path === '/arcade' || path === '/arcade/leaderboards'}
+          >
+            <summary>
+              Guest scores aren’t saved · <b>Join &amp; log in</b>
+            </summary>
+            <div>
+              <p>
+                <a
+                  href="https://squigs.io/discord"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Join the Squigs Discord
+                </a>{' '}
+                and claim free $CHARM there. Need help? Tag{' '}
+                <strong>@guyledouce</strong>.
+              </p>
+              <p>
+                Log in to UglyDex with Discord before you play to save scores
+                and compete on the weekly Practice leaderboards. No wallet
+                needed.
+              </p>
+              <form action="/api/auth/discord" method="post">
+                <input type="hidden" name="destination" value="arcade" />
+                <button type="submit">Log in with Discord</button>
+              </form>
+            </div>
+          </details>
+        )}
         <div className="arcade-interior">{children}</div>
       </div>
     </Counter.Provider>

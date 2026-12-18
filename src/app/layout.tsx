@@ -20,7 +20,7 @@ import './interactive-card.css';
 import './trophy-cards.css';
 import { currentSession } from '@/server/auth';
 import { db } from '@/server/db';
-import { arcadeAccess } from '@/server/arcade-bridge';
+
 import { claimPortalViewer } from '@/server/claim-portal';
 import { SiteHeader } from '@/components/site-header';
 const montserrat = Montserrat({
@@ -66,14 +66,10 @@ export default async function RootLayout({
       isPublic = profile?.isPublic ?? false;
     }
   } catch {}
-  const [arcade, claimPortal] = await Promise.all([
-    arcadeAccess()
-      .then(Boolean)
-      .catch(() => false),
-    claimPortalViewer()
-      .then(Boolean)
-      .catch(() => false),
-  ]);
+  const arcade = true;
+  const claimPortal = await claimPortalViewer()
+    .then(Boolean)
+    .catch(() => false);
   return (
     <html lang="en" className={`${montserrat.variable} ${lilitaOne.variable}`}>
       <body>

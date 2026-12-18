@@ -1,7 +1,7 @@
 import './lobby.css';
 import Image from 'next/image';
 import Link from 'next/link';
-import { requireArcade } from '@/server/arcade-page';
+import { arcadePlayer } from '@/server/arcade-page';
 import { mawPilotView } from '@/server/arcade-maw-pilot';
 import { quizCreditsReserve } from '@/server/insquigniation-credits';
 import { readHigherSettings } from '@/server/arcade-higher';
@@ -49,14 +49,14 @@ const machines = [
 ] as const;
 
 export default async function ArcadePage() {
-  const access = await requireArcade();
+  const access = await arcadePlayer();
   const [wallet, minefield, higher, practiceWallet] = await Promise.all([
-    mawPilotView(access).catch(() => null),
+    access ? mawPilotView(access).catch(() => null) : null,
     readMinefieldSettings().catch(() => null),
     readHigherSettings().catch(() => null),
-    practiceWalletView(access).catch(() => null),
+    access ? practiceWalletView(access).catch(() => null) : null,
   ]);
-  const practice = persistentPracticeEnabled();
+  const practice = !access || persistentPracticeEnabled();
   const availability = {
     insquigniation: {
       real: !!wallet && quizCreditsReserve() !== null,
@@ -149,9 +149,13 @@ export default async function ArcadePage() {
                       <Link
                         href={href + '?practice=1'}
                         prefetch={false}
-                        aria-label={'Play ' + machine.name + ' in Practice'}
+                        aria-label={
+                          'Play ' +
+                          machine.name +
+                          (access ? ' in Practice' : ' as guest')
+                        }
                       >
-                        Practice
+                        {access ? 'Practice' : 'Play free'}
                       </Link>
                     )}
                     {modes.real && (

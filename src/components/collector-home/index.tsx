@@ -81,15 +81,15 @@ async function Credits({ id }: { id: string }) {
       ? await mawPilotView(access).catch(() => null)
       : null;
   return (
-    <Link href={access ? '/arcade' : '/settings/wallets'} prefetch={false}>
+    <Link href="/arcade" prefetch={false}>
       <small>Ugly Arcade</small>
       <strong>
         {wallet
           ? format.format(wallet.balanceUnits / 100) + ' credits'
-          : 'Real credits unavailable'}
+          : 'Play for free'}
       </strong>
       <span>Practice credits are separate.</span>
-      <b>{access ? 'Enter Arcade' : 'Check access'} →</b>
+      <b>{access ? 'Enter Arcade' : 'Play as guest'} →</b>
     </Link>
   );
 }
@@ -206,11 +206,7 @@ export async function Explore({
   return (
     <section>
       <h2>Explore Ugly Labs</h2>
-      <Link
-        className="ug-lobby"
-        href={canPlay ? '/arcade' : '/settings/wallets'}
-        prefetch={false}
-      >
+      <Link className="ug-lobby" href="/arcade" prefetch={false}>
         <Image
           src="/arcade/minefield/portal-hunt-collection.webp"
           alt=""
@@ -219,9 +215,7 @@ export async function Explore({
         />
         <strong>Ugly Arcade →</strong>
         <span>
-          {canPlay
-            ? 'Play Squig Portal Hunt and more'
-            : 'Check wallet access to play'}
+          {canPlay ? 'Play Squig Portal Hunt and more' : 'Play free as a guest'}
         </span>
       </Link>
       <div className="ug-links">

@@ -58,6 +58,9 @@ export async function VisitorHome() {
             <Link className="button primary" href="/squigs">
               Explore the Squigs <span aria-hidden>↗</span>
             </Link>
+            <Link className="button" href="/arcade">
+              Play Ugly Arcade
+            </Link>
             <Link className="text-link" href="/connect">
               Connect your wallet
             </Link>

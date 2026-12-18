@@ -4,10 +4,14 @@ import './portal-hunt.css';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArcadeCreditReading } from '@/components/arcade-runtime';
-import { ArcadeMinefield } from '@/components/arcade-minefield';
-import { requireArcade } from '@/server/arcade-page';
+import { ArcadeMinefield, GuestHunt } from '@/components/arcade-minefield';
+import { arcadePlayer } from '@/server/arcade-page';
 import { openPracticeWallet } from '@/server/arcade-practice-bank';
-import { minefieldView } from '@/server/arcade-minefield';
+import {
+  guestPool,
+  readMinefieldSettings,
+  minefieldView,
+} from '@/server/arcade-minefield';
 
 export const metadata: Metadata = { title: 'Squig Portal Hunt — UglyDex' };
 
@@ -16,7 +20,27 @@ export default async function SquigPortalHuntPage({
 }: {
   searchParams: Promise<{ practice?: string }>;
 }) {
-  const access = await requireArcade();
+  const access = await arcadePlayer();
+  if (!access) {
+    const config = await readMinefieldSettings().catch(() => null);
+    return (
+      <div
+        className="minefield arcade-world arcade-machine-room"
+        data-machine="portal"
+      >
+        <header className="mine-header">
+          <div>
+            <h1>Squig Portal Hunt</h1>
+          </div>
+        </header>
+        {config?.enabled && config.practice ? (
+          <GuestHunt pool={guestPool()} settings={config} />
+        ) : (
+          <p role="status">Practice is temporarily unavailable.</p>
+        )}
+      </div>
+    );
+  }
   const mode =
     !arcadeCanUseRealCredits(access) || (await searchParams).practice === '1'
       ? 'practice'

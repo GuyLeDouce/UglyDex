@@ -55,11 +55,24 @@ async function request(
   return payload;
 }
 
+import { guestQuiz } from '@/client/guest-arcade';
+export function GuestQuiz() {
+  const [game] = useState(guestQuiz);
+  return (
+    <InsquigniationCredits
+      mode="practice"
+      initial={game.initial}
+      guest={game.play}
+    />
+  );
+}
 export function InsquigniationCredits({
+  guest,
   initial,
   mode = 'real',
 }: {
   initial: QuizCreditView;
+  guest?: ReturnType<typeof guestQuiz>['play'];
   mode?: 'practice' | 'real';
 }) {
   const walletName = mode === 'practice' ? 'Practice Credits' : 'Real Credits';
@@ -105,7 +118,7 @@ export function InsquigniationCredits({
         } catch {}
       }
       try {
-        const result = await request(mode, command);
+        const result = await (guest ? guest(command) : request(mode, command));
         setView(result);
         if (
           command?.action === 'answer' &&
@@ -122,7 +135,7 @@ export function InsquigniationCredits({
         );
         if (command) {
           try {
-            setView(await request(mode));
+            setView(await (guest ? guest() : request(mode)));
             setBlocked(false);
           } catch {
             setBlocked(true);
@@ -133,7 +146,7 @@ export function InsquigniationCredits({
         setBusy(false);
       }
     },
-    [mode],
+    [mode, guest],
   );
 
   const answer = useCallback(

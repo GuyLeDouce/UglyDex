@@ -2,13 +2,16 @@ import { arcadeCanUseRealCredits } from '@/server/arcade-bridge';
 import '../arcade.css';
 import './quiz.css';
 import Link from 'next/link';
-import { InsquigniationCredits } from '@/components/insquigniation-credits';
+import {
+  InsquigniationCredits,
+  GuestQuiz,
+} from '@/components/insquigniation-credits';
 import {
   quizCreditsReserve,
   quizCreditsView,
   quizPracticeView,
 } from '@/server/insquigniation-credits';
-import { requireArcade } from '@/server/arcade-page';
+import { arcadePlayer } from '@/server/arcade-page';
 import { ArcadeCreditReading } from '@/components/arcade-runtime';
 import { openPracticeWallet } from '@/server/arcade-practice-bank';
 export const dynamic = 'force-dynamic';
@@ -17,7 +20,19 @@ export default async function Page({
 }: {
   searchParams: Promise<{ practice?: string }>;
 }) {
-  const access = await requireArcade();
+  const access = await arcadePlayer();
+  if (!access)
+    return (
+      <div
+        className="arcade-world arcade-machine-room"
+        data-machine="broadcast"
+      >
+        <section className="arcade-hero">
+          <h1>InSquigniation</h1>
+        </section>
+        <GuestQuiz />
+      </div>
+    );
   const { practice } = await searchParams;
   const credits = !arcadeCanUseRealCredits(access)
     ? null

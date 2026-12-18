@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Page from '@/app/arcade/enter-the-maw/page';
 
 const mocks = vi.hoisted(() => ({
-  requireArcade: vi.fn(),
+  arcadePlayer: vi.fn(),
   enabled: vi.fn(),
   persistent: vi.fn(),
   openPracticeWallet: vi.fn(),
@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
-vi.mock('@/server/arcade-page', () => ({ requireArcade: mocks.requireArcade }));
+vi.mock('@/server/arcade-page', () => ({ arcadePlayer: mocks.arcadePlayer }));
 vi.mock('@/server/arcade-practice-bank', () => ({
   persistentPracticeEnabled: mocks.persistent,
   openPracticeWallet: mocks.openPracticeWallet,
@@ -39,7 +39,7 @@ const render = async (params: Record<string, string> = {}) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.requireArcade.mockResolvedValue({
+  mocks.arcadePlayer.mockResolvedValue({
     collectorId: 'owner',
     discordId: 'owner',
   });
@@ -116,8 +116,14 @@ describe('Enter the Maw admin modes', () => {
   });
 
   it('requires Arcade admin access before looking up a wallet', async () => {
-    mocks.requireArcade.mockRejectedValueOnce(new Error('Not found'));
+    mocks.arcadePlayer.mockRejectedValueOnce(new Error('Not found'));
     await expect(render()).rejects.toThrow('Not found');
     expect(mocks.wallet).not.toHaveBeenCalled();
   });
+});
+it('mounts guest play without accessing a persistent balance', async () => {
+  mocks.arcadePlayer.mockResolvedValue(null);
+  expect(await render({ charm: '1' })).toContain('data-cabinet="practice"');
+  expect(mocks.wallet).not.toHaveBeenCalled();
+  expect(mocks.openPracticeWallet).not.toHaveBeenCalled();
 });

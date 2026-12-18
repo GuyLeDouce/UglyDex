@@ -267,11 +267,23 @@ export function MinefieldRecords({ view }: { view: MinefieldView }) {
   );
 }
 
+import { guestHunt, type GuestPool } from '@/client/guest-arcade';
+export function GuestHunt(props: {
+  pool: GuestPool;
+  settings: MinefieldView['settings'];
+}) {
+  const [game] = useState(() => guestHunt(props.pool, props.settings));
+  return (
+    <ArcadeMinefield initial={game.initial} mode="practice" guest={game.play} />
+  );
+}
 export function ArcadeMinefield({
+  guest,
   initial,
   mode,
 }: {
   initial: MinefieldView;
+  guest?: ReturnType<typeof guestHunt>['play'];
   mode: MinefieldMode;
 }) {
   const [view, setView] = useState(initial);
@@ -348,21 +360,25 @@ export function ArcadeMinefield({
     setNotice('');
     setProofResult('');
     try {
-      const response = await fetch(api + '?mode=' + mode, {
-        cache: 'no-store',
-        ...(command && {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(command),
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        setStale(true);
-        setNotice(result.error ?? 'Could not confirm the action.');
-        return;
+      let snapshot: MinefieldView;
+      if (guest) snapshot = await guest(command);
+      else {
+        const response = await fetch(api + '?mode=' + mode, {
+          cache: 'no-store',
+          ...(command && {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(command),
+          }),
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          setStale(true);
+          setNotice(result.error ?? 'Could not confirm the action.');
+          return;
+        }
+        snapshot = result;
       }
-      const snapshot: MinefieldView = result;
       setView(snapshot);
       setStale(false);
       if (!command) return;
@@ -802,7 +818,7 @@ export function ArcadeMinefield({
           </div>
         )}
       </details>
-      <MinefieldRecords view={view} />
+      {!guest && <MinefieldRecords view={view} />}
     </>
   );
 }

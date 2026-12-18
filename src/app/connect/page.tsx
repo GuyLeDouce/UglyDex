@@ -13,7 +13,12 @@ export default async function ConnectPage({
   const session = await currentSession();
   if (session && !error) {
     const state = await onboardingState(session.collectorId);
-    redirect(state.step === 'COMPLETE' ? '/' : '/onboarding');
+    redirect(
+      state.step === 'COMPLETE' ||
+        (state.discordVerified && !state.walletVerified)
+        ? '/'
+        : '/onboarding',
+    );
   }
   const seconds =
     retryAfter && /^\d{1,5}$/.test(retryAfter) ? Number(retryAfter) : 0;
@@ -44,8 +49,9 @@ export default async function ConnectPage({
           }
         />
         <small>
-          Use Discord sign-in once you’ve linked Discord to your collector
-          profile.
+          New Arcade player?{' '}
+          <a href="/arcade">Play free or sign up with Discord</a> without a
+          wallet.
         </small>
       </div>
       <div className="connect-art">

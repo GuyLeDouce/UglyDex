@@ -5,7 +5,7 @@ import {
   weeklyArcadeLeaderboards,
   personalArcadePrizes,
 } from '@/server/arcade-leaderboards';
-import { requireArcade } from '@/server/arcade-page';
+import { arcadePlayer } from '@/server/arcade-page';
 
 const number = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 3 });
 const resetDate = new Intl.DateTimeFormat('en-CA', {
@@ -53,10 +53,12 @@ export default async function ArcadeLeaderboardsPage({
 }: {
   searchParams: Promise<{ practice?: string }>;
 }) {
-  const access = await requireArcade();
-  const realAvailable = arcadeCanUseRealCredits(access);
+  const access = await arcadePlayer();
+  const realAvailable = !!access && arcadeCanUseRealCredits(access);
   const practice = !realAvailable || (await searchParams).practice === '1';
-  const prizes = await personalArcadePrizes(access, practice).catch(() => null);
+  const prizes = access
+    ? await personalArcadePrizes(access, practice).catch(() => null)
+    : [];
   const board = await weeklyArcadeLeaderboards(
     access,
     practice ? 'practice' : 'real',

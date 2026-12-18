@@ -573,7 +573,7 @@ body > #main:has(> .ugly-arcade) {
     --side: clamp(6px, 2vw, 14px);
     padding-bottom: env(safe-area-inset-bottom);
   }
-  .arcade-concourse:has(+ .arcade-interior .arcade-machine-room) {
+  .arcade-concourse:has(~ .arcade-interior .arcade-machine-room) {
     min-height: 48px;
     flex-wrap: wrap;
     align-items: center;
@@ -668,7 +668,7 @@ body > #main:has(> .ugly-arcade) {
 }
 
 @media (max-width: 960px) and (max-height: 500px) and (orientation: landscape) {
-  .arcade-concourse:has(+ .arcade-interior .arcade-machine-room) {
+  .arcade-concourse:has(~ .arcade-interior .arcade-machine-room) {
     position: relative;
   }
   .ugly-arcade
@@ -682,5 +682,67 @@ body > #main:has(> .ugly-arcade) {
     h1 {
       font-size: 1.25rem;
     }
+  }
+}
+.guest-invite {
+  color: #fff4ff;
+  background: #20132e;
+  border-bottom: 1px solid #854985;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.guest-invite summary {
+  padding: 0.52rem var(--side);
+  cursor: pointer;
+  text-align: center;
+  font-weight: 700;
+}
+.guest-invite summary b,
+.guest-invite a {
+  color: #78f5ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guest-invite summary b {
+  display: inline-block;
+  margin-left: 0.45rem;
+}
+.guest-invite > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1.3rem;
+  max-width: 1180px;
+  margin: auto;
+  padding: 0.35rem var(--side) 1rem;
+}
+.guest-invite p {
+  flex: 1 1 18rem;
+  margin: 0;
+  color: #f3e9ff;
+}
+.guest-invite strong {
+  color: #ffcd63;
+}
+.guest-invite button {
+  display: block;
+  background: #5865f2;
+  color: white;
+  padding: 0.8rem 1rem;
+  border-radius: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1px solid #ababff;
+}
+@media (max-width: 700px) {
+  .guest-invite > div {
+    gap: 0.6rem;
+  }
+  .guest-invite summary {
+    font-size: 0.78rem;
+  }
+  .guest-invite > div p {
+    flex-basis: 100%;
   }
 }

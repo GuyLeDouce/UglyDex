@@ -4,10 +4,14 @@ import './higher.css';
 import Link from 'next/link';
 import { ArcadeCreditReading } from '@/components/arcade-runtime';
 import type { Metadata } from 'next';
-import { ArcadeHigher } from '@/components/arcade-higher';
-import { requireArcade } from '@/server/arcade-page';
+import { ArcadeHigher, GuestHigher } from '@/components/arcade-higher';
+import { arcadePlayer } from '@/server/arcade-page';
 import { openPracticeWallet } from '@/server/arcade-practice-bank';
-import { higherView, readHigherSettings } from '@/server/arcade-higher';
+import {
+  guestCards,
+  higherView,
+  readHigherSettings,
+} from '@/server/arcade-higher';
 
 export const metadata: Metadata = { title: 'Higher or Uglier — UglyDex' };
 
@@ -16,7 +20,27 @@ export default async function HigherPage({
 }: {
   searchParams: Promise<{ practice?: string; mode?: string }>;
 }) {
-  const access = await requireArcade();
+  const access = await arcadePlayer();
+  if (!access) {
+    const config = await readHigherSettings().catch(() => null);
+    return (
+      <div
+        className="higher arcade-world arcade-machine-room"
+        data-machine="specimen"
+      >
+        <header className="higher-header">
+          <div>
+            <h1>Higher or Uglier</h1>
+          </div>
+        </header>
+        {config?.enabled && config.practice ? (
+          <GuestHigher cards={guestCards()} settings={config} />
+        ) : (
+          <p role="status">Practice is temporarily unavailable.</p>
+        )}
+      </div>
+    );
+  }
   const [query, settings] = await Promise.all([
     searchParams,
     readHigherSettings().catch(() => null),

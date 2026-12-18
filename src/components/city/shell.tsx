@@ -109,6 +109,8 @@ export function CityShell({
       window.removeEventListener('scroll', move);
     };
   }, [path]);
+  // The Arcade supplies its own sticky controls and exit link.
+  if (zone === 'arcade') return <main id="main">{children}</main>;
   const group = (name: string, items: Item[], icon?: ReactNode) => (
     <div className="uc-group">
       <button

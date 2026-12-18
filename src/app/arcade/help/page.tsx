@@ -1,9 +1,9 @@
 import { arcadeCanUseRealCredits } from '@/server/arcade-bridge';
 import Link from 'next/link';
-import { requireArcade } from '@/server/arcade-page';
+import { arcadePlayer } from '@/server/arcade-page';
 
 export default async function ArcadeHelpPage() {
-  const access = await requireArcade();
+  const access = await arcadePlayer();
   return (
     <div className="arcade-world arcade-station" data-machine="records">
       <section className="arcade-station-sign">
@@ -14,12 +14,18 @@ export default async function ArcadeHelpPage() {
       </section>
       <section className="arcade-records-terminal">
         <h2>Choose your credits</h2>
+        {!access && (
+          <p>
+            Guest credits reset whenever you leave a machine. Only signed-in
+            rounds count towards weekly prizes.
+          </p>
+        )}
         <p>
           Practice uses a separate balance. You start with 1,000 Practice
           Credits and it replenishes to 1,000 when the balance drops below 10.
           Practice Credits cannot be exchanged.
         </p>
-        {arcadeCanUseRealCredits(access) && (
+        {access && arcadeCanUseRealCredits(access) && (
           <p>
             Real Credits use your Arcade wallet. You can exchange whole Credits
             and $CHARM at the <Link href="/arcade/wallet">cashier</Link>. Both
