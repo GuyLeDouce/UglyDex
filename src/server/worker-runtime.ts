@@ -227,7 +227,14 @@ export async function runWorker(
     max: 1,
     connectionTimeoutMillis: 5000,
   });
-  pool.on('error', shutdown);
+  // Losing the lock connection must stop the task, but a clean exit
+  // leaves ON_FAILURE supervisors believing the worker finished normally.
+  let disconnected = false;
+  const disconnect = () => {
+    if (!stop.signal.aborted) disconnected = true;
+    shutdown();
+  };
+  pool.on('error', disconnect);
   const key = { service, instanceId };
   let state = 'STARTING',
     mode: WorkerMode = 'DISABLED',
@@ -263,7 +270,7 @@ export async function runWorker(
     where: { lastHeartbeat: { lt: new Date(Date.now() - 7 * 86400000) } },
   });
   const timer = setInterval(() => {
-    void heartbeat().catch(() => stop.abort());
+    void heartbeat().catch(disconnect);
   }, 15000);
   timer.unref();
   try {
@@ -278,7 +285,7 @@ export async function runWorker(
       await heartbeat();
       if (state === 'READY') {
         const client = await pool.connect();
-        client.on('error', shutdown);
+        client.on('error', disconnect);
         const started = Date.now();
         try {
           lockHeld = (
@@ -336,8 +343,10 @@ export async function runWorker(
           });
           if (options.once) process.exitCode = 1;
         } finally {
-          await client.query('SELECT pg_advisory_unlock_all()').catch(shutdown);
-          client.removeListener('error', shutdown);
+          await client
+            .query('SELECT pg_advisory_unlock_all()')
+            .catch(disconnect);
+          client.removeListener('error', disconnect);
           client.release();
           lockHeld = false;
         }
@@ -365,4 +374,5 @@ export async function runWorker(
     process.removeListener('SIGTERM', shutdown);
     process.removeListener('SIGINT', shutdown);
   }
+  if (disconnected) throw new Error('WORKER_CONNECTION_LOST');
 }

@@ -392,7 +392,11 @@ export async function Journey({ id }: { id: string }) {
           ))}
         </ol>
       ) : (
-        <p>Your first recorded discovery or acquisition will appear here.</p>
+        <p>
+          {!d || !p
+            ? 'Checking your collector history…'
+            : 'Your first recorded discovery or acquisition will appear here.'}
+        </p>
       )}
     </section>
   );

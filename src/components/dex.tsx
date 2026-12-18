@@ -22,8 +22,8 @@ export function DexScore({ view }: { view: DexView }) {
         <p className="eyebrow">FIELD GUIDE MASTERY</p>
         <h2>Your field notes are updating.</h2>
         <p>
-          Confirmed history is being evaluated. Browse the catalog while your
-          collection worker catches up.
+          We’re checking your collection history. You can keep browsing while
+          your totals update.
         </p>
       </section>
     );

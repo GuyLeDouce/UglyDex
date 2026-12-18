@@ -102,7 +102,9 @@ export function TrophyAlbum({
         </label>
       </form>
       <p className="muted" role="status">
-        {filtered.length} of {cards.length} available cards
+        {pendingAchievements || pendingSets
+          ? 'Checking confirmed cards…'
+          : `${filtered.length} of ${cards.length} available cards`}
       </p>
       {pendingAchievements && (
         <p>
@@ -141,7 +143,7 @@ export function TrophyAlbum({
           </button>
         ))}
       </section>
-      {!filtered.length && (
+      {!filtered.length && !pendingAchievements && !pendingSets && (
         <p>
           {cards.length
             ? 'No cards match these filters.'

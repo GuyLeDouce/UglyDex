@@ -42,7 +42,9 @@ export default async function Page({
       </section>
       <p>
         {album.level !== null ? `Level ${album.level} · ${album.xp} XP · ` : ''}
-        {album.cards.length} available collector cards
+        {album.pendingAchievements || album.pendingSets
+          ? 'Updating your card total…'
+          : `${album.cards.length} available collector cards`}
       </p>
       <TrophyAlbum {...album} />
     </>
