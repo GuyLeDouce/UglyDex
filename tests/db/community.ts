@@ -169,9 +169,8 @@ export async function communityTests(
   for (let page = 2; page <= ranked.pages; page++)
     allRanked.push(...(await topCollectors(page)).collectors);
   check(
-    allRanked.some((c) => c.slug === unclaimed.slug && c.unclaimed) &&
-      ranked.unclaimed > 0,
-    'unclaimed wallets remain visible and are marked without login',
+    !allRanked.some((c) => c.slug === unclaimed.slug),
+    'unclaimed wallets stay off every leaderboard page',
   );
   const first = ranked.collectors.find((c) => c.slug === winner.slug)!;
   const second = ranked.collectors.find((c) => c.slug === tied.slug)!;

@@ -53,7 +53,8 @@ try {
     await import('../src/domain/dex');
   const { traitCatalog, collectionSets } =
     await import('../src/domain/dex-catalog');
-  const { topCollectors } = await import('../src/server/community');
+  const { topCollectors, headquartersStandings } =
+    await import('../src/server/community');
   const { dexView } = await import('../src/server/dex');
   const { SQUIGS_CONTRACT } = await import('../src/domain/validation');
   const historicalTotal = collectionSets.filter(
@@ -173,10 +174,60 @@ try {
   const view = await dexView(c.id, true),
     row = (await topCollectors()).collectors.find((r) => r.slug === c.slug);
   check(
-    view?.status === 'ready' &&
-      view.basis === 'wallet' &&
-      row?.overall === view.score.overall,
-    'unclaimed profile and leaderboard agree',
+    view?.status === 'ready' && view.basis === 'wallet' && row === undefined,
+    'unclaimed wallet retains its Field Guide without a rank',
+  );
+  const linked = await db().collectorWallet.create({
+    data: {
+      collectorId: c.id,
+      chainId: 1,
+      walletAddress: wallet,
+      source: 'test',
+      verifiedAt: new Date(),
+    },
+  });
+  await db().collector.update({
+    where: { id: c.id },
+    data: { claimedAt: new Date() },
+  });
+  await db().collectionSnapshot.create({
+    data: {
+      ruleset: R,
+      collectorId: c.id,
+      discovered: 400,
+      traits: traitCatalog.length,
+      historicalSets: historicalTotal,
+      currentSets: 0,
+      overall: 0,
+      currentTokenIds: [103],
+      discoveredTokenIds: [],
+      candidates: {},
+    },
+  });
+  await db().collectionJob.deleteMany({ where: { collectorId: c.id } });
+  const claimed = await topCollectors();
+  const rankFor = async (id: string) =>
+    (await headquartersStandings()).rows.find((r) => r.id === id)?.rank;
+  check(
+    claimed.collectors.find((r) => r.slug === c.slug)?.rank === 1 &&
+      (await rankFor(c.id)) === 1,
+    'claiming a wallet brings it into both rankings',
+  );
+  check(
+    claimed.collectors.find((r) => r.slug === rows[0].slug)?.rank ===
+      rows[0].rank! + 1,
+    'other collectors move down after a higher score becomes eligible',
+  );
+  await db().collectorWallet.update({
+    where: { id: linked.id },
+    data: { status: 'REVOKED', revokedAt: new Date() },
+  });
+  const removed = await topCollectors();
+  check(
+    (await rankFor(c.id)) === undefined &&
+      removed.collectors.find((r) => r.slug === rows[0].slug)?.rank ===
+        rows[0].rank,
+    'revoking the only linked wallet removes the rank and closes the gap',
   );
   console.log(
     JSON.stringify({ event: 'mastery.database_verified', assertions }),

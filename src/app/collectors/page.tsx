@@ -22,7 +22,7 @@ export default async function TopCollectors({
       <section className="empty-state">
         <h1>Top Collectors</h1>
         <Link href="/collectors/directory">
-          Browse all collectors and unclaimed holders →
+          Browse the collector directory →
         </Link>
         <p>The leaderboard is temporarily unavailable.</p>
       </section>
@@ -34,20 +34,14 @@ export default async function TopCollectors({
         <p className="eyebrow">THE FIELD GUIDE</p>
         <h1>Top Collectors</h1>
         <Link href="/collectors/directory">
-          Browse all collectors and unclaimed holders →
+          Browse the collector directory →
         </Link>
         <p>Ranked by overall Field Guide Mastery. Every discovery counts.</p>
         <small>
-          Public collectors and tracked wallets holding at least one Squig ·
-          Equal mastery shares a rank.
+          Claimed public profiles holding at least one Squig · Equal mastery
+          shares a rank.
         </small>
       </section>
-      <p>
-        Unclaimed wallets are included automatically and marked “Wallet not
-        claimed”. Their scores reflect tracked wallet holdings and history, not
-        verified personal attribution. Owners can turn public visibility off in
-        settings.
-      </p>
       {result.pending > 0 && (
         <p role="status">
           {result.pending.toLocaleString()} collector Field Guides are updating.
@@ -68,23 +62,20 @@ export default async function TopCollectors({
               <Artwork src={c.avatar} alt="" avatar />
               <div className="collector-rank-name">
                 <h2>{c.displayName || c.slug}</h2>
-                <p>{collectorHandle(c.slug, c.unclaimed)}</p>
-                {c.unclaimed && <p className="badge">Wallet not claimed</p>}
+                <p>{collectorHandle(c.slug)}</p>
                 <small>{c.owned.toLocaleString()} Squigs currently held</small>
                 <br />
                 <small>
                   {c.discovered === null
                     ? 'Field Guide updating'
-                    : `${c.discovered.toLocaleString()} ${c.unclaimed ? 'Squigs tracked in wallet history' : 'Squigs discovered'}`}
+                    : `${c.discovered.toLocaleString()} Squigs discovered`}
                 </small>
               </div>
               <div className="collector-rank-score">
                 <strong>
                   {c.overall === null ? 'Updating' : c.overall.toFixed(1) + '%'}
                 </strong>
-                <span>
-                  {c.unclaimed ? 'Wallet Field Guide' : 'Field Guide Mastery'}
-                </span>
+                <span>Field Guide Mastery</span>
                 {c.pending && (
                   <small>
                     Updating ·{' '}
@@ -107,9 +98,8 @@ export default async function TopCollectors({
         <section className="empty-state">
           <h2>A new chapter is waiting.</h2>
           <p>
-            Public wallet profiles holding at least one Squig appear
-            automatically as ownership is indexed. No login is required to be
-            listed.
+            Claim your profile, make it public and hold at least one Squig to
+            join the leaderboard.
           </p>
         </section>
       )}

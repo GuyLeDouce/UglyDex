@@ -1,12 +1,8 @@
-import { unstable_cache } from 'next/cache';
 import { completion } from '@/domain/dex';
 import { traitCatalog, collectionSets } from '@/domain/dex-catalog';
 import { collectorAvatar } from './collector-avatar';
 import { publicWalletEvidence } from './wallet-field-guide';
-import {
-  walletFieldGuide,
-  rankCollectorRows,
-} from '@/domain/wallet-field-guide';
+import { rankCollectorRows } from '@/domain/wallet-field-guide';
 import { publicNameSelect, publicCollectorName } from './public-collector-name';
 import 'server-only';
 import { db } from './db';
@@ -443,7 +439,6 @@ export async function collectorThread(page = 1, collectorSlug?: string) {
 export async function topCollectors(page = 1) {
   return db().$transaction(
     async (tx) => {
-      // Include public wallets before login, and keep collectors visible while a job runs.
       const ranked = await masteryStandings(tx);
       const pages = Math.max(1, Math.ceil(ranked.length / 24));
       page = Math.min(
@@ -464,7 +459,6 @@ export async function topCollectors(page = 1) {
         pages,
         total: ranked.length,
         pending: ranked.filter((c) => c.pending).length,
-        unclaimed: ranked.filter((c) => c.unclaimed).length,
         collectors: await Promise.all(
           selected.map(async (c) => ({
             slug: c.slug,
@@ -474,7 +468,6 @@ export async function topCollectors(page = 1) {
             discovered: c.discovered,
             rank: c.rank,
             pending: c.pending,
-            unclaimed: c.unclaimed,
             displayName: names.get(c.slug) || 'Collector',
           })),
         ),
@@ -490,18 +483,15 @@ async function masteryStandings(tx: Prisma.TransactionClient) {
       id: string;
       slug: string;
       avatar: string | null;
-      overall: number | null;
       discovered: number | null;
       traits: number | null;
       historicalSets: number | null;
       currentTokenIds: number[] | null;
       unclaimed: boolean;
-      walletTracked: boolean;
       pending: boolean;
     }[]
   >(Prisma.sql`
-      SELECT c.id, c.slug, c.avatar, s.overall, s.discovered, s.traits, s."historicalSets", s."currentTokenIds",
-        EXISTS (SELECT 1 FROM "DiscoveredWallet" w WHERE w."collectorId"=c.id AND w."chainId"=1) AS "walletTracked",
+      SELECT c.id, c.slug, c.avatar, s.discovered, s.traits, s."historicalSets", s."currentTokenIds",
         (c."claimedAt" IS NULL
           AND NOT EXISTS (SELECT 1 FROM "CollectorWallet" w WHERE w."collectorId"=c.id AND w.status='ACTIVE' AND w."revokedAt" IS NULL)
           AND NOT EXISTS (SELECT 1 FROM "ExternalIdentity" i WHERE i."collectorId"=c.id AND i."authenticatedAt" IS NOT NULL)) AS unclaimed,
@@ -509,54 +499,48 @@ async function masteryStandings(tx: Prisma.TransactionClient) {
       FROM "Collector" c LEFT JOIN "CollectionSnapshot" s ON s."collectorId"=c.id AND s.ruleset=${COLLECTION_RULESET}
       WHERE c."isPublic" AND c."mergedIntoCollectorId" IS NULL
     `);
+  // Use the same claim definition as the directory, before scoring or paging.
+  const claimed = rows.filter((row) => !row.unclaimed);
   const evidence = new Map(
-    (await publicWalletEvidence(tx)).map((e) => [e.collectorId, e]),
+    (
+      await publicWalletEvidence(
+        tx,
+        claimed.map((row) => row.id),
+      )
+    ).map((e) => [e.collectorId, e.currentIds.length]),
   );
   return rankCollectorRows(
-    rows
-      .filter((row) => (evidence.get(row.id)?.currentIds.length ?? 0) > 0)
-      .map((row) => {
-        const e = evidence.get(row.id);
-        const observed =
-          row.unclaimed && row.walletTracked
-            ? walletFieldGuide(e?.currentIds ?? [], e?.historyIds ?? [])
-            : null;
-        return {
-          ...row,
-          owned: e?.currentIds.length ?? 0,
-          overall:
-            observed?.score.overall ??
-            (row.discovered === null
-              ? null
-              : completion(
-                  row.discovered,
-                  row.traits ?? 0,
-                  traitCatalog.length,
-                  row.historicalSets ?? 0,
-                  collectionSets.filter(
-                    (s) => s.mode === 'HISTORICAL_DISCOVERY' && !s.hidden,
-                  ).length,
-                  row.currentTokenIds?.length ?? 0,
-                ).overall),
-          discovered: observed?.discovered ?? row.discovered,
-          pending: !observed && row.pending,
-        };
-      }),
+    claimed
+      .filter((row) => (evidence.get(row.id) ?? 0) > 0)
+      .map((row) => ({
+        ...row,
+        owned: evidence.get(row.id) ?? 0,
+        overall:
+          row.discovered === null
+            ? null
+            : completion(
+                row.discovered,
+                row.traits ?? 0,
+                traitCatalog.length,
+                row.historicalSets ?? 0,
+                collectionSets.filter(
+                  (s) => s.mode === 'HISTORICAL_DISCOVERY' && !s.hidden,
+                ).length,
+                row.currentTokenIds?.length ?? 0,
+              ).overall,
+      })),
   );
 }
 
-// Only rank numbers and internal IDs are cached. Resolve current visibility and names at render time.
-export const headquartersStandings = unstable_cache(
-  async () => {
-    const rows = await db().$transaction(masteryStandings, {
-      isolationLevel: 'RepeatableRead',
-      timeout: 15000,
-    });
-    return {
-      asOf: new Date().toISOString(),
-      rows: rows.map(({ id, rank, pending }) => ({ id, rank, pending })),
-    };
-  },
-  ['headquarters-standings-v1'],
-  { revalidate: 60 },
-);
+// Read current eligibility per request. Headquarters shares the result within
+// a render, so a claim or wallet change never waits on a cross-request cache.
+export async function headquartersStandings() {
+  const rows = await db().$transaction(masteryStandings, {
+    isolationLevel: 'RepeatableRead',
+    timeout: 15000,
+  });
+  return {
+    asOf: new Date().toISOString(),
+    rows: rows.map(({ id, rank, pending }) => ({ id, rank, pending })),
+  };
+}
