@@ -560,6 +560,26 @@
     .trading-face-inner {
     animation: prism-travel 3.2s ease-in-out infinite alternate;
   }
+  .album-viewer-card.has-motion
+    .trading-face[data-prism]
+    :is(.trading-brand, .trading-rank, .trading-footer, .trading-rarity) {
+    animation: prism-travel 3.2s ease-in-out infinite alternate;
+  }
+  .album-viewer-card.has-motion .squig-spin-rotor:has([data-prism])::after {
+    background:
+      linear-gradient(
+          115deg,
+          transparent 34%,
+          #53ebff33 40%,
+          #fff8 44%,
+          transparent 46%,
+          #ff94ef44 48%,
+          transparent 54%
+        )
+        50% 50% / 220% 100%,
+      #080d37 url('/card-backs/standard-blue.webp') center / 100% 100% no-repeat;
+    animation: prism-travel 2.5s ease-in-out infinite alternate;
+  }
   .album-viewer-card.has-motion[data-aim]
     .trading-face[data-prism]
     .trading-face-inner {

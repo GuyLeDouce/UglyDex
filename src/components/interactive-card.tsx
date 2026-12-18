@@ -126,7 +126,16 @@ export function InteractiveCard({
           x: current.x + (goal.x - current.x) * 0.13,
           y: current.y + (goal.y - current.y) * 0.13,
         };
-        paintCard(face.ctx, base.current, finish, current);
+        const light = active.current
+          ? current
+          : loopPose((now - start) / 10000);
+        paintCard(
+          face.ctx,
+          base.current,
+          finish,
+          current,
+          motion && !isExporting ? light : undefined,
+        );
         const angle =
           !motion || isExporting
             ? 0
@@ -137,7 +146,7 @@ export function InteractiveCard({
           target,
           face.element,
           current,
-          reverse ? { angle, back: reverse } : undefined,
+          reverse ? { angle, back: reverse, finish } : undefined,
           0.8,
         );
         last = now;

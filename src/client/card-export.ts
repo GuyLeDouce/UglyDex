@@ -134,12 +134,16 @@ async function encodeCard(
       if (stopped)
         throw new Error('Export timed out. Please retry or download PNG.');
       const pose = loopPose(frame / 180);
-      paintCard(face.ctx, base, finish, pose);
+      paintCard(face.ctx, base, finish, pose, pose);
       paintScene(
         scene.ctx,
         face.element,
         pose,
-        reverse && { back: reverse, angle: (frame / 180) * Math.PI * 2 },
+        reverse && {
+          back: reverse,
+          finish,
+          angle: (frame / 180) * Math.PI * 2,
+        },
       );
       await source.add(frame / 30, 1 / 30);
       progress(Math.floor(((frame + 1) / 180) * 95));

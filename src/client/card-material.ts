@@ -6,6 +6,92 @@ import {
   type CardPose,
 } from '@/domain/card-finish';
 
+// The print already contains the crystal pattern. Shift the light across it
+// with the turn, preserving dark ink with multiply and overlay blending.
+function motionFoil(
+  ctx: CanvasRenderingContext2D,
+  prism: keyof typeof prismInks,
+  light: CardPose,
+  rear = false,
+) {
+  const ink = prismInks[prism];
+  ctx.save();
+  ctx.beginPath();
+  if (rear) {
+    ctx.roundRect(16, 16, 1468, 2068, 70);
+    ctx.roundRect(43, 43, 1414, 2014, 50);
+  } else {
+    ctx.roundRect(48, 48, 1404, 2004, 54);
+    ctx.rect(157, 292, 1186, 1186);
+    ctx.rect(118, 1706, 1264, 266);
+  }
+  ctx.clip('evenodd');
+  const center = 750 + light.x * 980 + light.y * 340;
+  const slope = prism === 'legendary' ? 0.72 : prism === 'epic' ? 0.33 : 0.52;
+  const band = ctx.createLinearGradient(
+    center - 1900,
+    1050 - 1900 * slope,
+    center + 1900,
+    1050 + 1900 * slope,
+  );
+  const colors = ink.edge.split(', ');
+  const steps = (colors.length - 1) * 3;
+  for (let i = 0; i <= steps; i++)
+    band.addColorStop(i / steps, colors[i % (colors.length - 1)]);
+  ctx.fillStyle = band;
+  ctx.globalCompositeOperation = rear ? 'screen' : 'multiply';
+  ctx.globalAlpha = ink.foil * (rear ? 0.82 : 0.48);
+  ctx.fillRect(0, 0, 1500, 2100);
+  if (!rear) {
+    ctx.globalCompositeOperation = 'overlay';
+    ctx.globalAlpha = ink.foil;
+    ctx.fillRect(0, 0, 1500, 2100);
+  }
+  const gleam = ctx.createLinearGradient(
+    center - 1900,
+    1050 - 760,
+    center + 1900,
+    1050 + 760,
+  );
+  for (const at of [0.24, 0.5, 0.76]) {
+    gleam.addColorStop(at - 0.06, '#fff0');
+    gleam.addColorStop(at, '#fff');
+    gleam.addColorStop(at + 0.012, '#fff0');
+    gleam.addColorStop(at + 0.022, '#fffc');
+    gleam.addColorStop(at + 0.027, '#fff0');
+  }
+  ctx.fillStyle = gleam;
+  ctx.globalAlpha = ink.sheen;
+  ctx.fillRect(0, 0, 1500, 2100);
+  if (!rear) {
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = '#fff';
+    for (const x of [106, 1394]) {
+      for (let y = 320; y < 1490; y += 275) {
+        const intensity = Math.pow(
+          Math.cos(((x - center + y * 0.4) * Math.PI) / 1146),
+          8,
+        );
+        const r = 12 + intensity * 32;
+        ctx.globalAlpha = 0.22 + 0.78 * intensity;
+        ctx.beginPath();
+        ctx.moveTo(x, y - r * 1.6);
+        for (const sign of [1, -1]) {
+          ctx.quadraticCurveTo(x + sign * 3, y - sign * 3, x + sign * r, y);
+          ctx.quadraticCurveTo(
+            x + sign * 3,
+            y + sign * 3,
+            x,
+            y + sign * r * 1.6,
+          );
+        }
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+}
+
 // Original procedural material. No third-party shaders, textures, or card assets.
 // Coordinates use the existing 1500 × 2100 Share card. Ink and original art are
 // excluded from the foil mask, keeping every printed trait and pixel faithful.
@@ -14,6 +100,7 @@ export function paintCard(
   base: CanvasImageSource,
   finish: CardFinish,
   pose: CardPose,
+  motionLight?: CardPose,
 ) {
   const { width, height } = ctx.canvas;
   ctx.save();
@@ -79,7 +166,8 @@ export function paintCard(
   // Full-height prism rails sit between the trim and the original image.
   // Keep the centre, caption and the printed trait block entirely untouched.
   const prism = prismFor(finish);
-  if (prism) {
+  if (prism && motionLight) motionFoil(ctx, prism, motionLight);
+  else if (prism) {
     ctx.save();
     ctx.beginPath();
     ctx.rect(64, 284, 78, 1200);
@@ -277,7 +365,7 @@ export function paintScene(
   ctx: CanvasRenderingContext2D,
   face: HTMLCanvasElement,
   pose: CardPose,
-  spin?: { angle: number; back: HTMLImageElement },
+  spin?: { angle: number; back: HTMLImageElement; finish?: CardFinish },
   fill = 0.87,
 ) {
   const w = ctx.canvas.width,
@@ -305,6 +393,11 @@ export function paintScene(
     );
     material.clip();
     material.drawImage(spin.back, 0, 0, face.width, face.height);
+    const prism = spin.finish && prismFor(spin.finish);
+    if (prism) {
+      material.scale(face.width / 1500, face.height / 2100);
+      motionFoil(material, prism, { x: Math.sin(yaw), y: pose.y }, true);
+    }
     material.restore();
   }
   // Cast from the final image alpha so the shadow follows its perspective,

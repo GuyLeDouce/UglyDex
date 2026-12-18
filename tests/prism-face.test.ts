@@ -90,3 +90,34 @@ it('shows opal, epic and legendary foils at rest and respects reduced motion', a
     await browser.close();
   }
 }, 15000);
+
+it('moves premium title reflections during a spin even under a stationary pointer', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ reducedMotion: 'no-preference' });
+    await page.setContent(`<style>${readFileSync('src/app/card-album.css', 'utf8')}</style>
+      <div class="album-viewer-card" data-aim>
+        <div class="squig-spin-rotor">
+          <div class="trading-face" data-prism="epic"><p class="trading-brand"></p></div>
+        </div>
+      </div>`);
+    const animation = () =>
+      page
+        .locator('.trading-brand')
+        .evaluate((el) => getComputedStyle(el).animationName);
+    expect(await animation()).toBe('none');
+    await page
+      .locator('.album-viewer-card')
+      .evaluate((el) => el.classList.add('has-motion'));
+    expect(await animation()).toBe('prism-travel');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await animation()).toBe('none');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page
+      .locator('.trading-face')
+      .evaluate((el) => el.removeAttribute('data-prism'));
+    expect(await animation()).toBe('none');
+  } finally {
+    await browser.close();
+  }
+}, 15000);
