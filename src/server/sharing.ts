@@ -214,7 +214,9 @@ export async function shareCard(
     };
   }
   // Only an explicit authenticated owner preview may use private projections.
-  const publicView = c.id !== viewerId;
+  const poster = q.format === 'profile-poster';
+  if (poster && !c.isPublic) return null;
+  const publicView = poster || c.id !== viewerId;
   const avatarForShare = () =>
     publicView ? publicCollectorAvatar(c) : collectorAvatar(c.id, c.avatar);
   const [p, d] = await Promise.all([
@@ -225,7 +227,7 @@ export async function shareCard(
     const avatar = await avatarForShare();
     return collectorCardPresentation(c, name, avatar, d, p);
   }
-  const permitTokens = c.id === viewerId || c.collectionVisibility !== 'HIDDEN';
+  const permitTokens = !publicView || c.collectionVisibility !== 'HIDDEN';
   const featured = permitTokens ? await favoriteTokenIds(c.id) : [];
   let card: ShareCard = {
     ...generic,
@@ -329,14 +331,18 @@ export async function shareCard(
       ranked.map((s) => s.tokenId),
       capacity.squigs,
     );
-    card.path =
-      '/share?' +
-      shareQuery({
-        kind: 'collector',
-        entity: c.slug,
-        achievements: q.achievements,
-        sets: q.sets,
-      });
+    if (poster) {
+      card.profilePoster = true;
+      card.tokens = card.tokens.slice(0, 3);
+    } else
+      card.path =
+        '/share?' +
+        shareQuery({
+          kind: 'collector',
+          entity: c.slug,
+          achievements: q.achievements,
+          sets: q.sets,
+        });
   } else if (q.kind === 'completion') {
     if (d?.status !== 'ready') return null;
     card = {

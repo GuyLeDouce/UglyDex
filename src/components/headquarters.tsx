@@ -184,6 +184,14 @@ export async function Hero({ id }: { id: string }) {
             <Link className="button primary" href="/collection">
               My collection →
             </Link>
+            {c.isPublic && (
+              <Link
+                className="button"
+                href={'/collector/' + c.slug + '?share=1'}
+              >
+                Share my profile ↗
+              </Link>
+            )}
             <Link className="button" href="/settings/appearance">
               Share collector card
             </Link>

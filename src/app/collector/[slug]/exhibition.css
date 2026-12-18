@@ -296,3 +296,240 @@ main .public-exhibition {
   font-weight: 700;
   cursor: pointer;
 }
+
+.ug-show.public-exhibition .ex-hero.hq-hero {
+  background:
+    linear-gradient(100deg, #080b20 5%, #0c1031ed 38%, #33156477 80%),
+    url('/arcade/city.webp') center / cover;
+  border-radius: 24px;
+}
+.ug-show.public-exhibition .ex-identity h1 {
+  text-shadow:
+    0 5px #713bc2,
+    0 9px #0c0328;
+  text-wrap: balance;
+}
+.public-exhibition .ex-hero .eyebrow,
+.public-exhibition .ex-duel .eyebrow,
+.public-exhibition .ex-enter .eyebrow {
+  color: #78ffec;
+  letter-spacing: 0.14em;
+  font-weight: 800;
+  font-size: 0.77rem;
+}
+.ex-actions .ex-play,
+.ex-poster-actions > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 12px;
+  background: #25184b;
+  border: 1px solid #bda6ff;
+  color: #fff8eb;
+  font: inherit;
+  font-weight: 700;
+  padding: 9px 14px;
+  cursor: pointer;
+  text-decoration: none;
+}
+.ex-actions .ex-play:hover,
+.ex-poster-actions > *:hover {
+  background: #503692;
+}
+.ex-poster {
+  width: min(640px, 94vw);
+  margin: auto;
+  padding: clamp(16px, 3vw, 28px);
+  color: #fff7de;
+  background: #11112c;
+  border: 1px solid #a08aff;
+  border-radius: 24px;
+  box-shadow: 0 18px 90px #0009;
+  overflow-wrap: anywhere;
+}
+.ex-poster::backdrop {
+  background: #030718df;
+  backdrop-filter: blur(6px);
+}
+.ex-poster-head,
+.ex-poster-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.ex-poster-head {
+  margin-bottom: 16px;
+}
+.ex-poster-head h2 {
+  margin: 0;
+  font: clamp(24px, 4vw, 36px)/1.04 var(--font-uglydex-display);
+}
+.ex-poster-head button {
+  flex: none;
+  background: #333057;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  font-size: 26px;
+  cursor: pointer;
+  color: white;
+  border: 0;
+}
+.ex-poster img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #241941;
+  border-radius: 12px;
+}
+.ex-poster-actions {
+  flex-wrap: wrap;
+}
+.ex-poster-actions > * {
+  flex: 1 1 40%;
+  font-size: 0.93rem;
+  text-align: center;
+}
+.ex-poster-actions > :first-child {
+  background: #78ffec;
+  color: #080e23;
+}
+.ex-poster [role='status']:not(:empty) {
+  display: block;
+  margin-top: 12px;
+  color: #78ffec;
+  user-select: all;
+}
+.ex-duel,
+.ex-invite.ex-enter {
+  padding: clamp(18px, 3.5vw, 48px);
+  border-radius: 22px;
+  border: 1px solid #7252bc;
+  color: #fff7e2;
+  overflow-wrap: anywhere;
+}
+.ex-duel {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  scroll-margin-top: 110px;
+  gap: 32px;
+  background:
+    radial-gradient(ellipse at 78% 40%, #6031a5, transparent 58%),
+    linear-gradient(105deg, #0e1026, #26104b);
+}
+.public-exhibition :is(.ex-duel, .ex-enter) h2 {
+  font: clamp(32px, 4.4vw, 62px)/1.04 var(--font-uglydex-display);
+  margin: 0.18em 0;
+  color: #fff7de;
+  text-shadow: 0 4px #66379f;
+}
+.public-exhibition :is(.ex-duel, .ex-enter) p {
+  margin: 8px 0 16px;
+  line-height: 1.55;
+  max-width: 53ch;
+  color: #f0efff;
+}
+.ex-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+.ex-result a:not(.button),
+.ex-picks a {
+  color: #85f6ff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ex-picks {
+  display: flex;
+  gap: clamp(8px, 1.4vw, 20px);
+  justify-content: center;
+  text-align: center;
+}
+.ex-picks > div {
+  min-width: 0;
+  flex: 1;
+  max-width: 208px;
+}
+.ex-picks button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 3px solid #bc9afa;
+  background: #151231;
+  color: #fff8ed;
+  box-shadow: 0 7px 0 #0b0824;
+  cursor: pointer;
+  opacity: 1;
+}
+.ex-picks button:enabled:is(:hover, :focus-visible) {
+  border-color: #80ffed;
+  box-shadow: 0 0 22px #6cfff79c;
+}
+.ex-picks button:disabled {
+  cursor: default;
+}
+.ex-picks button[data-picked='true'] {
+  border-color: #ff80bf;
+}
+.ex-picks button[data-win='true'] {
+  border-color: #ffda58;
+  color: #161134;
+  background: #ffda58;
+  box-shadow: 0 0 20px #ffdb5470;
+}
+.ex-picks button > span {
+  display: block;
+  padding: 10px 0;
+  font: clamp(14px, 1.9vw, 23px)/1.2 var(--font-uglydex-display);
+}
+.ex-picks a {
+  display: block;
+  margin-top: 16px;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.ex-invite.ex-enter {
+  background:
+    linear-gradient(90deg, #090d20 10%, #080d21e3 45%, #0a0c2326),
+    url('/arcade/lobby/arcade.webp') right center/cover;
+  border-color: #3e86a2;
+}
+@media (max-width: 820px) {
+  .ex-duel {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .ex-invite.ex-enter {
+    background-image:
+      linear-gradient(95deg, #090d20f5, #0a0c23bc),
+      url('/arcade/lobby/arcade.webp');
+  }
+}
+@media (max-width: 600px) {
+  .ug-show.public-exhibition .ex-hero.hq-hero {
+    background-image:
+      linear-gradient(0deg, #090b21 8%, #0c1031ee 47%, #33156466),
+      url('/arcade/city.webp');
+    flex-direction: column;
+  }
+  .ex-actions {
+    gap: 12px;
+  }
+  .ex-picks button {
+    border-radius: 11px;
+    border-width: 2px;
+  }
+  .ex-duel .ex-picks button > span {
+    font-size: clamp(12px, 3.7vw, 20px);
+  }
+  .ex-poster-actions > * {
+    padding-inline: 7px;
+  }
+}

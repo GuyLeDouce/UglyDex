@@ -1,3 +1,6 @@
+import { profileImage } from '@/domain/sharing';
+import { profileChoices } from '@/domain/profile-challenge';
+import { ProfileChallenge } from '@/components/profile-challenge';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
@@ -112,6 +115,8 @@ export default async function Collector({
       ? r.summary.top.filter((card) => !favorites.includes(card.tokenId))
       : []),
   ].slice(0, 6);
+  const owner = session?.collectorId === id;
+  const choices = p.unclaimed ? [] : profileChoices(highlights);
   const mixed = favorites.length > 0 && highlights.length > favorites.length;
   const page =
     typeof query.threadPage === 'string' && /^\d{1,4}$/.test(query.threadPage)
@@ -185,10 +190,20 @@ export default async function Collector({
           )}
           {p.bio && <p className="bio">{p.bio}</p>}
           <div className="ex-actions">
-            <ProfileShare name={name} url={absoluteUrl(base)} />
-            {session?.collectorId === id && (
-              <Link href="/settings/profile">Edit my profile</Link>
+            <ProfileShare
+              name={name}
+              url={absoluteUrl(base)}
+              poster={profileImage(p.slug, !!p.unclaimed)}
+              owner={owner}
+              initialOpen={owner && query.share === '1'}
+              challenge={choices.length > 0}
+            />
+            {choices.length > 0 && (
+              <a className="ex-play" href="#challenge">
+                Pick the ugliest ↓
+              </a>
             )}
+            {owner && <Link href="/settings/profile">Edit my profile</Link>}
           </div>
           {(p.wallets.length > 0 ||
             p.discord.length > 0 ||
@@ -239,16 +254,22 @@ export default async function Collector({
           <strong>{r.summary.owned.toLocaleString('en-US')}</strong>
           <span>Squigs currently held</span>
         </div>
-        {full && r.summary.og !== null && (
+        {full && !!r.summary.og && (
           <div>
             <strong>{r.summary.og}</strong>
             <span>OG Squigs</span>
           </div>
         )}
-        {full && r.summary.legendary !== null && (
+        {full && !!r.summary.legendary && (
           <div>
             <strong>{r.summary.legendary}</strong>
             <span>Legendary Squigs</span>
+          </div>
+        )}
+        {d && !p.unclaimed && (
+          <div>
+            <strong>{d.score.overall.toFixed(1)}%</strong>
+            <span>Field Guide mastery</span>
           </div>
         )}
         {xp && (
@@ -258,6 +279,41 @@ export default async function Collector({
           </div>
         )}
       </section>
+      {choices.length > 0 && (
+        <ProfileChallenge
+          key={
+            p.slug + JSON.stringify(choices.map((c) => [c.tokenId, c.points]))
+          }
+          choices={choices}
+          name={name}
+          url={absoluteUrl(base)}
+        />
+      )}
+      {!session && (
+        <aside className="ex-invite ex-enter">
+          <p className="eyebrow">NEW TO SQUIGS?</p>
+          <h2>Get a little ugly.</h2>
+          <p>
+            Play free in the Arcade. Join Discord for free $CHARM and sign in to
+            save your scores. Already own a Squig? Claim your profile and show
+            it off.
+          </p>
+          <div>
+            <Link href="/arcade" className="button primary">
+              Play free →
+            </Link>
+            <a
+              href="https://squigs.io/discord"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Join Discord ↗
+            </a>
+            <Link href="/squigs/listings">Find a Squig</Link>
+            <Link href="/connect">Claim my profile</Link>
+          </div>
+        </aside>
+      )}
       {!p.unclaimed && <TrophyCase id={id} slug={p.slug} />}
       {highlights.length > 0 && (
         <section className="ex-favourites">
@@ -276,6 +332,7 @@ export default async function Collector({
                   : 'Collection highlights'}
               </h2>
             </div>
+            {owner && <Link href="/collection">Choose favourites →</Link>}
             {full && (
               <Link href={base + '/collection'}>
                 Explore the full collection →
@@ -338,23 +395,6 @@ export default async function Collector({
           copy={name + '’s Squigs collection on UglyDex.'}
         />
       </div>
-      {!session && (
-        <aside className="ex-invite">
-          <h2>Every collector has a story. Discover yours.</h2>
-          <p>
-            Track the Squigs you hold today and the discoveries you keep after a
-            sale.
-          </p>
-          <div>
-            <Link href="/connect" className="button primary">
-              Claim your profile
-            </Link>
-            <Link href="/squigs">Field Guide →</Link>
-            <Link href="/collectors">Top Collectors →</Link>
-            <Link href="https://squigs.io/">Squigs Reloaded ↗</Link>
-          </div>
-        </aside>
-      )}
     </Showcase>
   );
 }

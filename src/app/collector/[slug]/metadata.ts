@@ -1,3 +1,4 @@
+import { profileImage } from '@/domain/sharing';
 import type { Metadata } from 'next';
 import { publicSetCollector } from '@/server/dex';
 import { publicGuide } from '@/server/public-exhibition';
@@ -8,7 +9,7 @@ export async function publicCollectorMetadata(slug: string): Promise<Metadata> {
     if (!c)
       return { title: 'UglyDex', robots: { index: false, follow: false } };
     const d = await publicGuide(c.id);
-    const title = c.displayName + ' | UglyDex';
+    const title = c.displayName + ' · Squigs Reloaded | UglyDex';
     const description =
       d?.status === 'ready'
         ? c.displayName +
@@ -21,9 +22,7 @@ export async function publicCollectorMetadata(slug: string): Promise<Metadata> {
           c.displayName +
           '’s Squigs collection, Collector Card and Field Guide history.';
     const url = absoluteUrl('/collector/' + c.slug);
-    const image = absoluteUrl(
-      '/api/share?kind=collector&entity=' + encodeURIComponent(c.slug),
-    );
+    const image = absoluteUrl(profileImage(c.slug, c.unclaimed));
     return {
       title,
       description,

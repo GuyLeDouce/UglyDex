@@ -723,9 +723,6 @@ export async function phase6WebTests(
         path: '.data/phase6-showcase-desktop.png',
         fullPage: true,
       });
-      await page
-        .getByRole('button', { name: 'Share profile', exact: true })
-        .click();
       const setImages = page.locator('.trophy-grid a[href*="kind=set"] img');
       check(
         (await setImages.count()) > 0,
@@ -745,7 +742,14 @@ export async function phase6WebTests(
           'public trophy cabinet set artwork decodes',
         );
       }
-      const shareLink = page.getByRole('link', { name: 'Post on X' });
+      await page
+        .getByRole('button', { name: /^Share (my )?profile ↗$/ })
+        .click();
+      const dialog = page.getByRole('dialog', { name: /Share .*profile/ });
+      await dialog
+        .locator('img')
+        .evaluate((img: HTMLImageElement) => img.decode());
+      const shareLink = dialog.getByRole('link', { name: 'Post on X' });
       const intent = new URL((await shareLink.getAttribute('href'))!);
       check(
         new URL(intent.searchParams.get('url')!).pathname ===
@@ -757,6 +761,7 @@ export async function phase6WebTests(
         .locator('.ex-share [role="status"]')
         .filter({ hasText: /Profile link copied|collector\/sharing-test/ })
         .waitFor();
+      await dialog.getByRole('button', { name: 'Close share preview' }).click();
       check(
         (
           await page

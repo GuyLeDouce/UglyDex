@@ -4,6 +4,7 @@ import { renderTrophyCard } from './trophy-card-render';
 import { renderCollectorTradingCard } from './collector-trading-card-render';
 import { renderTradingCard } from './trading-card-render';
 import { renderCollectorShare } from './collector-share-render';
+import { renderProfilePoster } from './profile-poster';
 import { ImageResponse } from 'next/og';
 import type { ShareCard, ShareSpec } from '@/domain/sharing';
 import { accentColors } from '@/domain/cosmetics';
@@ -32,6 +33,8 @@ export async function renderShare(
   if (card.collectorCard) return renderCollectorTradingCard(card, art[0]);
   if (card.tradingCard)
     return renderTradingCard(card.tradingCard, art[card.tradingCard.tokenId]);
+  if (card.profilePoster && card.collectorLayout)
+    return renderProfilePoster(card, art);
   if (card.collectorLayout) return renderCollectorShare(card, spec, art);
   const text = (value: string) =>
     value

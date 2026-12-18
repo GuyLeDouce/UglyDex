@@ -96,7 +96,13 @@ export const shareSchema = z
       .optional(),
     ratio: z.enum(['landscape', 'square']).default('landscape'),
     format: z
-      .enum(['standard', 'trading-card', 'collector-card', 'trophy-card'])
+      .enum([
+        'standard',
+        'profile-poster',
+        'trading-card',
+        'collector-card',
+        'trophy-card',
+      ])
       .optional(),
     template: z
       .enum(Object.keys(shareStyleLabels) as [ShareStyle, ...ShareStyle[]])
@@ -127,6 +133,12 @@ export const shareSchema = z
     'Trophy cards require one collector achievement or set',
   )
   .refine(
+    (q) =>
+      q.format !== 'profile-poster' ||
+      (q.kind === 'collector' && q.ratio === 'landscape'),
+    'Profile posters require a landscape collector profile',
+  )
+  .refine(
     (q) => q.format !== 'collector-card' || q.kind === 'collector',
     'Collector cards require a collector profile',
   )
@@ -153,6 +165,7 @@ export type ShareCard = {
   trophyCard?: import('./trophy-card').TrophyCardData;
   collectorCard?: CollectorTradingCard;
   tradingCard?: import('./trading-card').TradingCardData;
+  profilePoster?: boolean;
   collectorLayout?: {
     avatar: string | null;
     level: number | null;
@@ -181,6 +194,16 @@ export function shareQuery(spec: Partial<ShareSpec> & { entity: string }) {
       .filter(([, v]) => v !== undefined)
       .map(([k, v]) => [k, String(v)]),
   ).toString();
+}
+export function profileImage(slug: string, unclaimed: boolean) {
+  return (
+    '/api/share?' +
+    shareQuery({
+      kind: 'collector',
+      entity: slug,
+      format: unclaimed ? undefined : 'profile-poster',
+    })
+  );
 }
 export function suggestedCopy(card: ShareCard) {
   return card.title + ' — ' + card.description;

@@ -1,9 +1,43 @@
 'use client';
-import { useState } from 'react';
+import Image from 'next/image';
+import { useState, useRef, useEffect, useSyncExternalStore } from 'react';
 
-export function ProfileShare({ url, name }: { url: string; name: string }) {
-  const [open, setOpen] = useState(false);
+const subscribe = () => () => {};
+export function ProfileShare({
+  url,
+  name,
+  poster,
+  owner,
+  challenge,
+  initialOpen,
+}: {
+  url: string;
+  name: string;
+  poster: string;
+  owner: boolean;
+  challenge: boolean;
+  initialOpen: boolean;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(initialOpen);
+  const nativeShare = useSyncExternalStore(
+    subscribe,
+    () => typeof navigator.share === 'function',
+    () => false,
+  );
   const [message, setMessage] = useState('');
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+  }, [open]);
+  const text = challenge
+    ? 'Can you spot the ugliest Squig in ' +
+      (owner ? 'my' : name + '’s') +
+      ' lineup?'
+    : 'Check out ' +
+      (owner ? 'my' : name + '’s') +
+      ' Squigs collection on UglyDex.';
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
@@ -15,51 +49,87 @@ export function ProfileShare({ url, name }: { url: string; name: string }) {
   return (
     <div className="ex-share">
       <button
-        className="button primary"
         type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        className="button primary"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
       >
-        Share profile
+        {owner ? 'Share my profile' : 'Share profile'} ↗
       </button>
-      {open && (
-        <div className="ex-share-options">
-          <button type="button" onClick={copy}>
-            Copy profile link
-          </button>
+      <dialog
+        ref={dialog}
+        className="ex-poster"
+        aria-labelledby="poster-title"
+        onClose={() => {
+          setOpen(false);
+          setMessage('');
+          setFailed(false);
+        }}
+      >
+        <div className="ex-poster-head">
+          <h2 id="poster-title">Share {owner ? 'my' : name + '’s'} profile</h2>
           <button
             type="button"
-            onClick={async () => {
-              if (!navigator.share) {
-                await copy();
-                return;
-              }
-              try {
-                await navigator.share({ title: name + ' | UglyDex', url });
-              } catch (e) {
-                if (!(e instanceof Error && e.name === 'AbortError'))
-                  setMessage(url);
-              }
-            }}
+            aria-label="Close share preview"
+            onClick={() => dialog.current?.close()}
           >
-            Share to apps
+            ×
+          </button>
+        </div>
+        {open && !failed && (
+          <Image
+            unoptimized
+            loading="eager"
+            src={poster}
+            width={1200}
+            height={630}
+            alt={name + '’s public profile preview'}
+            onError={() => setFailed(true)}
+          />
+        )}
+        {failed && <p>Preview unavailable. You can still share the link.</p>}
+        <p>{text}</p>
+        <div className="ex-poster-actions">
+          <button type="button" onClick={copy}>
+            Copy profile link
           </button>
           <a
             href={
               'https://twitter.com/intent/tweet?' +
-              new URLSearchParams({
-                text: name + '’s Squigs collection on UglyDex',
-                url,
-              })
+              new URLSearchParams({ text, url })
             }
             target="_blank"
             rel="noopener noreferrer"
           >
             Post on X ↗
           </a>
-          <span role="status">{message}</span>
+          {nativeShare && (
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.share({
+                    title: name + ' | UglyDex',
+                    text,
+                    url,
+                  });
+                } catch (e) {
+                  if (!(e instanceof Error && e.name === 'AbortError'))
+                    await copy();
+                }
+              }}
+            >
+              Share to apps
+            </button>
+          )}
+          {!failed && (
+            <a download href={poster + '&download=1'}>
+              Download PNG ↓
+            </a>
+          )}
         </div>
-      )}
+        <span role="status">{message}</span>
+      </dialog>
     </div>
   );
 }
