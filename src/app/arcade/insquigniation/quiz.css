@@ -297,3 +297,135 @@
 .quiz-bets:disabled {
   opacity: 0.65;
 }
+
+.quiz-bets .arcade-wager-steps {
+  grid-column: 1/-1;
+  justify-content: center;
+}
+@media (max-width: 850px) {
+  .quiz-cabinet {
+    gap: 6px;
+    padding: 6px;
+  }
+  .quiz-cabinet > details {
+    grid-row: 4;
+  }
+  .quiz-scene {
+    width: min(100%, 36svh);
+    justify-self: center;
+  }
+  .quiz-hud {
+    gap: 3px;
+    grid-template-columns: 1.35fr 1fr 0.9fr 0.8fr;
+  }
+  .quiz-hud strong small {
+    display: inline;
+  }
+  .quiz-hud > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 5px 3px;
+    line-height: 1.2;
+    text-align: center;
+    span,
+    small {
+      font-size: 0.68rem;
+    }
+    strong {
+      font-size: 0.9rem;
+    }
+  }
+  .quiz-console {
+    padding: 8px;
+    font-size: 0.88rem;
+    h2 {
+      font-size: 1.06rem;
+      margin: 6px 0;
+    }
+    h3,
+    p {
+      margin: 4px 0;
+    }
+  }
+  .quiz-bets,
+  .quiz-ladder,
+  .quiz-result {
+    margin: 6px 0;
+    gap: 4px;
+  }
+  .quiz-ladder {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .quiz-ladder > div {
+    padding: 4px 1px;
+    overflow-wrap: anywhere;
+  }
+  .quiz-ladder span,
+  .quiz-ladder small {
+    font-size: 0.68rem;
+  }
+  .quiz-options {
+    gap: 4px;
+  }
+  .quiz-options button {
+    padding: 5px;
+    gap: 6px;
+    line-height: 1.2;
+  }
+  .quiz-cabinet:has(.quiz-options) {
+    .quiz-scene {
+      width: min(100%, 29svh);
+    }
+  }
+  .quiz-console {
+    line-height: 1.3;
+  }
+  .quiz-primary {
+    width: 100%;
+  }
+  .quiz-bets legend {
+    margin-bottom: 0;
+  }
+  .quiz-bets .arcade-wager-steps > span {
+    background: none;
+    border: none;
+    cursor: auto;
+  }
+  .quiz-console .quiz-bets {
+    margin: 4px 0;
+  }
+  .quiz-ladder > div {
+    line-height: 1.3;
+  }
+}
+@media (max-width: 569px) and (max-height: 740px) {
+  .quiz-cabinet .quiz-scene {
+    width: min(100%, clamp(126px, calc(100svh - 486px), 225px));
+  }
+}
+@media (max-width: 569px) and (max-height: 610px) {
+  .quiz-cabinet:has(.quiz-bets) .quiz-scene {
+    display: none;
+  }
+  .quiz-cabinet:has(.quiz-options) .quiz-scene {
+    width: 86px;
+  }
+}
+@media (min-width: 570px) and (max-width: 960px) and (max-height: 500px) {
+  .quiz-cabinet {
+    grid-template:
+      'hud console' auto 'scene console' 1fr 'rules rules' auto / minmax(0, 1fr)
+      minmax(0, 1.3fr);
+  }
+  .quiz-cabinet > details {
+    grid-area: rules;
+  }
+  .quiz-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .quiz-cabinet .quiz-scene,
+  .quiz-cabinet:has(.quiz-options) .quiz-scene {
+    width: 100%;
+  }
+}

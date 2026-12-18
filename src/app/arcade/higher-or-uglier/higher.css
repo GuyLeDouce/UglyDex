@@ -366,3 +366,120 @@
     animation: none !important;
   }
 }
+
+@media (max-width: 690px) {
+  .higher .higher-meter {
+    grid-template-columns: 1.2fr 0.85fr 1fr 1fr;
+    padding: 6px;
+    gap: 3px;
+    div {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 5px 3px;
+      text-align: center;
+    }
+    dt,
+    small {
+      font-size: 0.68rem;
+      line-height: 1.1;
+    }
+    dd {
+      font-size: 0.87rem;
+    }
+  }
+  .higher-table {
+    grid-template-columns: repeat(2, minmax(0, clamp(125px, 23svh, 215px)));
+    padding: 3px 7px;
+    gap: 7px;
+  }
+  .higher-card-score,
+  .higher-card figcaption {
+    padding: 3px 6px;
+    gap: 2px 5px;
+  }
+  .higher-card-score span {
+    width: auto;
+  }
+  .higher-actions {
+    gap: 6px;
+    padding: 7px;
+    .button {
+      justify-content: center;
+      padding: 6px;
+      min-height: 44px;
+      font-size: 0.8rem;
+    }
+    fieldset {
+      padding: 0;
+    }
+    legend {
+      font-size: 0.81rem;
+    }
+    .arcade-wager-steps {
+      margin: -2px 0 4px;
+    }
+    .higher-entries,
+    .higher-settle {
+      gap: 4px;
+    }
+    .higher-entries button,
+    .higher-settle button {
+      flex: 1 1 auto;
+      min-width: 44px;
+    }
+    .higher-choice {
+      padding: 6px;
+      line-height: 1.15;
+    }
+    .higher-choice span {
+      font-size: 0.8rem;
+    }
+    .higher-result {
+      margin: 0;
+      font-size: 0.85rem;
+    }
+  }
+}
+
+@media (min-width: 570px) and (max-width: 960px) and (max-height: 500px) {
+  .higher-cabinet {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .higher .higher-meter {
+    grid-column: 1/-1;
+    padding: 4px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .higher-meter div {
+    padding: 3px;
+    text-align: center;
+    line-height: 1.1;
+  }
+  .higher-table {
+    grid-template-columns: repeat(2, minmax(0, clamp(115px, 49svh, 195px)));
+    gap: 6px;
+    padding: 5px;
+  }
+  .higher-actions {
+    padding: 5px;
+    gap: 4px;
+  }
+  .higher-actions .button {
+    min-height: 44px;
+    padding: 4px 8px;
+    justify-content: center;
+  }
+  .higher-entries button {
+    flex: auto;
+  }
+}
+@media (max-width: 960px) {
+  .higher
+    :is(.higher-header h1, .higher-meter dd, .higher-card-score strong)
+    small {
+    display: inline;
+  }
+}

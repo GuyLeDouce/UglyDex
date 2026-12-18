@@ -989,3 +989,111 @@
     transition: none !important;
   }
 }
+
+/* Share the top strip between the title and tools on a phone. */
+@media (max-width: 580px), (max-width: 960px) and (max-height: 500px) {
+  .maw-root.nudge.reactor {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 4px;
+  }
+  .reactor .mawtools,
+  .reactor .scene {
+    grid-area: 1 / 1;
+  }
+  .reactor .mawtools {
+    justify-self: end;
+    align-self: center;
+    padding: 0;
+  }
+  .reactor .mawtools > span {
+    display: none;
+  }
+  .reactor .scene {
+    justify-self: start;
+    width: calc(100% - 148px);
+    place-content: center;
+    min-height: 60px;
+  }
+  .reactor .scenecontent {
+    margin: 4px 0;
+  }
+  .reactor .scene h1 {
+    font-size: clamp(23px, 6.6vw, 33px);
+  }
+  .reactor .scene .eyebrow {
+    margin-top: 5px;
+    padding: 3px 6px;
+  }
+  .reactor .reactor-tools button,
+  .reactor-audio summary {
+    min-height: 44px;
+    padding-inline: 6px;
+  }
+  .reactor .maw-featurebar {
+    padding-block: 4px;
+  }
+  .reactor .playfield {
+    --frame-y: 12px;
+    --maw-window-height: clamp(28px, 5svh, 45px);
+  }
+  .reactor .ticker {
+    min-height: 30px;
+  }
+  .reactor .controlrow > #spin {
+    min-height: 53px;
+  }
+  .reactor .nudge-payout {
+    padding-block: 3px;
+  }
+}
+@media (max-width: 580px) and (max-height: 740px) {
+  .reactor .tile {
+    aspect-ratio: 1.8;
+  }
+  .reactor .nudge-meters > div {
+    padding-block: 3px;
+  }
+}
+@media (max-width: 580px) and (max-height: 610px) {
+  .reactor .tile {
+    aspect-ratio: 2;
+  }
+  .reactor .playfield {
+    --maw-window-height: 24px;
+  }
+}
+@media (min-width: 581px) and (max-width: 960px) and (max-height: 500px) {
+  .reactor .cabinet {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(260px, 1fr);
+    grid-template-areas: 'title console' 'meters console' 'bonus console' 'reels console' 'payout console';
+  }
+  .reactor .marquee {
+    grid-area: title;
+  }
+  .reactor .nudge-meters {
+    grid-area: meters;
+  }
+  .reactor .maw-featurebar {
+    grid-area: bonus;
+    flex-wrap: wrap;
+  }
+  .reactor .playfield {
+    grid-area: reels;
+    --frame-x: 14px;
+  }
+  .reactor .nudge-payout {
+    grid-area: payout;
+  }
+  .reactor .console {
+    grid-area: console;
+    padding: 6px;
+  }
+  .reactor .maw-feature-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .reactor .maw-auto {
+    grid-column: 1/-1;
+  }
+}

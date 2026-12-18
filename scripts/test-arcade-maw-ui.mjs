@@ -741,6 +741,27 @@ try {
     const board = suspense.locator('#board');
     const marquee = suspense.locator('#marquee');
     const pending = suspense.locator('.reel.portal-pending');
+    // The miss message lasts just 280 ms, shorter than a locator polling interval.
+    const landing =
+      outcome === 'hit' || outcome === 'miss'
+        ? marquee.evaluate(
+            (node, expected) =>
+              new Promise((resolve) => {
+                const observer = new MutationObserver(() => {
+                  if (node.textContent === expected) {
+                    observer.disconnect();
+                    resolve(true);
+                  }
+                });
+                observer.observe(node, { childList: true });
+                setTimeout(() => {
+                  observer.disconnect();
+                  resolve(false);
+                }, 10000);
+              }),
+            outcome === 'hit' ? 'THIRD PORTAL LANDED' : 'TWO PORTALS LANDED',
+          )
+        : null;
     await suspense.locator('#spin').click();
     if (outcome === 'reduced') {
       const finish = await Promise.race([
@@ -766,11 +787,7 @@ try {
       if (outcome === 'skip') {
         await suspense.getByRole('button', { name: 'Skip animation' }).click();
       } else {
-        await marquee
-          .getByText(
-            outcome === 'hit' ? 'THIRD PORTAL LANDED' : 'TWO PORTALS LANDED',
-          )
-          .waitFor();
+        assert.equal(await landing, true, 'Marquee shows the portal outcome');
       }
     }
     if (outcome === 'hit') {

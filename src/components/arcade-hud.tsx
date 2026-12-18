@@ -16,6 +16,7 @@ export function ArcadeShell({
   initial: Reading;
 }) {
   const [reading, setReading] = useState<Reading | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const path = usePathname();
   const query = useSearchParams();
   const practiceRequested =
@@ -46,7 +47,22 @@ export function ArcadeShell({
             <span>{mode === 'real' ? 'Real Credits' : 'Practice'}</span>
             <strong>{balance === null ? '—' : number.format(balance)}</strong>
           </div>
-          <div className="arcade-concourse-links">
+          <button
+            type="button"
+            className="game-menu"
+            aria-expanded={menuOpen}
+            aria-controls="arcade-links"
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            {menuOpen ? 'Close' : 'Menu'}
+          </button>
+          <div
+            id="arcade-links"
+            className="arcade-concourse-links"
+            onClick={(event) => {
+              if ((event.target as Element).closest('a')) setMenuOpen(false);
+            }}
+          >
             <Link
               href="/arcade/wallet"
               prefetch={false}

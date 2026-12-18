@@ -76,7 +76,7 @@ export default async function Page({
           </Link>
           {!practiceMode && pilot && (
             <Link className="button" href="/arcade/wallet#charm-credits">
-              Buy or sell credits
+              Cashier
             </Link>
           )}
         </nav>
