@@ -638,6 +638,23 @@ try {
       .getSetCookie()
       .find((v) => v.startsWith('uglydex_session='))!
       .split(';')[0];
+    const forged = { Cookie: activeCookie + '; uglydex_city_preview=on' };
+    check(
+      !(
+        await (await fetch(base + '/collection', { headers: forged })).text()
+      ).includes('class="uc-bar"'),
+      'non-admin cannot unlock city with cookie',
+    );
+    check(
+      (
+        await fetch(base + '/api/admin/city', {
+          method: 'POST',
+          headers: { ...forged, Origin: origin },
+          body: new URLSearchParams({ mode: 'on' }),
+        })
+      ).status === 404,
+      'ordinary holder denied city activation',
+    );
     for (const route of [
       '/me',
       '/collection',
@@ -884,6 +901,61 @@ try {
     const guide = await dexView(signedCollector.id);
     if (guide?.status !== 'ready')
       throw new Error('Expected ready Field Guide');
+    if (process.argv.includes('--city')) {
+      const { chromium } = await import('@playwright/test');
+      const browser = await chromium.launch({ headless: true });
+      try {
+        const context = await browser.newContext({
+          viewport: { width: 390, height: 844 },
+        });
+        await context.addCookies([
+          {
+            name: 'uglydex_session',
+            value: activeCookie.split('=')[1],
+            url: base,
+          },
+          { name: 'uglydex_city_preview', value: 'on', url: base },
+        ]);
+        const page = await context.newPage();
+        page.setDefaultTimeout(6000);
+        for (const route of [
+          '/collection',
+          '/collection/dex',
+          '/me/achievements',
+          '/admin/city/arrival',
+          '/collection/traits',
+          '/collection/sets',
+          '/admin/headquarters?view=first',
+        ]) {
+          await page.goto(base + route, { waitUntil: 'domcontentloaded' });
+          await page.locator('.uc-bar').waitFor();
+          await page.evaluate(() => document.fonts.ready);
+          await page.screenshot({
+            path: resolve(
+              root,
+              'city-' + route.replace(/[^a-z]/g, '_') + '.png',
+            ),
+          });
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - innerWidth,
+          );
+          console.log('city viewport', route, overflow);
+          check(overflow <= 1, 'no mobile overflow ' + route);
+        }
+        await page.getByRole('button', { name: 'My Dex', exact: true }).click();
+        await page
+          .getByRole('link', { name: 'My collection', exact: true })
+          .first()
+          .waitFor();
+        await page.keyboard.press('Escape');
+        check(
+          !(await page.locator('.uc-list').count()),
+          'mobile city navigation closes',
+        );
+      } finally {
+        await browser.close();
+      }
+    }
     const market = {
       status: 'available' as const,
       complete: false,

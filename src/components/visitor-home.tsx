@@ -1,3 +1,4 @@
+import './collector-home/preview.css';
 import Link from 'next/link';
 import { SquigsIcon } from '@/components/squigs-icon';
 import { randomInt } from 'node:crypto';

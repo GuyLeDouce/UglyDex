@@ -152,18 +152,21 @@
 .uc .ug-show[data-theme='lab'],
 .uc .uc-gear [data-theme='lab'] {
   --scene: url('/arcade/higher/chamber.webp');
+  --sky-height: min(50vw, 800px);
   --tint: 245deg;
   --accent: #ccf76c;
 }
 .uc .ug-show[data-theme='vault'],
 .uc .uc-gear [data-theme='vault'] {
   --scene: url('/achievement-art/collector-bounty-1.webp');
+  --sky-height: min(100vw, 1600px);
   --tint: 195deg;
   --accent: var(--gold);
 }
 .uc .ug-show[data-theme='neon'],
 .uc .uc-gear [data-theme='neon'] {
   --scene: url('/arcade/lobby/entrance.webp');
+  --sky-height: min(67vw, 1072px);
   --tint: 100deg;
   --accent: var(--pink);
 }
@@ -172,7 +175,8 @@
   background:
     linear-gradient(90deg, #100c21fa 1%, #180e27cd 34%, #301a4721 74%),
     linear-gradient(0deg, #110c22d9, transparent 55%),
-    var(--scene) center calc(50% + var(--sky-offset, 0px)) / cover no-repeat,
+    var(--scene) center calc(50% + var(--sky-offset, 0px)) / auto
+      max(var(--sky-height, 27vw), calc(100% + 106px)) no-repeat,
     #231632;
   border-radius: 24px;
   border: 1px solid #a87cab73;
@@ -502,8 +506,8 @@
     linear-gradient(
       90deg,
       #141128 12%,
-      #19152efa 37%,
-      #19152ecd 53%,
+      #19152e 48%,
+      #19152ecd 58%,
       #1b0f281a 90%
     ),
     var(--district) right 40% / 52% auto no-repeat,
@@ -1077,7 +1081,7 @@
   .uc:not([data-zone='admin']) :is(.page-heading, .uc-summary),
   .uc[data-zone='street'] main > h1 {
     background:
-      linear-gradient(90deg, #100d21 2%, #110c21dc 45%, #19152e66),
+      linear-gradient(90deg, #100d21 2%, #110c21e8 47%, #19152e85),
       var(--district) right center / cover;
   }
   .uc .page-heading > * {
@@ -1126,4 +1130,13 @@
     flex-wrap: wrap;
     justify-content: center;
   }
+}
+@media (min-width: 961px) {
+  .uc #collection-cards .view-controls {
+    margin-left: 20px;
+  }
+}
+.uc .uc-summary .stats-strip > div {
+  padding: 0;
+  border: 0;
 }

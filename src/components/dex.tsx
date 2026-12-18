@@ -19,6 +19,7 @@ export function DexNav() {
 }
 export async function DexScore({ view }: { view: DexView }) {
   if (!view) return null;
+  const city = await cityPreview();
   if (view.status === 'pending')
     return (
       <section className="panel">
@@ -36,7 +37,7 @@ export async function DexScore({ view }: { view: DexView }) {
         <p className="eyebrow">FIELD GUIDE MASTERY</p>
         <h2
           style={
-            (await cityPreview())
+            city
               ? {
                   backgroundImage:
                     'radial-gradient(circle closest-side,#100f22 83%,transparent 84%),conic-gradient(#71fce9 ' +

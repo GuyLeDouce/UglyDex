@@ -151,11 +151,11 @@ export function CityShell({
       >
         <Link href="/" className="uc-logo" aria-label="UglyDex home">
           <Image
-            src="/brand/uglydex-logo.svg"
-            width={80}
-            height={58}
+            src="https://i.imgur.com/cFeByAf.png"
+            width={270}
+            height={158}
             alt="UglyDex"
-            unoptimized
+            priority
           />
         </Link>
         <nav aria-label="Ugly City" className="uc-nav">
