@@ -148,15 +148,8 @@
 .album-viewer-card .trading-face {
   backface-visibility: hidden;
 }
-/* Light is confined to the printed bars. Original character pixels and trait
-   text are never covered by a reflective overlay. No animation runs in grids. */
 .album-viewer-card.has-motion
-  .trading-face:is(
-    [data-og],
-    [data-finish='rare'],
-    [data-finish='epic'],
-    [data-finish='legendary']
-  )
+  .trading-face[data-finish='rare']:not([data-prism])
   :is(.trading-brand, .trading-rank) {
   background-image: linear-gradient(
     110deg,

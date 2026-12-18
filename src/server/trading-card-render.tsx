@@ -10,7 +10,7 @@ import {
   type TradingCardData,
 } from '@/domain/trading-card';
 
-import { cardFinishes } from '@/domain/card-finish';
+import { cardFinishes, prismFor, prismInks } from '@/domain/card-finish';
 import {
   tradingCardPalettes,
   TRADING_BAR_INK,
@@ -59,13 +59,29 @@ const label = {
 } as const;
 const display = { fontFamily: 'Lilita', fontWeight: 400 } as const;
 
+let prismTexture: string | undefined;
+function texture() {
+  return (prismTexture ??=
+    'data:image/svg+xml;base64,' +
+    readFileSync(join(process.cwd(), 'public/card-prism.svg')).toString(
+      'base64',
+    ));
+}
 export function tradingCardElement(card: TradingCardData, artwork: string) {
   const p = tradingCardPalettes[card.rarity];
-  const foil = cardFinishes[card.rarity].foil
-    ? `linear-gradient(120deg, ${p.dark} 0%, ${p.mid} 18%, ${p.light} 32%, ${p.mid} 43%, ${p.dark} 56%, ${p.mid} 72%, ${p.light} 88%, ${p.dark} 100%)`
-    : card.rarity === 'uncommon'
-      ? `linear-gradient(120deg, ${p.dark}, ${p.mid} 40%, ${p.light} 50%, ${p.mid} 60%, ${p.dark})`
-      : `linear-gradient(120deg, ${p.dark}, ${p.mid} 65%, ${p.dark})`;
+  const prism = prismFor(card);
+  const ink = prism ? prismInks[prism] : null;
+  const stock = ink ? 'linear-gradient(119deg, ' + ink.stock + ')' : null;
+  const bar = ink
+    ? 'linear-gradient(105deg, ' + p.bar + ', ' + ink.stock + ', ' + p.bar + ')'
+    : p.bar;
+  const foil = ink
+    ? 'linear-gradient(119deg, ' + ink.edge + ')'
+    : cardFinishes[card.rarity].foil
+      ? `linear-gradient(120deg, ${p.dark} 0%, ${p.mid} 18%, ${p.light} 32%, ${p.mid} 43%, ${p.dark} 56%, ${p.mid} 72%, ${p.light} 88%, ${p.dark} 100%)`
+      : card.rarity === 'uncommon'
+        ? `linear-gradient(120deg, ${p.dark}, ${p.mid} 40%, ${p.light} 50%, ${p.mid} 60%, ${p.dark})`
+        : `linear-gradient(120deg, ${p.dark}, ${p.mid} 65%, ${p.dark})`;
   const rarity = card.rarity === 'unclassified' ? 'Unclassified' : card.rarity;
   const legend = card.legendary && card.legend;
   return (
@@ -101,10 +117,19 @@ export function tradingCardElement(card: TradingCardData, artwork: string) {
         style={{
           ...box(61, 61, 1378, 1978),
           borderRadius: 44,
-          background: 'linear-gradient(145deg, #fff9e9, #f4e9c9)',
+          background: stock ?? 'linear-gradient(145deg, #fff9e9, #f4e9c9)',
           border: `3px solid ${p.light}`,
         }}
       />
+      {prism && (
+        <img
+          src={texture()}
+          alt=""
+          width={1372}
+          height={1972}
+          style={{ ...box(64, 64, 1372, 1972), borderRadius: 42 }}
+        />
+      )}
       {/* Fine double rails and registration diamonds create a physical frame without altering the art. */}
       <div
         style={{
@@ -138,7 +163,7 @@ export function tradingCardElement(card: TradingCardData, artwork: string) {
       <div
         style={{
           ...box(270, 48, 960, 88),
-          background: p.bar,
+          background: bar,
           border: `5px solid ${p.light}`,
           borderRadius: 44,
           alignItems: 'center',
@@ -248,7 +273,7 @@ export function tradingCardElement(card: TradingCardData, artwork: string) {
             style={{
               display: 'flex',
               alignItems: 'center',
-              background: foil,
+              background: stock ?? foil,
               border: `3px solid ${p.dark}`,
               borderRadius: 22,
               padding: '8px 24px',
@@ -275,7 +300,7 @@ export function tradingCardElement(card: TradingCardData, artwork: string) {
       <div
         style={{
           ...box(120, 1601, 1260, 90),
-          background: p.bar,
+          background: bar,
           border: `4px solid ${p.mid}`,
           borderRadius: 22,
           alignItems: 'center',
@@ -344,6 +369,9 @@ export function tradingCardElement(card: TradingCardData, artwork: string) {
         <div
           style={{
             ...box(126, 1712, 1248, 270),
+            ...(prism
+              ? { background: 'rgba(255,255,255,0.72)', borderRadius: 18 }
+              : {}),
             flexWrap: 'wrap',
             alignContent: 'flex-start',
             columnGap: 32,
@@ -408,7 +436,7 @@ export function tradingCardElement(card: TradingCardData, artwork: string) {
           justifyContent: 'space-between',
           padding: '0 24px',
           borderRadius: 15,
-          background: p.bar,
+          background: bar,
           color: TRADING_BAR_INK,
         }}
       >

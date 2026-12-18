@@ -248,6 +248,8 @@ function ShareImage({
               'Squigs Reloaded collector card',
           ),
           finish: {
+            trophy: response.headers.get('X-Card-Type') === 'trophy',
+            legendary: response.headers.get('X-Card-Legendary') === '1',
             ...parseCardFinish(
               response.headers.get('X-Card-Rarity'),
               response.headers.get('X-Card-OG'),

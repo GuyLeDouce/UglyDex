@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="2000" viewBox="0 0 1400 2000" preserveAspectRatio="none">
+  <defs>
+    <pattern id="shards" width="196" height="242" patternUnits="userSpaceOnUse" patternTransform="rotate(19)">
+      <path fill="#fff" fill-opacity=".44" d="M0 0h98L33 86zM98 0l98 121-65 86zM0 121l98 121H0z"/>
+      <path fill="#503193" fill-opacity=".115" d="M33 86L98 0v121zM131 207l65-86v121zM0 121l33-35 65 35z"/>
+      <path fill="#fff" fill-opacity=".26" d="M98 0h98v121zM0 121h98l33 86z"/>
+      <path fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.8" d="M0 121L98 0l98 121-98 121z"/>
+    </pattern>
+    <path id="flash" d="M0-54Q3-5 40 0Q3 4 0 54Q-3 4-40 0Q-3-5 0-54" fill="#fff"/>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#shards)"/>
+  <g xmlns:xlink="http://www.w3.org/1999/xlink">
+    <use xlink:href="#flash" x="98" y="91"/>
+    <use xlink:href="#flash" x="1291" y="124"/>
+    <use xlink:href="#flash" x="47" y="524"/>
+    <use xlink:href="#flash" x="1352" y="849"/>
+    <use xlink:href="#flash" x="51" y="1238"/>
+    <use xlink:href="#flash" x="1348" y="1380"/>
+    <use xlink:href="#flash" x="45" y="1738"/>
+    <use xlink:href="#flash" x="1355" y="1901"/>
+  </g>
+</svg>

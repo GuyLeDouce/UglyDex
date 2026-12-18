@@ -151,6 +151,7 @@ export function CollectionViewer({
 
   function reset() {
     surface.current?.style.setProperty('--light-x', '50%');
+    surface.current?.removeAttribute('data-aim');
   }
   return (
     <dialog
@@ -215,11 +216,16 @@ export function CollectionViewer({
           }}
           onPointerLeave={reset}
           onPointerMove={(e) => {
-            if (!motion || e.pointerType !== 'mouse') return;
+            if (
+              !motion ||
+              window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            )
+              return;
+            e.currentTarget.dataset.aim = 'true';
             const r = e.currentTarget.getBoundingClientRect();
             e.currentTarget.style.setProperty(
               '--light-x',
-              `${((e.clientX - r.left) / r.width) * 100}%`,
+              `${Math.max(0, Math.min(100, 100 - ((e.clientX - r.left) / r.width) * 100))}%`,
             );
           }}
         >

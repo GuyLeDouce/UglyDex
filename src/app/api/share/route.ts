@@ -120,6 +120,7 @@ export async function GET(request: Request) {
               ),
               'X-Card-Type': 'squig',
               'X-Card-Export': allowed ? '1' : '0',
+              'X-Card-Legendary': card.tradingCard.legendary ? '1' : '0',
               'X-Card-OG': card.tradingCard.og ? '1' : '0',
             }
           : {}),

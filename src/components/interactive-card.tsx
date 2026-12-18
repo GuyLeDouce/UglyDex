@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import {
-  cardFinishes,
+  cardMaterial,
+  prismFor,
   clampPose,
   loopPose,
   type CardFinish,
@@ -245,8 +246,8 @@ export function InteractiveCard({
               <h2 id="card-viewer-title">
                 {finish.collector
                   ? 'Blue & gold holographic'
-                  : cardFinishes[finish.rarity].label}
-                {finish.og ? ' · OG' : ''}
+                  : cardMaterial(finish).label}
+                {finish.og && prismFor(finish) !== 'og' ? ' · OG' : ''}
               </h2>
             </div>
             <button className="button" type="button" onClick={close} autoFocus>

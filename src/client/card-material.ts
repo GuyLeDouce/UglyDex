@@ -1,5 +1,7 @@
 import {
   cardMaterial,
+  prismFor,
+  prismInks,
   type CardFinish,
   type CardPose,
 } from '@/domain/card-finish';
@@ -74,6 +76,45 @@ export function paintCard(
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, 1500, 2100);
   ctx.restore();
+  // Full-height prism rails sit between the trim and the original image.
+  // Keep the centre, caption and the printed trait block entirely untouched.
+  const prism = prismFor(finish);
+  if (prism) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(64, 284, 78, 1200);
+    ctx.rect(1358, 284, 78, 1200);
+    ctx.rect(75, 83, 185, 52);
+    ctx.rect(1240, 83, 185, 52);
+    ctx.clip();
+    const offset = pose.x * 745 + pose.y * 520;
+    const beam = ctx.createLinearGradient(0, -300 + offset, 760, 1830 + offset);
+    const inks = prismInks[prism].edge.split(', ');
+    for (let i = 0; i <= 32; i++)
+      beam.addColorStop(i / 32, inks[i % inks.length]);
+    ctx.globalCompositeOperation = 'overlay';
+    ctx.globalAlpha = 0.88;
+    ctx.fillStyle = beam;
+    ctx.fillRect(0, 0, 1500, 2100);
+    ctx.globalCompositeOperation = 'screen';
+    const flash = ctx.createLinearGradient(
+      0,
+      -700 + offset,
+      840,
+      2150 + offset,
+    );
+    for (const at of [0.22, 0.43, 0.64, 0.85]) {
+      flash.addColorStop(at - 0.045, 'transparent');
+      flash.addColorStop(at, '#ffffff');
+      flash.addColorStop(at + 0.01, 'transparent');
+      flash.addColorStop(at + 0.017, '#ffffffac');
+      flash.addColorStop(at + 0.022, 'transparent');
+    }
+    ctx.globalAlpha = material.sheen;
+    ctx.fillStyle = flash;
+    ctx.fillRect(0, 0, 1500, 2100);
+    ctx.restore();
+  }
   // Broad rarity bars use a separate multiply-only foil pass. Dark printed
   // lettering remains dark while reflections travel across the colored stock.
   // The NFT and cream trait area are outside this mask.

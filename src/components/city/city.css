@@ -413,8 +413,8 @@
 .uc .rarity-uncommon {
   --foil: #68ffad;
 }
-.uc .ug-slot[data-step='0']:after,
-.uc .album-card .card-open:after {
+.uc .ug-slot[data-step='0']:not(:has([data-prism])):after,
+.uc .album-card .trading-face:not([data-prism]) .card-open:after {
   content: '';
   position: absolute;
   inset: 0;

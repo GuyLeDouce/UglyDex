@@ -1,3 +1,4 @@
+import { prismFor, prismInks } from '@/domain/card-finish';
 import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import type { SquigCardData } from '@/server/collections';
@@ -36,6 +37,7 @@ export function TradingCardFace({
     metadataSourceHash: null,
     metadataUpdatedAt: null,
   });
+  const prism = prismFor(card);
   const face = (
     <>
       <p className="trading-brand">SQUIGS RELOADED</p>
@@ -97,9 +99,16 @@ export function TradingCardFace({
     <div
       className="trading-face"
       data-finish={rarity}
+      data-prism={prism ?? undefined}
       data-og={card.og || undefined}
       style={
         {
+          ...(prism
+            ? {
+                '--prism-edge': prismInks[prism].edge,
+                '--prism-stock': prismInks[prism].stock,
+              }
+            : {}),
           '--card-light': palette.light,
           '--card-mid': palette.mid,
           '--card-dark': palette.dark,

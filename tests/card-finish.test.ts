@@ -6,6 +6,7 @@ import { expect, it } from 'vitest';
 import {
   cardFinishes,
   cardMaterial,
+  prismFor,
   clampPose,
   loopPose,
   parseCardFinish,
@@ -25,15 +26,38 @@ it('keeps OG independent and defaults missing metadata safely', () => {
   expect(cardFinishes.rare.foil).toBeLessThan(cardFinishes.epic.foil);
   expect(cardFinishes.epic.foil).toBeLessThan(cardFinishes.legendary.foil);
 });
-it('gives any OG a foil finish while keeping stronger rarity finishes', () => {
-  for (const rarity of ['unclassified', 'common', 'uncommon'] as const) {
-    expect(cardMaterial({ rarity, og: true })).toBe(cardFinishes.rare);
-    expect(cardMaterial({ rarity, og: false })).toBe(cardFinishes[rarity]);
+it('uses premium opal foil on every OG and keeps stronger finishes on overlapping tiers', () => {
+  for (const rarity of [
+    'unclassified',
+    'common',
+    'uncommon',
+    'rare',
+    'epic',
+    'legendary',
+  ] as const) {
+    const finish = { rarity, og: true };
+    expect(prismFor(finish)).toBe(
+      ['epic', 'legendary'].includes(rarity) ? rarity : 'og',
+    );
+    expect(cardMaterial(finish).foil).toBeGreaterThan(
+      cardFinishes.legendary.foil,
+    );
+    if (rarity !== 'epic' && rarity !== 'legendary')
+      expect(cardMaterial({ rarity, og: false })).toBe(cardFinishes[rarity]);
   }
-  for (const rarity of ['rare', 'epic', 'legendary'] as const) {
-    expect(cardMaterial({ rarity, og: true })).toBe(cardFinishes[rarity]);
-    expect(cardMaterial({ rarity, og: false })).toBe(cardFinishes[rarity]);
+  for (const rarity of ['epic', 'legendary'] as const) {
+    expect(prismFor({ rarity, og: false })).toBe(rarity);
+    expect(cardMaterial({ rarity, og: false }).foil).toBeGreaterThan(
+      cardFinishes[rarity].foil,
+    );
+    expect(cardMaterial({ rarity, og: false, trophy: true })).toBe(
+      cardFinishes[rarity],
+    );
   }
+  expect(prismFor({ rarity: 'unclassified', og: false, legendary: true })).toBe(
+    'legendary',
+  );
+  expect(prismFor({ rarity: 'epic', og: false, collector: true })).toBeNull();
 });
 it('clamps interaction and produces a continuous restrained loop', () => {
   expect(clampPose(2)).toBe(1);
