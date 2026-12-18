@@ -61,6 +61,8 @@
 
 /* Finished trim is 2.5 × 3.5 inches. The frame and border are inside the trim. */
 .trading-face {
+  /* Printed ink must stay sharp inside the shadowed passport banner. */
+  text-shadow: none;
   --surface-muted: #52654c;
   --surface-accent: #164e35;
   position: relative;
