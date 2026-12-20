@@ -1,3 +1,4 @@
+import { avatarSquigId } from '@/server/collector-avatar';
 import { advance, type Presence } from '@/server/city-lobby';
 import { charmBalance } from '@/server/drip-sync';
 import { createHash } from 'node:crypto';
@@ -52,8 +53,13 @@ export async function GET(request:Request){
  }
  if(params.has('wardrobe')){
  const wallets=await activeAddresses(collectorId);
- const [catalog,held]=await Promise.all([catalogue(),wallets.length?db().squig.findMany({
- where:{...catalogScope,...ownedScope(wallets)},select:{tokenId:true}}):[]]);
+ const [catalog,held,profile]=await Promise.all([catalogue(),wallets.length?db().squig.findMany({
+ where:{...catalogScope,...ownedScope(wallets)},select:{tokenId:true},
+ orderBy:[{mawRank:{sort:'asc',nulls:'last'}},{tokenId:'asc'}]}):[],
+ params.has('pfp') && wallets.length
+   ? db().collector.findUnique({where:{id:collectorId},select:{avatar:true}})
+   : null]);
+      const selected = avatarSquigId(profile?.avatar ?? null);
       const mine = new Set(held.map(t => t.tokenId));
       const isEquipment=(slot:string)=>slot.trim().toLowerCase()!=='background';
       const rows = new Map<string, [string, string, number, number, number]>();
@@ -70,7 +76,10 @@ export async function GET(request:Request){
         }
       }
       if (catalog.length < 4444 || rows.size < 300) throw new Error('Incomplete catalogue');
-      return Response.json({ account, roster: catalog.filter(t => mine.has(t.tokenId)).map(t => ({
+      const profileToken = profile
+        ? (selected && mine.has(selected) ? selected : held[0]?.tokenId ?? null)
+        : null;
+      return Response.json({ account, profileToken, roster: catalog.filter(t => mine.has(t.tokenId)).map(t => ({
           no: t.tokenId, og: !!t.og,
           traits: t.traits.filter(t=>isEquipment(t.traitType)).map(a => [a.traitType.trim(), a.value.trim()]),
         })), rows: Array.from(rows.values()).filter(([slot])=>isEquipment(slot)), tokens: mine.size, linked: wallets.length > 0 }, { headers });

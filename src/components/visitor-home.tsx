@@ -61,6 +61,9 @@ export async function VisitorHome() {
             <Link className="button" href="/arcade">
               Play Ugly Arcade
             </Link>
+            <a className="button" href="https://play.uglydex.com/">
+              Play Ugly City
+            </a>
             <Link className="text-link" href="/connect">
               Connect your wallet
             </Link>

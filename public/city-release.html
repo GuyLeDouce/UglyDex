@@ -543,7 +543,9 @@ addEventListener('pagehide',pushSave)
 setInterval(()=>{if(dirty&&account&&!blocked&&!busy)pushSave()},12000)
 function who(){return s.token?'n'+s.token:String(s.hero)}
 function unit(){return s.fighters[who()]??={xp:0,wins:0,hp:s.token?hero()[2]:s.health[s.hero]}}
+let profileToken=null
 function buildRoster(data){
+ profileToken=data.profileToken??null
  const byName=new Map(threads.map(a=>[traitKey(a.slot,a.name),a.id]))
  ownedCards=(data.roster||[]).map(r=>{
  const look={}
@@ -773,7 +775,7 @@ function syncCloset(){
  if(syncing)return syncing
  syncing=(async()=>{
  try{
- const r=await fetch('https://uglydex.com/api/city?wardrobe=1',{credentials:'include',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)})
+ const r=await fetch('https://uglydex.com/api/city?wardrobe=1'+(location.hash==='#pfp'?'&pfp=1':''),{credentials:'include',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)})
  if(r.status===401||r.status===403){if(account)return endSession();wardrobeLive=false;return}
  if(!r.ok)throw Error('Unavailable')
  const data=await r.json();if(account&&account!==data.account)return endSession();rosterAccount=data.account;installCatalog(data)
@@ -1515,10 +1517,35 @@ function list(title,desc,opts,ret=world,columns=false,m='panelmode'){
  setMode(m);choices=opts;back=ret;panel.innerHTML='<section class="panel"><h2>'+title+'</h2>'+desc+'<div class="list '+(columns?'cols':'')+'">'+opts.map((a,i)=>'<button data-i="'+i+'">'+a[0]+'</button>').join('')+'</div></section>';select(0)
 }
 function world(){setMode('world');save()}
+function playProfile(){
+ const card=()=>account&&!issue&&ownedCards.find(r=>r.no===profileToken)
+ const r=card()
+ if(!r)return saved?resume():choose()
+ if(saved){
+  started=true
+  const blockedSwitch=s.token!==r.no&&!changeFighter(r.k,r)
+  resume()
+  if(blockedSwitch)note('Reach dry land to change Squigs')
+  return
+ }
+ intro(r.k,r.og,()=>{
+  const current=card()
+  if(!current)return choose()
+  start(current.k,current.og)
+  changeFighter(current.k,current)
+ })
+}
 function title(){started=false;net12=visit12=null;
  setMode('title');cam.z=0
  panel.innerHTML='<div><div class="badge">SQUIGS  /  FIVE DISTRICTS</div><div class="logo">UGLY <span>CITY</span></div></div><div><button data-i="0">'+(saved?'▶ Continue':'▶ Press start')+'</button><p><span id="syncState">'+(account?summary():'Guest · '+(canSave?'Local save':'Session only'))+'</span></p></div>'
- choices=[[0,saved?resume:choose]]
+ const preferred=account&&!issue&&ownedCards.find(r=>r.no===profileToken)
+ choices=[[0,preferred?playProfile:saved?resume:choose]]
+ if(preferred){
+  const button=panel.querySelector('button')
+  button.textContent+=' as #'+preferred.no
+  button.insertAdjacentHTML('afterend','<button class="connect13" data-i="1">'+(saved?'Continue as saved':'Choose another')+'</button>')
+  choices.push([1,saved?resume:choose])
+ }
  if(!account&&location.hostname==='play.uglydex.com'){
  panel.querySelector('button').insertAdjacentHTML('afterend','<button class="connect13" data-i="1">Sign in</button>')
  choices.push([1,()=>connectCity(title)])

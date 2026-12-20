@@ -184,6 +184,9 @@ export async function Hero({ id }: { id: string }) {
             <Link className="button primary" href="/collection">
               My collection →
             </Link>
+            <a className="button" href="https://play.uglydex.com/#pfp">
+              Play Ugly City
+            </a>
             {c.isPublic && (
               <Link
                 className="button"

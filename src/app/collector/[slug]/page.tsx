@@ -190,6 +190,9 @@ export default async function Collector({
           )}
           {p.bio && <p className="bio">{p.bio}</p>}
           <div className="ex-actions">
+            <a className="ex-play" href="https://play.uglydex.com/#pfp">
+              Play Ugly City
+            </a>
             <ProfileShare
               name={name}
               url={absoluteUrl(base)}
