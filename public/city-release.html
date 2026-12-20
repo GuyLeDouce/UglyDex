@@ -1359,7 +1359,17 @@ function player(dst,cx,cy,size,k,dir=2,phase=0,outfit=null){
  art.extra(name('Special'))
  dst.save();dst.translate(Math.round(cx),Math.round(cy));dst.imageSmoothingEnabled=false
  if(dir===3)dst.scale(-1,1)
- const n=Math.round(96*size/76)
+ let n=Math.round(96*size/76)
+ // Leave a border around tall hats and wide effects in portrait canvases only.
+ if(dst.canvas.width<=100 && (hn||gear.Special!=null)){
+ const pixels=c.getImageData(0,0,96,96).data
+ let top=87,left=48,right=48
+ for(let y=0;y<96;y++)for(let x=0;x<96;x++)if(pixels[4*(y*96+x)+3]){
+ top=Math.min(top,y);left=Math.min(left,x);right=Math.max(right,x+1)
+ }
+ const room=Math.min(cx,dst.canvas.width-cx)-3
+ n=Math.min(n,Math.floor((cy-3)*96/(87-top)),Math.floor(room*96/Math.max(48-left,right-48)))
+ }
  dst.drawImage(inkSprite,-Math.round(n/2),-Math.round(87*n/96),n,n)
  dst.restore()
 }
