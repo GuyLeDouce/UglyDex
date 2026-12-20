@@ -1,6 +1,8 @@
 import { createDecipheriv } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
+import { db } from '@/server/db';
+import { activeAddresses, ownedScope, catalogScope } from '@/server/collections';
 import { adminActor } from '@/server/admin';
 
 export const dynamic = 'force-dynamic';
@@ -23,17 +25,51 @@ export async function GET(request: Request) {
     headers.set('Access-Control-Allow-Origin', origin);
     headers.set('Access-Control-Allow-Credentials', 'true');
   }
-  if (!(await adminActor())) {
+  const actor = await adminActor();
+  if (!actor) {
     return new Response('<meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#14112a;color:white;font:18px system-ui;padding:10%"><h1>Admin access required</h1><p>Sign in to UglyDex with your admin Discord account, then reopen this page.</p><a style="color:cyan" href="https://uglydex.com/connect">Open UglyDex</a></body>', { status: 403, headers });
   }
   try {
-    const key = process.env.CITY_PREVIEW_KEY_06;
+    if (new URL(request.url).searchParams.get('wardrobe') === '1') {
+      // Both actor forms carry the collector ID of the authorized session.
+      const collectorId = actor.slice(actor.indexOf(':') + 1);
+      const wallets = await activeAddresses(collectorId);
+      const [catalog, held] = await Promise.all([
+        db().squig.findMany({
+          where: catalogScope,
+          select: { tokenId: true, traits: { select: { traitType: true, value: true } } },
+          orderBy: { tokenId: 'asc' },
+        }),
+        wallets.length ? db().squig.findMany({
+          where: { ...catalogScope, ...ownedScope(wallets) },
+          select: { tokenId: true },
+        }) : [],
+      ]);
+      const mine = new Set(held.map(t => t.tokenId));
+      const rows = new Map<string, [string, string, number, number, number]>();
+      for (const token of catalog) {
+        for (const trait of token.traits) {
+          const slot = trait.traitType.trim();
+          const value = trait.value.trim();
+          if (!slot || !value) continue;
+          const id = JSON.stringify([slot, value]);
+          const row = rows.get(id) ?? [slot, value, token.tokenId, 0, 0] as [string, string, number, number, number];
+          if (mine.has(token.tokenId) && !row[3]) row[3] = token.tokenId;
+          row[4]++;
+          rows.set(id, row);
+        }
+      }
+      if (catalog.length < 4444 || rows.size < 300) throw new Error('Incomplete catalogue');
+      headers.set('Content-Type', 'application/json; charset=utf-8');
+      return Response.json({ rows: Array.from(rows.values()), tokens: mine.size, linked: wallets.length > 0 }, { headers });
+    }
+    const key = process.env.CITY_PREVIEW_KEY_07;
     if (!key || !/^[a-f0-9]{64}$/.test(key)) throw new Error();
     const data = await readFile(process.cwd() + '/assets/private/city.enc');
     const decrypt = createDecipheriv('aes-256-gcm', Buffer.from(key, 'hex'), data.subarray(0, 12));
     decrypt.setAuthTag(data.subarray(-16));
     const html = gunzipSync(Buffer.concat([decrypt.update(data.subarray(12, -16)), decrypt.final()]));
-    headers.set('X-City-Preview', '06');
+    headers.set('X-City-Preview', '07');
     headers.set('Access-Control-Expose-Headers', 'X-City-Preview');
     return new Response(html.toString('utf8'), { headers });
   } catch {
