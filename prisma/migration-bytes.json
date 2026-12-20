@@ -163,5 +163,10 @@
     "source": "d6beac8cdc38f21bba04bb2d847d2af19e66ed5b8d92a61465504c56f387dcc9",
     "production": "d6beac8cdc38f21bba04bb2d847d2af19e66ed5b8d92a61465504c56f387dcc9",
     "staging": "d6beac8cdc38f21bba04bb2d847d2af19e66ed5b8d92a61465504c56f387dcc9"
+  },
+  "20261220140000_city_presence": {
+    "source": "287849cf5c5187c84cad1e77645962c288a8acca75d7a9add45c046c5039d43f",
+    "production": "287849cf5c5187c84cad1e77645962c288a8acca75d7a9add45c046c5039d43f",
+    "staging": "287849cf5c5187c84cad1e77645962c288a8acca75d7a9add45c046c5039d43f"
   }
 }

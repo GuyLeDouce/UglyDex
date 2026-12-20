@@ -32,6 +32,7 @@ model CollectorSupport {
 }
 
 model Collector {
+  cityPresence CityPresence?
   citySave CitySave?
   support CollectorSupport?
   id           String                 @id @default(uuid()) @db.Uuid
@@ -1561,4 +1562,13 @@ model CitySave {
 model CityLobby {
   id Int @id
   state Json @default("{}")
+}
+
+model CityPresence {
+  alias String @id @db.VarChar(16)
+  collectorId String @unique @db.Uuid
+  collector Collector @relation(fields:[collectorId],references:[id],onDelete:Cascade)
+  seen DateTime @default(now()) @db.Timestamptz(6)
+  position Json
+  @@index([seen])
 }
