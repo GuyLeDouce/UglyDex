@@ -234,6 +234,7 @@ let s=fresh(),saved=false,canSave=true;
 try{let j=JSON.parse(localStorage.getItem(key));if(j&&Number.isInteger(j.x)&&j.visited){loadData(j)}}catch{canSave=false}
 let mode='title',started=false,forceCab=false,keys={},directions=[],path=[],dest=null,walk=null,near=null,goal=null,last=0,cam={x:0,y:0,z:0},scale,originX,originY,W,H,tick=0,noticeT,choices=[],index=0,back=null,lines=[],done,duel,doorWait=0;
 const names=['First Impressions','Registration Office','Ugly Care','Tourist Trap Hotel','Training Arena','Arrival Terminal','Welcome Centre','Tourist Information','InSquignito’s Booth','General Store','The Bare Minimum','Ugly Underground','Replication Station'],skins=['Retro Classic','Ugly Arcade','Born Ugly'];
+// portrait:start
 const cast=[
  ['Tourist','#ff9a51',60,'Flash','Pocket Sand','Weaken','I Want a Refund','Photo op','cab','Take a taxi','The driver insists on being in your photo. You get a free lift to the hotel.',3],
  ['Squig','#ffd63e',62,'Heckle','Mimic','Copy next hit','Identity Crisis','Impersonate','rink','Copy Rink’s voice','You sound exactly like Rink requesting a lift to practice. Even Rink waves goodbye.',4],
@@ -242,6 +243,7 @@ const cast=[
  ['Zombie','#ff6978',78,'Head Toss','Reattach','Heal 14 HP','Some Assembly Required','Slip through','noodle','Squeeze into a vent','You send an arm through the kitchen vent. The rest of you catches up at the market.',9],
  ['Robot','#83edff',68,'Pulse','Overclock','Armour + burst','Factory Reset','Override','pop','Hack the machine','The vending machine accepts your command. A service elevator opens to the lab.',12]
 ]
+// portrait:end
 const hero=()=>cast[s.hero], maxHP=()=>hero()[2]+Math.min(50,2*(level()-1)), level=()=>1+Math.floor(unit().xp/100)
 const deskNames=['','City clerk','Nurse','Reception','Coach','Arrivals agent','Welcome team','City guide','InSquignito','Cashier','Your apartment','Ticket gate','Replicate']
 const places=[
@@ -543,9 +545,11 @@ addEventListener('pagehide',pushSave)
 setInterval(()=>{if(dirty&&account&&!blocked&&!busy)pushSave()},12000)
 function who(){return s.token?'n'+s.token:String(s.hero)}
 function unit(){return s.fighters[who()]??={xp:0,wins:0,hp:s.token?hero()[2]:s.health[s.hero]}}
-let profileToken=null
+const requestedSquig=Number(/^#squig=([1-9]\d{0,3})$/.exec(location.hash)?.[1])||null
+let launchToken=null
+// portrait:start
 function buildRoster(data){
- profileToken=data.profileToken??null
+ launchToken=requestedSquig??data.profileToken??null
  const byName=new Map(threads.map(a=>[traitKey(a.slot,a.name),a.id]))
  ownedCards=(data.roster||[]).map(r=>{
  const look={}
@@ -555,6 +559,7 @@ function buildRoster(data){
  return {...r,look,k:k>0?k:/Elf/.test(star)?2:/Zombie/.test(star)?4:/Slime|Shark/.test(star)?3:/Robot|Power/.test(star)?5:1,derived:k<=0}
  })
 }
+// portrait:end
 function checkOwnership(){
  if(!s.token||issue||!syncedAt||ownedCards.some(a=>a.no===s.token&&a.k===s.hero))return
  s.token=0;s.hero=0;s.hp=unit().hp;if(outside()&&canal(s.x,s.y)&&!has(2)){s.x=21;s.y=16}s.og=!!unit().og;if(started)save()
@@ -733,7 +738,9 @@ const bases=[
  [3148,'Zombie','Black Tank','Triple','Toothless'],
  [3805,'Dark Robot','Born Ugly Tee','Anger Cyclops','Neutral']
 ]
+// portrait:start
 const slots=['Head','Body','Eyes','Mouth']
+// portrait:end
 const threads=[
  ['Green Cap',3,15,'pace',8],['Pink Beanie',4,22,'guard',1],['Cowboy',1554,35,'hit',2],['Yellow Punk',3218,25,'charge',6],['Crown',9,70,'open',25],['Gold Visor',3075,55,'special',3],
  ['Purple Tee',8,12,'special',1],['White Tee',16,12,'heal',5],['Blue Overalls',2489,40,'guard',2],['Red Tracksuit',2604,48,'pace',15],['Prison',3,32,'hit',2],['Pink Hoodie',3592,40,'charge',8],
@@ -742,8 +749,10 @@ const threads=[
 ].map(([name,token,price,stat,n],id)=>({name,token,price,stat,n,id,slot:slots[Math.floor(id/6)]}))
 // First 24 IDs are permanent Build 06 save IDs. Other IDs never depend on sort order.
 const original=threads.slice();let wardrobeLive=location.hostname==='play.uglydex.com'
+// portrait:start
 const allSlots=['Head','Body','Eyes','Mouth','Skin','Special','Legend','Type','Status']
 const traitKey=(slot,name)=>JSON.stringify([slot,name])
+// portrait:end
 const traitHTML=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 let closetIndex=new Map(original.map(a=>[a.id,a])),syncedAt=0,syncing=null,issue=false,totalHeld=0,linked=false
 const item=id=>closetIndex.get(id)
@@ -835,6 +844,7 @@ function fitting(a,buy,ret,back=()=>rack(a.slot,buy,ret)){
  tryOn(next)
 }
 // The colours and symbols are keyed by the collection names, never token IDs.
+// portrait:start
 const swatches={gold:'#ffda57',blonde:'#ffdf6b',yellow:'#ffe56a',pink:'#ff92ae',red:'#fc475a',blue:'#579ff4',purple:'#7461e8',green:'#28c782',white:'#fffdf0',black:'#302f34',brown:'#773c34',grey:'#ada9ac',beige:'#d5af81',iridescent:'#cacefa'}
 const tint=(n,f)=>swatches[n.split(' ').find(x=>swatches[x])]||f
 const skinTones={'amphibian green':'#17cf8c','amphibian red':'#ef5886','amphibian purple':'#7458d9','dark robot':'#4a4951',robot:'#aaa9af',zombie:'#58a378','dark zombie':'#48856b',crystal:'#c5edef',gold:'#ffdf69',purple:'#7068c5',green:'#65a881',brown:'#ab7047','dark brown':'#815038',beige:'#f2cca3'}
@@ -1374,6 +1384,7 @@ function player(dst,cx,cy,size,k,dir=2,phase=0,outfit=null){
  dst.drawImage(inkSprite,-Math.round(n/2),-Math.round(87*n/96),n,n)
  dst.restore()
 }
+// portrait:end
 
 let pins=[],effectUntil=0,beatAt=0,bar=0
 function ambience(t){
@@ -1517,8 +1528,8 @@ function list(title,desc,opts,ret=world,columns=false,m='panelmode'){
  setMode(m);choices=opts;back=ret;panel.innerHTML='<section class="panel"><h2>'+title+'</h2>'+desc+'<div class="list '+(columns?'cols':'')+'">'+opts.map((a,i)=>'<button data-i="'+i+'">'+a[0]+'</button>').join('')+'</div></section>';select(0)
 }
 function world(){setMode('world');save()}
-function playProfile(){
- const card=()=>account&&!issue&&ownedCards.find(r=>r.no===profileToken)
+function playPreferred(){
+ const card=()=>account&&!issue&&ownedCards.find(r=>r.no===launchToken)
  const r=card()
  if(!r)return saved?resume():choose()
  if(saved){
@@ -1538,8 +1549,8 @@ function playProfile(){
 function title(){started=false;net12=visit12=null;
  setMode('title');cam.z=0
  panel.innerHTML='<div><div class="badge">SQUIGS  /  FIVE DISTRICTS</div><div class="logo">UGLY <span>CITY</span></div></div><div><button data-i="0">'+(saved?'▶ Continue':'▶ Press start')+'</button><p><span id="syncState">'+(account?summary():'Guest · '+(canSave?'Local save':'Session only'))+'</span></p></div>'
- const preferred=account&&!issue&&ownedCards.find(r=>r.no===profileToken)
- choices=[[0,preferred?playProfile:saved?resume:choose]]
+ const preferred=account&&!issue&&ownedCards.find(r=>r.no===launchToken)
+ choices=[[0,preferred?playPreferred:saved?resume:choose]]
  if(preferred){
   const button=panel.querySelector('button')
   button.textContent+=' as #'+preferred.no
@@ -1769,10 +1780,12 @@ function challenge(arena,retry,spec){
  list(arena?'Training Arena':'Coach • #3078','<p>'+((s.step===5&&arena)?'Win your fitness stamp. ':'Friendly practice. ')+s.hp+'/'+maxHP()+' HP. Defend to block a hit and charge EP.</p>',[
  ['Duel Coach',()=>fight()],['Type match',()=>list('Pick a rival','<p>Advantage adds 25% to attacks.</p>',cast.slice(1).map((h,i)=>[h[0]+'<small>'+edgeText(i+1)+'</small>',()=>fight(i+1)]).concat([['Back',()=>challenge(arena)]]),()=>challenge(arena),true)],['Later',world]])
 }
+// portrait:start
 const moveList=()=>[
  [hero()[3],1,0,'Basic hit • +1 EP'],[hero()[4],1,3,hero()[5]],['Defend',1,0,'Block • +3 EP'],['Street Sweep',1,2,'Strike + weaken'],
  ['Second Wind',2,2,'Restore 20 HP'],['Bad Taste',3,2,'Poison for 4 turns'],['Cheap Shot',4,4,'Stun for 1 turn'],['Double Take',5,3,'Two basic hits'],['Last Straw',6,4,'Stronger at low HP'],['Afterimage',8,3,'Dodge and strike'],['Blackout',10,6,'Triple special']]
 const loadout=()=>unit().moves??=[0,1,2,3]
+// portrait:end
 function moveDesk(){
  const m=moveList(),a=loadout()
  list('Moves • Lv '+level(),'<p>Pick one slot to change. Keep one free move. '+(s.hero?'Strong vs '+cast[beats[s.hero]][0]+' • Weak vs '+cast[beats.indexOf(s.hero)][0]:'Tourist • Neutral')+'</p>',[
@@ -1940,6 +1953,7 @@ addEventListener('resize',resize)
 // Squigs Reloaded 1/1 reference set. The map sprites are drawn on a 36 unit grid.
 // One row per Legend. The contact points to another Legend by token, never by display order.
 // name, token, location, colour, title, intro, contact, prompt, controls, solution, response, ending, memento, revisit
+// portrait:start
 const tales=`Brit|1988|The Exceptions Desk|7498ff|Order in the Pub|The karaoke ban has my signature on it. So does the incident report. As the incident, apparently.|1865|Brit sang all six verses during a minute of silence. File the appeal in order. Admit it, make amends, then set a limit.|Offer an apology/Admit to verse six/One song only|102|I shall accept the apology in the spirit in which I hope it is eventually offered.|One song. Fine. Does an opera count as one song?|Bent microphone|They’ve added a maximum duration. Bastards.
 Borat Bodybuilder|1865|Embassy of Everybody|c5fd76|The First Friend|I have learned every greeting in the handbook. There is no chapter for somebody who doesn’t want a hug.|550|I’m tired today. I’d love some company. Can we skip the workout and the small talk?|Cheer louder/Sit beside me/Set a new goal|1|We sat there for twenty minutes. First time I’ve let the clock run without counting a set.|Excellent. Today we practise being happy with yesterday.|Handbook errata|I have added a blank page for quiet greetings.
 Gold Power|2848|The Gold Standard|ffcf34|The Zero CHARM Collection|Somebody left a potato in my vault. I know exactly who. I’m trying to work out what I owe them.|147|The potato was a gift. Try filing it. Which label will keep it out of the auction?|IRREPLACEABLE/Reserve price of one/Highest bidder|0|You can keep something because you like who gave it to you. I thought you knew that.|Can’t tell you what a potato cost that year. I remember where you were sitting when you gave me that, though.|Potato photograph|It’s sprouted. I appear to have earned interest.
@@ -1963,6 +1977,7 @@ Bodybuilder|550|The Stronghold|df9469|The Weight of Enough|I broke my personal b
  const [name,no,place,col,title,intro,friend,prompt,buttons,pattern,reply,end,gift,again]=line.split('|')
  return {id,name,no:+no,place,col:'#'+col,title,intro,friend:+friend,prompt,buttons:buttons.split('/'),answers:pattern.split(','),reply,end,gift,again,zone:Math.floor(id/4)}
 })
+// portrait:end
 const stage=q=>s.stories[q.no]||0, partner=q=>tales.find(a=>a.no===q.friend)
 const nextStop=q=>stage(q)===1?partner(q):q
 const totalStories=()=>tales.filter(q=>stage(q)===3).length
@@ -2036,6 +2051,7 @@ function streetStar(c,d,t){
  legend(c,27,-14,70,i)
  c.restore()
 }
+// portrait:start
 function guestSprite(c,x,y,size,i){
  const q=tales[i-11],u=q.no,f=q.col,k='#1e142a',w='#fffade'
  c.save();c.translate(x,y);c.scale(size/36,size/36)
@@ -2067,11 +2083,15 @@ function guestSprite(c,x,y,size,i){
  if(u===4321)b(3,-21,2,5,'#6af5ff')
  c.restore()
 }
+// portrait:end
 
 const stars=[...leads.map(l=>l[3]),'InSquignito','Night','Purple Yeti','Yellow Slime','Purple Zombie','Silver Power',...tales.map(q=>q.name)]
+// portrait:start
 const tokens=[3462,3339,2970,2111,3953,3216,558,221,4444,3707,4198,...tales.map(q=>q.no)]
+// portrait:end
 const artURL=i=>collectionArt(tokens[i])
 const collectionArt=no=>'https://uglydex.com/api/artwork/squigs/QmTVMmCGAYyRZ7QhdR6khzv4yvJwoVvtuc2Uq5eRuUVoFQ/'+no+'/384'
+// portrait:start
 function legend(c,x,y,size,i){
  if(i>=11)return guestSprite(c,x,y,size,i)
  c.save();c.translate(Math.round(x),Math.round(y));c.scale(size/36,size/36)
@@ -2105,6 +2125,7 @@ function legend(c,x,y,size,i){
  if(spy){b(-10,-30,20,1,k);b(-1,-39,2,9,k);for(let j=-15;j<=15;j++){let h=8-Math.floor(j*j/32);b(j,-31-h,1,h,k);b(j,-30-h,1,Math.max(0,h-2),['#fe5665','#65b8ff','#ffc64e','#7956b6'][Math.floor((j+15)/8)])}}
  c.restore()
 }
+// portrait:end
 function portrait(who){
  let i=stars.indexOf(who);if(i<0)return ''
  if(!s.met.includes(i)){s.met.push(i);save()}

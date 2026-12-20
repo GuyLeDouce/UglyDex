@@ -21,6 +21,7 @@ import { Progression } from '@/components/progression';
 import { notFound } from 'next/navigation';
 import { squigProfile } from '@/server/profiles';
 import { Artwork } from '@/components/artwork';
+import { SquigCityCard } from '@/components/squig-city-card';
 import { TradingCardFace } from '@/components/trading-card-face';
 import { Passport } from '@/components/passport';
 import { passport } from '@/server/provenance';
@@ -122,16 +123,19 @@ export default async function Squig({
         </div>
       </div>
       <section className="specimen">
-        <figure className="specimen-art">
+        <SquigCityCard
+          key={s.tokenId}
+          token={s.tokenId}
+          og={!!s.og}
+          owned={!!owned && !r.digested}
+          traits={s.traits.map((t): [string, string] => [t.traitType.trim(), t.value.trim()])}
+        >
           <div className="squig-spin passport-spin">
             <div className="squig-spin-rotor">
               <TradingCardFace item={s} priority heading={false} />
             </div>
           </div>
-          <figcaption className="specimen-caption">
-            Original · Squigs Reloaded · Ugly Labs
-          </figcaption>
-        </figure>
+        </SquigCityCard>
         <div className="specimen-info">
           <p className="eyebrow">SQUIGS RELOADED / ETHEREUM</p>
           <h1>
