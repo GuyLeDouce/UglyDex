@@ -55,6 +55,7 @@ export async function GET(request:Request){
  const [catalog,held]=await Promise.all([catalogue(),wallets.length?db().squig.findMany({
  where:{...catalogScope,...ownedScope(wallets)},select:{tokenId:true}}):[]]);
       const mine = new Set(held.map(t => t.tokenId));
+      const isEquipment=(slot:string)=>slot.trim().toLowerCase()!=='background';
       const rows = new Map<string, [string, string, number, number, number]>();
       for (const token of catalog) {
         for (const trait of token.traits) {
@@ -71,8 +72,8 @@ export async function GET(request:Request){
       if (catalog.length < 4444 || rows.size < 300) throw new Error('Incomplete catalogue');
       return Response.json({ account, roster: catalog.filter(t => mine.has(t.tokenId)).map(t => ({
           no: t.tokenId, og: !!t.og,
-          traits: t.traits.map(a => [a.traitType.trim(), a.value.trim()]),
-        })), rows: Array.from(rows.values()), tokens: mine.size, linked: wallets.length > 0 }, { headers });
+          traits: t.traits.filter(t=>isEquipment(t.traitType)).map(a => [a.traitType.trim(), a.value.trim()]),
+        })), rows: Array.from(rows.values()).filter(([slot])=>isEquipment(slot)), tokens: mine.size, linked: wallets.length > 0 }, { headers });
      }
  return fail(404)
  }catch{return fail(503)}

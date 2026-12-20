@@ -456,6 +456,9 @@ function loadData(data){
  s.fighters[who()]={xp:s.xp,wins:s.master[s.hero]||0,hp:s.hp}
  s.accounted=s.xp
  }
+ // Keep historical purchase IDs, but retire the slot from every character and preset.
+ for(const look of Object.values(s.looks))if(look&&typeof look==='object')delete look.Background
+ for(const outfits of Object.values(s.presets))for(const look of Object.values(outfits||{}))if(look&&typeof look==='object')delete look.Background
  s.format=9;saved=true
 }
 function localCopy(){
@@ -737,7 +740,7 @@ const threads=[
 ].map(([name,token,price,stat,n],id)=>({name,token,price,stat,n,id,slot:slots[Math.floor(id/6)]}))
 // First 24 IDs are permanent Build 06 save IDs. Other IDs never depend on sort order.
 const original=threads.slice();let wardrobeLive=location.hostname==='play.uglydex.com'
-const allSlots=['Head','Body','Eyes','Mouth','Skin','Special','Background','Legend','Type','Status']
+const allSlots=['Head','Body','Eyes','Mouth','Skin','Special','Legend','Type','Status']
 const traitKey=(slot,name)=>JSON.stringify([slot,name])
 const traitHTML=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 let closetIndex=new Map(original.map(a=>[a.id,a])),syncedAt=0,syncing=null,issue=false,totalHeld=0,linked=false
@@ -745,12 +748,13 @@ const item=id=>closetIndex.get(id)
 const available=a=>!!a&&(!!a.from||s.unlocked.includes(a.id))
 const kit=(k=s.hero)=>Object.fromEntries(Object.entries(s.looks[k===s.hero?who():k]||{}).filter(([slot,id])=>item(id)?.slot===slot&&available(item(id))))
 const boost=stat=>Object.values(kit()).reduce((a,id)=>a+(item(id)?.stat===stat?item(id).n:0),0)
-const perk=a=>({pace:'Move time −'+a.n+'%',guard:'Block '+a.n+' damage',hit:'Basic +'+a.n,special:'Special +'+a.n,heal:'Soda +'+a.n+' HP',charge:'Charge +'+a.n+' per turn',open:'Start Ugly +'+a.n+'%'})[a.stat]||({Legend:'Full costume',Type:'Appearance only',Status:'Flair only',Background:'Aura',Skin:'Palette',Special:'Accessory'})[a.slot]||'Cosmetic'
+const perk=a=>({pace:'Move time −'+a.n+'%',guard:'Block '+a.n+' damage',hit:'Basic +'+a.n,special:'Special +'+a.n,heal:'Soda +'+a.n+' HP',charge:'Charge +'+a.n+' per turn',open:'Start Ugly +'+a.n+'%'})[a.stat]||({Legend:'Full costume',Type:'Appearance only',Status:'Flair only',Skin:'Palette',Special:'Accessory'})[a.slot]||'Cosmetic'
 const sampleURL=no=>collectionArt(no)
 function installCatalog(data){
  const old=new Map(original.map(a=>[traitKey(a.slot,a.name),a]))
  const built=new Map()
  for(const [slot,name,token,from,count] of data.rows){
+ if(slot.trim().toLowerCase()==='background')continue
  if(!allSlots.includes(slot)||typeof name!=='string'||!name||!Number.isInteger(token)||!Number.isInteger(from)||!Number.isInteger(count))throw Error('Invalid trait')
  const id=traitKey(slot,name),base=old.get(id),tier=count<10?3:count<45?2:count<100?1:0
  const stat={Head:['pace','charge','open'],Body:['guard','hit','heal'],Eyes:['special','open','hit'],Mouth:['heal','charge','special']}[slot]?.[token%3]
@@ -788,11 +792,11 @@ function dressRoom(buy=false,ret=dex,force=false){
  }
  const k=s.hero,o=kit(),home=()=>dressRoom(buy,ret)
  const groups=allSlots.filter(slot=>threads.some(a=>a.slot===slot))
- const base=['Bald',bases[k][2],bases[k][3],bases[k][4],bases[k][1],'None','None','None',hero()[0],'None']
+ const base={Head:'Bald',Body:bases[k][2],Eyes:bases[k][3],Mouth:bases[k][4],Skin:bases[k][1],Type:hero()[0]}
  const count=threads.filter(available).length
  list(buy?'Trait shop • '+s.ub+' UB':'Wardrobe • '+hero()[0],'<div class="fit"><canvas id="try" width="92" height="92"></canvas><div>'+count+' / '+threads.length+' unlocked<p>'+(wardrobeLive?(issue?'Sync failed':(linked?totalHeld+' Squigs':'No wallet')+' • Scroll ↓'):'Local wardrobe')+'</p></div></div>',[
  ...(wardrobeLive?[[issue?'Retry sync':'My Squigs',()=>issue?dressRoom(buy,ret,true):rack('*',false,ret,0,home)],['Sync now',()=>dressRoom(buy,ret,true)]]:[]),
- ...groups.map((slot,i)=>{const pool=threads.filter(a=>a.slot===slot);return [slot+' · '+pool.filter(available).length+'/'+pool.length+'<small>'+traitHTML(item(o[slot])?.name||base[i])+'</small>',()=>rack(slot,buy,ret)]}),
+ ...groups.map(slot=>{const pool=threads.filter(a=>a.slot===slot);return [slot+' · '+pool.filter(available).length+'/'+pool.length+'<small>'+traitHTML(item(o[slot])?.name||base[slot]||'None')+'</small>',()=>rack(slot,buy,ret)]}),
  ...(buy?[['Wardrobe',()=>dressRoom(false,()=>dressRoom(true,ret))]]:[['Bonuses',()=>list('Trait bonuses',Object.values(o).map(id=>'<p>'+traitHTML(item(id).name)+' • '+perk(item(id))+'</p>').join('')||'<p>Visit a market to add traits.</p>',[['Back',home],['Reset look',()=>{s.looks[who()]={};save();home()}]],home,true)]]),
  ['Back',ret]],ret,true)
  tryOn(o)
@@ -810,8 +814,9 @@ function rack(slot,buy,ret,pg=0,back=()=>dressRoom(buy,ret)){
  ['Back',back],...(pages>1?[['Jump',jump]]:[])],back,true)
 }
 function fitting(a,buy,ret,back=()=>rack(a.slot,buy,ret)){
+ if(!allSlots.includes(a.slot))return back()
  const o=kit(),old=item(o[a.slot]),owned=available(a),remove=old===a
- const next={...o};if(remove)delete next[a.slot];else{next[a.slot]=a.id;if(a.slot!=='Legend'&&a.slot!=='Background'&&a.slot!=='Status')delete next.Legend}
+ const next={...o};if(remove)delete next[a.slot];else{next[a.slot]=a.id;if(a.slot!=='Legend'&&a.slot!=='Status')delete next.Legend}
  const label=remove?'Remove':owned?'Equip':issue?'Retry sync':'Buy & wear • '+a.price+' UB'
  list(traitHTML(a.name)+' • '+s.ub+' UB','<div class="fit"><canvas id="try" width="92" height="92"></canvas><div>'+a.slot+' • '+(a.from?'Yours ':'')+'#'+a.token+'<p>'+perk(a)+'</p><small>'+(remove?'Preview without trait':o.Legend&&!next.Legend?'Removes costume':old?'Replaces '+traitHTML(old.name):'Try-on')+'</small></div><img alt="#'+a.token+'" src="'+sampleURL(a.token)+'"></div>',[
  [label,()=>{
@@ -834,16 +839,6 @@ function colorOf(n){return dye(n,['#bb6553','#4e9fc1','#8e6acd','#b7df58','#f491
 function pattern(l,n,x,y,col){
  const h=inkCode(n)
  for(let j=0;j<15;j++)if(h>>j&1)l(x+j%5,y+Math.floor(j/5),1,1,col)
-}
-function backdrop(l,n){
- let f=colorOf(n)
- for(let j=0;j<28;j++){
- let a=j*Math.PI/14+tick/2600,x=Math.round(14*Math.cos(a)),y=Math.round(14*Math.sin(a))-18
- if(/portal/.test(n))l(x,y,3,3,j%3?f:'#fff')
- else if(/boom/.test(n)){if(j%2)l(x,y,2,4,f)}
- else if(/splash/.test(n)){if(j%3)l(x+(j%4)-2,y,2+j%3,2+j%3,f)}
- else l(x,-2+Math.round(2*Math.sin(a)),3,2,f)
- }
 }
 function topLayer(l,b,n,skin,back){
  let f=colorOf(n),d='#241c30',w='#fffeda',g='#ffdb51',a=/black|ninja|purple|blue|army/.test(n)?w:d
@@ -924,7 +919,6 @@ function player(c,cx,cy,size,k,dir=2,phase=0,outfit=null){
  const line=(x,y,w,h,f=dark)=>{c.fillStyle=f;c.fillRect(x,y,w,h)}
  const box=(x,y,w,h,f)=>{line(x+1,y,w-2,h);line(x,y+1,w,h-2);line(x+1,y+1,w-2,h-2,f)}
  c.save();c.translate(Math.round(cx),Math.round(cy));c.scale((dir===3?-1:1)*size/38,size/38)
- if(outfit.Background)backdrop(line,name('Background'))
  if(outfit.Status){let og=name('Status')==='og';line(-13,-2,26,2,og?'#ffc644':'#74eafa');line(-13,-4,og?6:3,2,white)}
  const costume=tokens.indexOf(item(outfit.Legend)?.token)
  if(costume>=0){legend(c,0,-Math.round(Math.abs(phase)*2),34,costume);c.restore();return}
