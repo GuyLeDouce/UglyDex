@@ -22,7 +22,6 @@ export function ProfileWalkthrough({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [dripChoice, setDripChoice] = useState<boolean | null>(null);
   const [chooseAvatar, setChooseAvatar] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -114,33 +113,8 @@ export function ProfileWalkthrough({
           )}
           {step === 'DRIP' && (
             <>
-              <h1>Hi {name}, do you know your DRIP ID?</h1>
-              <div className="actions">
-                <button
-                  className="button primary"
-                  aria-pressed={dripChoice === true}
-                  onClick={() => setDripChoice(true)}
-                >
-                  Yes, I have it
-                </button>
-                <a
-                  className="button"
-                  href="https://squigs.io/discord"
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => setDripChoice(false)}
-                >
-                  No — find it in Discord ↗
-                </a>
-              </div>
-              {dripChoice === false && (
-                <p role="status">
-                  In the Squigs Discord, type <code>/mydrip</code> in chat. Then
-                  come back here and enter your ID below. Your place is saved;
-                  this step stays open until your ID is verified.
-                </p>
-              )}
-              {dripChoice !== null && <CharmDripLink onboarding />}
+              <h1>Hi {name}, let’s connect DRIP.</h1>
+              <CharmDripLink onboarding />
             </>
           )}
           {step === 'AVATAR' && (

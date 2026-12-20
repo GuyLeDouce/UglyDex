@@ -49,7 +49,10 @@ export async function getDiscordIdentitiesForWallet(address: string) {
 export async function getDripMemberMappings(
   pairs: { discordId: string; walletAddress: string }[],
 ) {
+  const guild = process.env.ECOSYSTEM_GUILD_ID;
+  if (!guild) return { ok: false, reason: 'unconfigured' } as const;
   const requested = pairs.map((pair) => ({
+    guild_id: discordId.parse(guild),
     discord_id: discordId.parse(pair.discordId),
     wallet_address: normalizeWallet(pair.walletAddress),
   }));

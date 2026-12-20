@@ -127,7 +127,33 @@ describe('POST /api/charm/link', () => {
     const response = await POST(request({ dripUserId: memberId }));
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({
-      error: 'We could not verify that DRIP account belongs to you.',
+      error: expect.stringContaining('/mydrip'),
     });
   });
+});
+
+it('only accepts explicit automatic lookup with no caller-supplied identity', async () => {
+  expect(
+    (await POST(request({ automatic: true, discordId: '123' }))).status,
+  ).toBe(400);
+  expect(
+    (await POST(request({ automatic: true, dripUserId: memberId }))).status,
+  ).toBe(400);
+  expect((await POST(request({ automatic: true }))).status).toBe(200);
+  expect(mocks.verifyAndLinkDripMember).toHaveBeenCalledExactlyOnceWith(
+    'collector-fixture',
+    null,
+    true,
+  );
+});
+it('normalizes pasted IDs before verification', async () => {
+  expect(
+    (await POST(request({ dripUserId: ' ' + memberId.toUpperCase() + ' ' })))
+      .status,
+  ).toBe(200);
+  expect(mocks.verifyAndLinkDripMember).toHaveBeenCalledWith(
+    'collector-fixture',
+    memberId,
+    true,
+  );
 });

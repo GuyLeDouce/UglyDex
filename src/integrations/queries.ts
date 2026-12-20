@@ -19,7 +19,7 @@ export const sourceQueries = {
   dripIdentity: {
     integration: 'links',
     input: z.tuple([z.string().min(2).max(50000)]),
-    sql: 'SELECT DISTINCT wl.discord_id, lower(wl.wallet_address) AS wallet_address, wl.drip_member_id FROM public.wallet_links wl JOIN jsonb_to_recordset($1::jsonb) AS requested(discord_id text, wallet_address text) ON wl.discord_id = requested.discord_id AND lower(wl.wallet_address) = requested.wallet_address WHERE wl.verified = true AND wl.drip_member_id IS NOT NULL ORDER BY wl.discord_id, wallet_address, wl.drip_member_id LIMIT 500',
+    sql: 'SELECT DISTINCT wl.discord_id, lower(wl.wallet_address) AS wallet_address, wl.drip_member_id FROM public.wallet_links wl JOIN jsonb_to_recordset($1::jsonb) AS requested(guild_id text, discord_id text, wallet_address text) ON wl.guild_id = requested.guild_id AND wl.discord_id = requested.discord_id AND lower(wl.wallet_address) = requested.wallet_address WHERE wl.verified = true AND wl.drip_member_id IS NOT NULL ORDER BY wl.discord_id, wallet_address, wl.drip_member_id LIMIT 500',
   },
   collectorDuels: {
     integration: 'uglybot',
