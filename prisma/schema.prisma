@@ -1557,3 +1557,8 @@ model CitySave {
   payload Json
   updatedAt DateTime @default(now()) @db.Timestamptz(6)
 }
+
+model CityLobby {
+  id Int @id
+  state Json @default("{}")
+}

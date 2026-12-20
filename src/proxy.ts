@@ -36,7 +36,7 @@ export function proxy(request: NextRequest) {
 (async () => {
   try {
     const response = await fetch('https://uglydex.com/admin/ugly-city', {credentials:'include', redirect:'error', cache:'no-store'});
-    if (!response.ok || response.headers.get('X-City-Preview') !== '09') throw new Error();
+    if (!response.ok || response.headers.get('X-City-Preview') !== '12') throw new Error();
     const game = await response.text();
     document.open();
     document.write(game);

@@ -1,3 +1,5 @@
+import { advance } from '@/server/city-lobby';
+import { charmBalance } from '@/server/drip-sync';
 import { createDecipheriv, createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
@@ -74,13 +76,13 @@ export async function GET(request: Request) {
           traits: t.traits.map(a => [a.traitType.trim(), a.value.trim()]),
         })), rows: Array.from(rows.values()), tokens: mine.size, linked: wallets.length > 0 }, { headers });
     }
-    const key = process.env.CITY_PREVIEW_KEY_09;
+    const key = process.env.CITY_PREVIEW_KEY_12;
     if (!key || !/^[a-f0-9]{64}$/.test(key)) throw new Error();
     const data = await readFile(process.cwd() + '/assets/private/city.enc');
     const decrypt = createDecipheriv('aes-256-gcm', Buffer.from(key, 'hex'), data.subarray(0, 12));
     decrypt.setAuthTag(data.subarray(-16));
     const html = gunzipSync(Buffer.concat([decrypt.update(data.subarray(12, -16)), decrypt.final()]));
-    headers.set('X-City-Preview', '09');
+    headers.set('X-City-Preview', '12');
     headers.set('Access-Control-Expose-Headers', 'X-City-Preview');
     return new Response(html.toString('utf8'), { headers });
   } catch {
@@ -109,8 +111,29 @@ export async function POST(request: Request) {
   try {
     const raw = await request.text();
     if(raw.length>524288) return fail(413);
-    const {account,revision,payload} = JSON.parse(raw);
+    const data=JSON.parse(raw);
+    const {account,revision,payload}=data;
     if(account!==accountKey(collectorId))return fail(403);
+    if(new URL(request.url).searchParams.has('online')){
+      if(raw.length>5000)return fail(413);
+      if(data.op==='charm'){
+        const view=await charmBalance(collectorId);
+        return Response.json({balance:view.balance==null?null:String(view.balance),stale:view.stale},{headers});
+      }
+      let holder=false;
+      if(data.op==='duel'||data.op==='accept'){
+        const wallets=await activeAddresses(collectorId);
+        holder=!!wallets.length&&!!await db().squig.findFirst({where:{...catalogScope,...ownedScope(wallets)},select:{tokenId:true}});
+      }
+      const result=await db().$transaction(async tx=>{
+        const [row]=await tx.$queryRaw<{state:Parameters<typeof advance>[0]}[]>`SELECT "state" FROM "CityLobby" WHERE "id"=1 FOR UPDATE`;
+        if(!row)throw Error('Lobby unavailable');
+        const output=advance(row.state,account.slice(0,16),data,holder);
+        await tx.$executeRaw`UPDATE "CityLobby" SET "state"=${JSON.stringify(row.state)}::jsonb WHERE "id"=1`;
+        return output;
+      });
+      return Response.json(result,{headers});
+    }
     if(!Number.isSafeInteger(revision)||revision<0||!payload||payload.format!==9||
       !Number.isInteger(payload.hero)||payload.hero<0||payload.hero>5||
       !Number.isInteger(payload.step)||payload.step<0||payload.step>13||
