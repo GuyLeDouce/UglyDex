@@ -27,13 +27,13 @@ export async function GET(request: Request) {
     return new Response('<meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#14112a;color:white;font:18px system-ui;padding:10%"><h1>Admin access required</h1><p>Sign in to UglyDex with your admin Discord account, then reopen this page.</p><a style="color:cyan" href="https://uglydex.com/connect">Open UglyDex</a></body>', { status: 403, headers });
   }
   try {
-    const key = process.env.CITY_PREVIEW_KEY_05;
+    const key = process.env.CITY_PREVIEW_KEY_06;
     if (!key || !/^[a-f0-9]{64}$/.test(key)) throw new Error();
     const data = await readFile(process.cwd() + '/assets/private/city.enc');
     const decrypt = createDecipheriv('aes-256-gcm', Buffer.from(key, 'hex'), data.subarray(0, 12));
     decrypt.setAuthTag(data.subarray(-16));
     const html = gunzipSync(Buffer.concat([decrypt.update(data.subarray(12, -16)), decrypt.final()]));
-    headers.set('X-City-Preview', '05');
+    headers.set('X-City-Preview', '06');
     headers.set('Access-Control-Expose-Headers', 'X-City-Preview');
     return new Response(html.toString('utf8'), { headers });
   } catch {
