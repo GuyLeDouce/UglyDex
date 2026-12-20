@@ -2,6 +2,7 @@ import type { NextConfig } from 'next';
 const config: NextConfig = {
   poweredByHeader: false,
   outputFileTracingIncludes: {
+    '/admin/ugly-city': ['./assets/private/city.enc'],
     '/api/arcade/music/*': ['./assets/arcade/music/*.enc'],
     '/api/share': ['./assets/fonts/*.ttf'],
     '/privacy': ['./PRIVACY.md'],

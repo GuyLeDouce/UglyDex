@@ -14,6 +14,40 @@ const publicKeys = new Set(
 );
 
 export function proxy(request: NextRequest) {
+  if (request.headers.get('host') === 'play.uglydex.com') {
+    const headers = {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'private, no-store',
+      'X-Robots-Tag': 'noindex, nofollow',
+      'X-Frame-Options': 'DENY',
+    };
+    if (request.nextUrl.pathname !== '/' || !['GET','HEAD'].includes(request.method)) {
+      return new NextResponse(null, {status: 404, headers});
+    }
+    // Keep the admin session on the apex. No game data or credentials in this shell.
+    return new NextResponse(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UglyDex • Private preview</title>
+<body style="background:#14112a;color:white;font:18px system-ui;padding:10%">
+<h1 id="message">Checking admin access…</h1>
+<div hidden id="help"><p>Sign in with your admin Discord account, then return here.</p>
+<a style="color:cyan" href="https://uglydex.com/connect" target="_blank" rel="noopener">Open UglyDex</a>
+ · <a style="color:cyan" href="/">Try again</a></div>
+<script>
+(async () => {
+  try {
+    const response = await fetch('https://uglydex.com/admin/ugly-city', {credentials:'include', redirect:'error', cache:'no-store'});
+    if (!response.ok || response.headers.get('X-City-Preview') !== '02') throw new Error();
+    const game = await response.text();
+    document.open();
+    document.write(game);
+    document.close();
+  } catch {
+    document.getElementById('message').textContent = 'Admin access required';
+    document.getElementById('help').hidden = false;
+  }
+})();
+</script></body>`, {headers});
+  }
   if (!transitionEnabled()) return NextResponse.next();
   const host = request.headers.get('host');
   const www = host === 'www.uglydex.com';
