@@ -24,14 +24,14 @@ window.uglyCityPortrait=(canvas,no,og,traits)=>{
  threads=clean.map(([slot,name])=>({slot,name,token:no,id:traitKey(slot,name)}))
  buildRoster({roster:[{no,og,traits:clean}]})
  const {k,look}=ownedCards[0]
- s={hero:k,og}
+ s={hero:k,og,token:no}
  tick=0
  const ctx=canvas.getContext('2d')
  ctx.clearRect(0,0,96,96)
  ctx.imageSmoothingEnabled=false
- player(ctx,48,89,look.Legend?74:80,k,2,0,look)
- const h=hero(), moves=moveList()
- return {type:h[0],accent:h[1],hp:h[2],special:h[6],ability:h[7],
+ player(ctx,48,89,look.Legend?74:80,k,2,0,look,no)
+ const h=hero(), moves=moveList(), sig=signature(no)
+ return {type:sig?.name||h[0],accent:h[1],hp:h[2],special:sig?.move||h[6],effect:sig?.desc,ability:h[7],
    moves:loadout().map(i=>moves[i])}
 }
 })();`;

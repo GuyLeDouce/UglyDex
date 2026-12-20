@@ -10,6 +10,7 @@ type Fighter = {
   hp: number;
   moves: [string, number, number, string][];
   special: string;
+  effect?: string;
   ability: string;
 };
 type Traits = [string, string][];
@@ -52,7 +53,8 @@ function PixelFace({ token, og, traits }: { token: number; og: boolean; traits: 
             ))}
           </ul>
           <div className={styles.footer}>
-            <div><small>Ugly move</small><b>{fighter.special}</b></div>
+            <div><small>{fighter.effect ? 'Legend move' : 'Ugly move'}</small><b>{fighter.special}</b>
+              {fighter.effect && <small>{fighter.effect}</small>}</div>
             <div><small>City ability</small><b>{fighter.ability}</b></div>
           </div>
         </>
