@@ -6,12 +6,16 @@ import { join } from 'node:path';
 export const dynamic = 'force-static';
 
 export async function GET() {
-  const html = await readFile(join(process.cwd(), 'public/city-release.html'), 'utf8');
+  const html = await readFile(
+    join(process.cwd(), 'public/city-release.html'),
+    'utf8',
+  );
   const blocks = Array.from(
     html.matchAll(/^\/\/ portrait:start\n([\s\S]*?)^\/\/ portrait:end$/gm),
     (match) => match[1],
   );
-  if (blocks.length !== 10) throw new Error('Incomplete Ugly City portrait source');
+  if (blocks.length !== 10)
+    throw new Error('Incomplete Ugly City portrait source');
   const script = `(() => {
 'use strict'
 const requestedSquig=null

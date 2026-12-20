@@ -16,11 +16,24 @@ type Fighter = {
 type Traits = [string, string][];
 declare global {
   interface Window {
-    uglyCityPortrait: (canvas: HTMLCanvasElement, token: number, og: boolean, traits: Traits) => Fighter;
+    uglyCityPortrait: (
+      canvas: HTMLCanvasElement,
+      token: number,
+      og: boolean,
+      traits: Traits,
+    ) => Fighter;
   }
 }
 
-function PixelFace({ token, og, traits }: { token: number; og: boolean; traits: Traits }) {
+function PixelFace({
+  token,
+  og,
+  traits,
+}: {
+  token: number;
+  og: boolean;
+  traits: Traits;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [fighter, setFighter] = useState<Fighter | null>(null);
   const [error, setError] = useState(false);
@@ -33,15 +46,34 @@ function PixelFace({ token, og, traits }: { token: number; og: boolean; traits: 
     }
   }
   return (
-    <div className={styles.face} style={{ '--tone': fighter?.accent } as CSSProperties}>
-      <Script src="/city-portrait.js" onReady={draw} onError={() => setError(true)} />
-      <div className={styles.header}><b>UGLY CITY</b><span>#{token}</span></div>
+    <div
+      className={styles.face}
+      style={{ '--tone': fighter?.accent } as CSSProperties}
+    >
+      <Script
+        src="/city-portrait.js"
+        onReady={draw}
+        onError={() => setError(true)}
+      />
+      <div className={styles.header}>
+        <b>UGLY CITY</b>
+        <span>#{token}</span>
+      </div>
       <div className={styles.stage}>
-        <canvas width={96} height={96} ref={ref} role="img" aria-label={'Pixel Squig #' + token} />
+        <canvas
+          width={96}
+          height={96}
+          ref={ref}
+          role="img"
+          aria-label={'Pixel Squig #' + token}
+        />
       </div>
       {fighter ? (
         <>
-          <div className={styles.type}><strong>{fighter.type}</strong><b>{fighter.hp} HP</b></div>
+          <div className={styles.type}>
+            <strong>{fighter.type}</strong>
+            <b>{fighter.hp} HP</b>
+          </div>
           <div className={styles.label}>Starting moves</div>
           <ul className={styles.moves}>
             {fighter.moves.map(([name, , cost, effect]) => (
@@ -53,17 +85,35 @@ function PixelFace({ token, og, traits }: { token: number; og: boolean; traits: 
             ))}
           </ul>
           <div className={styles.footer}>
-            <div><small>{fighter.effect ? 'Legend move' : 'Ugly move'}</small><b>{fighter.special}</b>
-              {fighter.effect && <small>{fighter.effect}</small>}</div>
-            <div><small>City ability</small><b>{fighter.ability}</b></div>
+            <div>
+              <small>{fighter.effect ? 'Legend move' : 'Ugly move'}</small>
+              <b>{fighter.special}</b>
+              {fighter.effect && <small>{fighter.effect}</small>}
+            </div>
+            <div>
+              <small>City ability</small>
+              <b>{fighter.ability}</b>
+            </div>
           </div>
         </>
-      ) : <p role="status">{error ? 'Pixel card unavailable. Try switching cards again.' : 'Loading pixel card…'}</p>}
+      ) : (
+        <p role="status">
+          {error
+            ? 'Pixel card unavailable. Try switching cards again.'
+            : 'Loading pixel card…'}
+        </p>
+      )}
     </div>
   );
 }
 
-export function SquigCityCard({ token, og, traits, owned, children }: {
+export function SquigCityCard({
+  token,
+  og,
+  traits,
+  owned,
+  children,
+}: {
   token: number;
   og: boolean;
   traits: Traits;
@@ -74,18 +124,35 @@ export function SquigCityCard({ token, og, traits, owned, children }: {
   return (
     <figure className={'specimen-art ' + styles.shell}>
       <div role="group" aria-label="Card view" className={styles.switcher}>
-        <button type="button" aria-pressed={!pixel} onClick={() => setPixel(false)}>Original</button>
-        <button type="button" aria-pressed={pixel} onClick={() => setPixel(true)}>Ugly City</button>
+        <button
+          type="button"
+          aria-pressed={!pixel}
+          onClick={() => setPixel(false)}
+        >
+          Original
+        </button>
+        <button
+          type="button"
+          aria-pressed={pixel}
+          onClick={() => setPixel(true)}
+        >
+          Ugly City
+        </button>
       </div>
       <div hidden={pixel}>{children}</div>
       {pixel && <PixelFace token={token} og={og} traits={traits} />}
       {owned && (
-        <a className={'button primary ' + styles.play} href={'https://play.uglydex.com/#squig=' + token}>
+        <a
+          className={'button primary ' + styles.play}
+          href={'https://play.uglydex.com/#squig=' + token}
+        >
           Play as this Squig
         </a>
       )}
       <figcaption className="specimen-caption">
-        {pixel ? 'Ugly City · Base stats · Original traits' : 'Original · Squigs Reloaded · Ugly Labs'}
+        {pixel
+          ? 'Ugly City · Base stats · Original traits'
+          : 'Original · Squigs Reloaded · Ugly Labs'}
       </figcaption>
     </figure>
   );

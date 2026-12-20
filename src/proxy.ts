@@ -15,13 +15,16 @@ const publicKeys = new Set(
 
 export function proxy(request: NextRequest) {
   if (request.headers.get('host') === 'play.uglydex.com') {
-    if (request.nextUrl.pathname !== '/' || !['GET','HEAD'].includes(request.method))
-      return new NextResponse(null, {status:404});
-    const target=request.nextUrl.clone();
-    target.pathname='/city-release.html';
-    target.search='';
-    const response=NextResponse.rewrite(target);
-    response.headers.set('Cache-Control','public, max-age=0, must-revalidate');
+    if (
+      request.nextUrl.pathname !== '/' ||
+      !['GET', 'HEAD'].includes(request.method)
+    )
+      return new NextResponse(null, { status: 404 });
+    const target = request.nextUrl.clone();
+    target.pathname = '/city-release.html';
+    target.search = '';
+    const response = NextResponse.rewrite(target);
+    response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
     return response;
   }
   if (!transitionEnabled()) return NextResponse.next();
@@ -66,4 +69,3 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: ['/((?!api/|_next/|brand/|icons/|achievements/|card-backs/).*)'],
 };
-
