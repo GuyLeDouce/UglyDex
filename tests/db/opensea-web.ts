@@ -33,6 +33,8 @@ export async function openSeaWebTests(
       await page.setViewportSize({ width, height: 1000 });
       for (const path of ['/squigs', '/squigs/listings']) {
         await page.goto(base + path);
+        if (path === '/squigs')
+          await page.locator('details.uc-filters > summary').click();
         await page
           .getByLabel('Sort', { exact: true })
           .selectOption('price-desc');

@@ -1142,3 +1142,15 @@
   padding: 0;
   border: 0;
 }
+
+/* The City shell already provides side gutters on small screens. */
+@media (max-width: 600px) {
+  .uc #main:has(.collection-grid.album) {
+    width: 100%;
+    padding-inline: 12px;
+  }
+  .uc .collection-grid.album {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 100%;
+  }
+}

@@ -34,25 +34,25 @@ it('accepts collector format only for collector profiles and names downloads dis
     expect(shareSchema.safeParse({ ...spec, kind }).success).toBe(false);
   expect(shareFilename(spec)).toBe('uglydex-fixture-collector-card.png');
 });
-it('renders full size cards, long names and unscored profiles without fabricating values', async () => {
-  mkdirSync('.data/interactive-cards', { recursive: true });
-  for (const [name, c] of Object.entries({
-    standard: card,
-    long: { ...card, title: 'A Very Long Collector Display Name Here' },
-    pending: {
-      ...card,
-      collectorCard: {
-        avatar: null,
-        avatarTokenId: null,
-        completion: null,
-        discovered: null,
-        traits: null,
-        historicalSets: null,
-        achievements: null,
-        level: null,
-      },
+for (const [name, c] of Object.entries({
+  standard: card,
+  long: { ...card, title: 'A Very Long Collector Display Name Here' },
+  pending: {
+    ...card,
+    collectorCard: {
+      avatar: null,
+      avatarTokenId: null,
+      completion: null,
+      discovered: null,
+      traits: null,
+      historicalSets: null,
+      achievements: null,
+      level: null,
     },
-  })) {
+  },
+})) {
+  it(`renders the ${name} collector card at full size without fabricating values`, async () => {
+    mkdirSync('.data/interactive-cards', { recursive: true });
     const art: Record<number, string | null> = process.env.COLLECTOR_SAMPLE_ART
       ? {
           0:
@@ -71,8 +71,8 @@ it('renders full size cards, long names and unscored profiles without fabricatin
       `.data/interactive-cards/collector-${name}.png`,
       result.bytes,
     );
-  }
-});
+  });
+}
 it('fails rather than exporting a misleading missing-avatar card', async () => {
   await expect(
     renderShareSafe(

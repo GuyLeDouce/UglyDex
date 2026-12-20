@@ -128,7 +128,10 @@ export default async function Squig({
           token={s.tokenId}
           og={!!s.og}
           owned={!!owned && !r.digested}
-          traits={s.traits.map((t): [string, string] => [t.traitType.trim(), t.value.trim()])}
+          traits={s.traits.map((t): [string, string] => [
+            t.traitType.trim(),
+            t.value.trim(),
+          ])}
         >
           <div className="squig-spin passport-spin">
             <div className="squig-spin-rotor">
