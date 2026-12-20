@@ -728,7 +728,7 @@ const bases=[
  [3558,'Brown','Black Tee','Angry Cyclops','Neutral'],
  [300,'Dark Brown Elf','Black Tank','Triple','Oh'],
  [453,'Amphibian Purple','Black Tee','Cyclops','Afraid'],
- [3148,'Zombie','Black Tank','Bionic Lashes','Toothless'],
+ [3148,'Zombie','Black Tank','Triple','Toothless'],
  [3805,'Dark Robot','Born Ugly Tee','Anger Cyclops','Neutral']
 ]
 const slots=['Head','Body','Eyes','Mouth']
@@ -1316,21 +1316,21 @@ function player(dst,cx,cy,size,k,dir=2,phase=0,outfit=null){
  if(sn==='gold'){b(-12,-57,2,11,'#fffaad');b(-10,-59,4,2,white)}
  if(sn.includes('amphibian'))for(let i=0;i<28;i++)b(i*7%25-12,i*13%22-59,1,1,glow)
  if(!back){
- const triple=/triple|fire/.test(en)||(eyes==null&&elf)
+ const triple=/triple|fire/.test(en)||(eyes==null&&(elf||z))
  const anger=eyes===14||/angry|anger/.test(en)||(eyes==null&&(k===1||bot))
- const tech=/bionic/.test(en)||eyes==null&&z
+ const tech=/bionic/.test(en)
  const pair=/surgery|patch/.test(en)||(!k&&!en)
  const cent=pair?(side?[0,12]:[-8,8]):triple?(side?[2,11]:[-9,0,9]):[side?7:0]
  const blink=phase===0&&size>75&&tick%4100>3980&&!/terminator|fire/.test(en)
  for(const x of cent){
  const w=pair?13:triple?11:17,h=pair?13:triple?11:15,l=x-(w>>1),y=triple?-53:-56
- if(eyes===12||/lash/.test(en)||eyes==null&&z)for(let i=-4;i<=4;i+=4)b(x+i,y-2,2,4)
+ if(eyes===12||/lash/.test(en))for(let i=-4;i<=4;i+=4)b(x+i,y-2,2,4)
  shape(l,y+1,w,h,4,deep)
  if(blink&&!tech){b(l+1,-48,w-2,2);continue}
  bead(l,y,w,h,white,4)
  shape(l+2,y+2,w-4,h-4,2,tech?'#494456':'#d5c6b5')
  shape(l+2,y+2,w-5,h-6,2,tech?'#595465':white)
- if(tech){b(x-4,-51,9,7,'#291a35');b(x-3,-50,7,5,'#ff466c');b(x-1,-49,3,3,'#ffedbf');b(x+3,-54,2,2,white)}
+ if(tech){shape(l+1,y+1,w-2,h-2,5,white);for(let [i,j] of [[-4,-3],[2,-3],[-1,2]])shape(x+i,-49+j,4,4,2,dark)}
  else{
  if(triple)shape(l+1,y+1,w-2,h-2,3,white)
  let px=x+(side?2:0),py=triple?-50:pair?-52:-51
@@ -1344,7 +1344,6 @@ function player(dst,cx,cy,size,k,dir=2,phase=0,outfit=null){
  if(en.includes('suspect')){b(l,y,w,5,skin);b(l,y+4,w,2);b(l,y+10,w,2);b(l,y+12,w,3,skin)}
  if(en.includes('fire')){shape(l+1,y+1,w-2,h-2,3,dark);for(let j=-3;j<=3;j+=2){b(x+j,-48-Math.abs(j),2,5,'#ff5544');b(x+j,-47,2,3,gold)}}
  if(en.includes('terminator')){bead(x-11,-54,23,11,en.includes('gold')?gold:'#35333e',4);b(x-8,-50,17,3,'#f52e44');b(x-3,-50,6,1,white)}
- if(tech&&en){shape(l+1,y+1,w-2,h-2,5,white);for(let [i,j] of [[-4,-3],[2,-3],[-1,2]])shape(x+i,-49+j,4,4,2,dark)}
  }
  if(en.includes('patch')){let a=side?11:8;bead(a-7,-57,14,16,'#39373e',6);b(a-2,-63,3,9);b(a+4,-43,3,7)}
  if(en.includes('surgery')){let a=side?6:0;b(a,-53,1,9);for(let y=-52;y<=-46;y+=3)b(a-2,y,5,1)}
