@@ -905,7 +905,188 @@ function accessory(l,b,n,side){
  if(/parakeet|piranha/.test(n)){b(-17,-20,7,8,n==='piranha'?'#ef6b48':'#4adc78');l(-15,-18,2,2,w);l(-11,-17,2,2,g)}
  if(/blunt|cigarette/.test(n)){l(x,-17,9,2,n==='blunt'?'#be8853':w);l(x+8,-17,1,2,'#f76b42')}
 }
-function player(c,cx,cy,size,k,dir=2,phase=0,outfit=null){
+const inkSprite=document.createElement('canvas')
+inkSprite.width=96;inkSprite.height=96
+const spriteBrush=inkSprite.getContext('2d',{willReadFrequently:true})
+function player(dst,cx,cy,size,k,dir=2,phase=0,outfit=null){
+ const gear=outfit||{},name=slot=>item(gear[slot])?.name.toLowerCase()||''
+ const type=cast.findIndex(a=>a[0].toLowerCase()===name('Type'));if(type>0)k=type
+ if(!k||gear.Legend!=null)return priorPlayer(dst,cx,cy,size,k,dir,phase,outfit)
+ const c=spriteBrush
+ c.setTransform(1,0,0,1,48,87);c.clearRect(-48,-87,96,96)
+ const [head,bodyTrait,eyes,mouth]=slots.map(slot=>gear[slot])
+ const en=name('Eyes'),mn=name('Mouth'),bn=name('Body'),sn=name('Skin'),hn=name('Head')
+ const side=dir===1||dir===3,back=dir===0,bot=k===5,elf=k===2,z=k===4,fin=k===3
+ const dark='#241526',white='#fff9e4',gold='#ffcc51',heel='#494468'
+ const skin=dye(sn,['','#c67c4b','#985034','#9663ed','#64b88b','#626478'][k])
+ const mix=(a,b,n)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-n)+parseInt(b.slice(i,i+2),16)*n).toString(16).padStart(2,'0')).join('')
+ const deep=mix(skin,'#33132e',.62),shade=mix(skin,'#371332',.36),glow=mix(skin,'#fff7c0',.34),rim=mix(skin,'#fffce3',.66)
+ const cloth=typeof bodyTrait==='string'?(/naked|tattoo|chain|boxing|belt|musclor/.test(bn)?skin:colorOf(bn)):['#9253d9',white,'#4265bb','#ef3c51',white,'#ff7cbc'][bodyTrait-6]||(bot?'#f5eddf':'#302b40')
+ const fold=mix(cloth,'#211733',.48),seam=mix(cloth,'#cdcfea',.29)
+ const b=(x,y,w,h,f=dark)=>{c.fillStyle=f;c.fillRect(x,y,w,h)}
+ const shape=(x,y,w,h,r,f)=>{
+ for(let i=0;i<h;i++){let d=r-Math.min(i,h-1-i);let e=d>0?Math.round(r-Math.sqrt(Math.max(0,r*r-d*d))*.92):0;b(x+e,y+i,w-2*e,1,f)}
+ }
+ const bead=(x,y,w,h,f,r=3)=>{shape(x,y,w,h,r,dark);shape(x+2,y+2,w-4,h-4,Math.max(0,r-2),f)}
+ const stride=Math.round(phase*4)
+ if(gear.Status)b(-19,-2,38,2,name('Status')==='og'?gold:'#58eeed')
+ shape(-21,-5,42,8,4,'#2d1a4080')
+ shape(-16,-4,32,6,3,'#201831a0')
+ const line=(x,y,w,h,f)=>b(x*2,2*y,w*2,h*2,f)
+ const box=(x,y,w,h,f)=>bead(x*2,y*2,w*2,h*2,f,3)
+ for(const j of [-1,1]){
+ let x=side?j*stride*2:7*j,foot=back?0:Math.min(0,stride*j),y=foot
+ if(back)y=Math.min(0,-stride*j)
+ c.save();c.translate(x,y)
+ bead(-5,-16,10,13,bodyTrait===8?cloth:heel,2)
+ b(-3,-10,6,2,white);b(-3,-9,6,1,bot?'#54ceeb':'#e25d51')
+ const toe=side?3:2*j
+ bead(toe-7,-8,14,9,back?heel:'#a74444',3)
+ b(toe-5,-3,10,2,white);b(toe-6,-1,12,1,'#a39baa')
+ if(!back){b(toe-4,-5,5,2,white);b(toe+2,-6,2,2,gold)}
+ c.restore()
+ }
+ c.translate(0,-Math.round(Math.abs(phase)*2))
+ const tank=bodyTrait==null&&(elf||z)||/tank/.test(bn)
+ function arm(j){
+ c.save();c.translate(side?-2+j*stride*2:j*15,-30+j*stride)
+ bead(-5,1,10,19,shade,4);b(-3,5,5,12,skin);b(-3,8,1,7,glow)
+ bead(-5,13,11,9,skin,4);b(-2,19,5,1,shade);b(2,15,2,3,glow);b(1,17,1,2,deep)
+ if(!tank){bead(-6,0,12,13,bot&&bodyTrait==null?'#4485ce':cloth,4);b(-3,2,5,2,seam);b(-4,9,8,1,fold);b(-4,10,8,1,seam)}
+ if(k===4){b(-3,9,4,2,deep);b(-2,9,2,1,'#ea8b8b')}
+ if(outfit&&s.og&&j===1)b(-2,12,3,2)
+ c.restore()
+ }
+ if(side)arm(-1);else{arm(-1);arm(1)}
+ const w=side?21:29,L=-Math.floor(w/2)
+ bead(L,-34,w,24,fold,5)
+ b(L+3,-30,w-7,16,cloth);b(L+4,-27,2,10,seam)
+ b(L+3,-14,w-6,1,seam);b(L+3,-13,w-6,1,fold)
+ b(L+w-6,-26,3,11,fold)
+ for(let i=0;i<4;i++)b(L+4+i,-19+i,3,1,fold)
+ const x0=side?4:0
+ bead(x0-7,-36,14,10,shade,4);b(x0-5,-29,10,1,seam)
+ if(!back&&bodyTrait==null){
+ if(bot){
+ for(let i=0;i<4;i++)b(x0-7+i*4,-24,3,4,'#2a1d31')
+ b(x0-6,-19,12,2,'#477cca')
+ }else{
+ b(x0-4,-24,8,1,seam);b(x0-3,-23,6,1,seam)
+ }
+ }
+ if(bodyTrait===8){b(-11,-29,22,9,white);for(const j of [-8,6]){b(j,-29,4,11,cloth);b(j+1,-22,2,2,gold)}b(-5,-19,10,5,fold);b(-4,-18,8,1,seam)}
+ if(bodyTrait===10)for(let y=-28;y<-14;y+=5)b(-12,y,24,2)
+ if(bodyTrait===9||bodyTrait===11){b(-1,-29,2,16,white);b(-7,-18,14,1,fold)}
+ if(typeof bodyTrait==='string')topLayer(line,box,bn,skin,back)
+ if(side)arm(1)
+ for(let j of [-1,1]){
+ if(side&&j===1)continue
+ c.save();c.scale(j,1)
+ if(elf||z){
+ for(let i=0;i<15;i++){
+ const y=-49-Math.round(i*.52),h=15-Math.floor(i*.8)
+ b(13+i,y,2,h);if(i<14){b(13+i,y+2,1,h-4,skin);b(13+i,y+2,1,2,glow);if(i<9)b(13+i,y+5,1,8-i,shade)}
+ }
+ if(z){b(20,-47,5,3,deep);b(21,-47,3,2,'#fc969e');b(24,-53,4,4,'#ee9587');b(25,-52,2,2,dark)}
+ }else if(fin){
+ for(let i=0;i<3;i++){
+ const length=[12,14,10][i]
+ for(let a=0;a<length;a++){const y=-53+i*6+Math.floor((i-1)*a*.6),h=9-Math.floor(a*.45);b(13+a,y,2,h);if(a<length-1){b(13+a,y+1,1,h-2,'#f68ccf');b(13+a,y+1,1,1,'#ffe1db');b(13+a,y+h-3,1,1,shade)}}
+ }
+ }else{
+ bead(12,-50,11,13,skin,5);b(17,-47,4,6,deep);b(17,-46,2,4,glow);b(16,-49,4,1,rim)
+ if(bot){b(16,-48,4,8,shade);b(17,-46,2,4,'#52e6ed')}
+ }
+ c.restore()
+ }
+ // Taper the chin, light the cheek and separate the jaw from the collar.
+ const contour=[9,6,4,3,2,2,1,1,1,0,0,0,0,0,0,0,0,0,0,1,1,1,2,2,3,3,4,4,5,6,7,8,10,12]
+ for(let y=0;y<34;y++){
+ const e=bot?(y<3?[4,2,1][y]:y>29?[1,2,4,6][y-30]:0):contour[y]
+ const left=e-17+(side&&y>21?2:0),width=35-e*2
+ b(left,y-65,width,1)
+ if(y>1&&y<32){
+ let h=y-65,border=Math.max(2,contour[Math.max(0,y-2)]-e+1,contour[Math.min(33,y+2)]-e+1)
+ if(bot)border=2
+ const span=width-2*border
+ b(left+border,h,span,1,deep)
+ if(y<31)b(left+border,h,span-2,1,shade)
+ if(y<29)b(left+border,h,span-4,1,skin)
+ if(y<5)b(left+border,h,span-5,1,glow)
+ if(y<22)b(left+border,h,2,1,glow)
+ }
+ }
+ b(-8,-62,9,1,rim);b(-12,-60,4,2,glow);b(-11,-60,2,1,rim)
+ if(bot){
+ b(-15,-56,31,2,deep);b(-14,-54,29,1,glow);b(-12,-61,23,2,glow)
+ for(const x of [-12,10]){b(x,-51,2,14,deep);b(x+1,-48,1,8,glow);b(x,-39,2,2,rim);b(x,-59,2,2,dark)}
+ if(back){bead(-8,-49,16,12,shade);for(let n=0;n<3;n++)b(-5,-46+2*n,10,1,'#60eafc')}
+ }
+ if(fin||z){for(const [x,y] of [[-11,-56],[-7,-58],[8,-59],[10,-42],[-10,-40],[4,-56],[-13,-52]]){b(x,y,3,2,fin?'#dc98cc':shade);b(x,y,1,1,glow)}}
+ if(z){b(4,-61,7,2,deep);b(6,-62,1,4,dark);b(9,-62,1,4,dark)}
+ if(!back){
+ const triple=[12,13,14].includes(eyes)||/triple/.test(en)||(eyes==null&&elf)
+ const anger=eyes===14||/angry|anger/.test(en)||(eyes==null&&(k===1||bot))
+ const tech=eyes===15||/bionic/.test(en)||eyes==null&&z
+ const cent=triple?(side?[2,11]:[-9,0,9]):[side?7:0]
+ const blink=phase===0&&size>75&&tick%4100>3980
+ for(const x of cent){
+ const w=triple?11:17,h=triple?11:15,l=x-(w>>1),y=triple?-53:-56
+ if(eyes===12||/lash/.test(en)||eyes==null&&z)for(let i=-4;i<=4;i+=4)b(x+i,y-2,2,4)
+ shape(l,y+1,w,h,4,deep)
+ if(blink&&!tech){b(l+1,-48,w-2,2);continue}
+ bead(l,y,w,h,white,4)
+ shape(l+2,y+2,w-4,h-4,2,tech?'#494456':'#d5c6b5')
+ shape(l+2,y+2,w-5,h-6,2,tech?'#595465':white)
+ if(tech){b(x-4,-51,9,7,'#291a35');b(x-3,-50,7,5,'#ff466c');b(x-1,-49,3,3,'#ffedbf');b(x+3,-54,2,2,white)}
+ else{
+ if(triple)shape(l+1,y+1,w-2,h-2,3,white)
+ let px=x+(side?2:0),py=triple?-50:-51
+ b(px-(triple?1:2),py,triple?3:4,triple?4:7,'#25172a');b(px-1,py,1,1,'#fff')
+ if(anger){for(let n=0;n<w;n++)b(l+n,y-1+Math.floor((8-Math.abs(n-8))*.5),1,3);b(l+3,y+7,2,1,'#ed8381')}
+ }
+ if(eyes===13)b(l+1,y+1,w-2,4,shade)
+ if(eyes===16){b(-15,-49,30,2);bead(x-8,-55,16,13,'#342939')}
+ if(eyes===17){for(const dx of [-8,6])b(x+dx,-53,3,10,'#abc7ce');b(x-6,-49,12,2,'#ec525e')}
+ if(/terminator|fire/.test(en)){bead(x-9,-54,18,12,'#414252');b(x-6,-49,12,3,'#ff443e')}
+ }
+ const x=side?7:0
+ if(!bot){for(let j of [-1,1]){if(side&&j>0)continue;b(x+j*9-2,-42,5,2,shade);b(x+j*9-1,-42,2,1,glow)}}
+ if((mouth==null&&elf)||mn==='oh')bead(x-3,-40,7,7,'#73283b')
+ else if(mouth===20||mouth===21||(mouth==null&&(fin||z))||/afraid|open|toothless|tongue/.test(mn)){
+ bead(x-6,-40,13,7,'#8e3442');b(x-3,-38,7,1,white)
+ if(z||mn==='toothless')b(x-1,-38,3,2,dark)
+ if(mouth===20||mouth===21||mn.includes('tongue'))bead(x-3,-38,8,9,mouth===21?'#53c4c2':'#fc748d')
+ }else if(mouth===22)b(x-6,-39,13,4,'#c4bebe')
+ else if(mouth===23){b(x-7,-39,14,3);b(x-8,-38,3,4);b(x+5,-38,3,4)}
+ else{b(x-4,-37,9,2);b(x-2,-35,5,1,shade);if(mouth===18||mouth===19)for(let j of [-4,4])b(x+j,mouth===18?-39:-37,2,2)}
+ if(/duck/.test(mn))bead(x-7,-40,15,7,'#efab30')
+ if(/gag|candy|pill|digger/.test(mn)){b(x-10,-37,20,2);bead(x-4,-41,8,8,'#ed416c')}
+ if(mn==='sewn')for(let j=-3;j<=3;j+=2)b(x+j,-39,1,5)
+ }
+ if(head===0||/cap/.test(hn)&&!/cape/.test(hn)){
+ const color=head===0?'#46e567':colorOf(hn),shadow=mix(color,dark,.52),light=mix(color,white,.51)
+ bead(-18,-75,37,21,color,10)
+ for(let y=0;y<11;y++){b(11+Math.round(Math.sqrt(y)),y-71,2,1,shadow);b(1+Math.round(Math.sqrt(y)*1.5),y-73,1,1,deep)}
+ b(-8,-72,8,2,light);b(-11,-70,4,2,light);bead(-4,-77,9,5,color,2)
+ const shift=side?10:-7;bead(-19+shift,-62,38,9,shadow,4);b(-15+shift,-60,29,2,color);b(-14+shift,-60,13,1,light)
+ }else if(head===2){
+ bead(-14,-76,30,19,'#bb7446',5);b(-10,-74,8,2,'#ffcd78');b(-12,-66,26,5,'#732b36');b(-2,-66,6,5,gold)
+ bead(-27,-63,55,9,'#edaa60',4);b(-22,-61,44,2,'#ffe7a6');for(let j of [-1,1])bead(j*24-4,-67,9,11,'#cd8045')
+ }else if(head===1){bead(-17,-73,35,16,'#f65c9e',7);bead(-19,-63,39,9,'#fe8fab');for(let j=-14;j<=14;j+=4)b(j,-61,1,4,'#ffcfce')}
+ else if(head===3)for(let j=-10;j<=10;j+=5)bead(j-3,-77+Math.abs(j)/5,8,18,gold)
+ else if(head===4){for(let x of [-13,0,13])bead(x-4,-74,10,16,gold);bead(-18,-65,37,10,gold);b(-2,-63,5,5,'#eb2876')}
+ else if(head===5){bead(-18,-63,37,9,gold);if(!back)bead(-18,-59,41,8,'#f49a2c')}
+ else if(typeof head==='string')hatLayer(line,box,hn,back,side)
+ if(!back&&gear.Special)accessory(line,box,name('Special'),side)
+ dst.save();dst.translate(Math.round(cx),Math.round(cy));dst.imageSmoothingEnabled=false
+ if(dir===3)dst.scale(-1,1)
+ const n=Math.round(96*size/76)
+ dst.drawImage(inkSprite,-Math.round(n/2),-Math.round(87*n/96),n,n)
+ dst.restore()
+}
+
+function priorPlayer(c,cx,cy,size,k,dir=2,phase=0,outfit=null){
  const playable=outfit!=null;outfit??={}
  const name=slot=>item(outfit[slot])?.name.toLowerCase()||''
  const type=cast.findIndex(a=>a[0].toLowerCase()===name('Type'));if(type>0)k=type
