@@ -414,6 +414,12 @@ export async function collectionAlbumWebTests(
       })
       .click();
     await expect(page.locator('[data-open-card]')).toHaveCount(24);
+    if (
+      !(await page
+        .locator('details.uc-filters')
+        .evaluate((el) => el.hasAttribute('open')))
+    )
+      await page.locator('details.uc-filters > summary').click();
     await expect(
       page.getByRole('textbox', { name: 'Token ID', exact: true }),
     ).toHaveValue('');

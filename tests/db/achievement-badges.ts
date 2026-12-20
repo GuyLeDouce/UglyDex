@@ -761,6 +761,7 @@ export async function achievementBadgeWebTests(
           );
         }
         if (name === 'explorer') {
+          await page.locator('details.uc-filters > summary').click();
           const filters = page.locator('.more-filters');
           check(
             (await filters.getAttribute('open')) === null,
