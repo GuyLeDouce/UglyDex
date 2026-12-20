@@ -1533,9 +1533,12 @@ try {
         }
         await page.goto(`${base}/collection`);
         check(
-          await page
-            .getByRole('heading', { name: 'My Collection.' })
-            .isVisible(),
+          (await page
+            .getByRole('heading', { name: 'My vault', exact: true, level: 1 })
+            .isVisible()) &&
+            (await page
+              .getByRole('region', { name: 'Your Squig cards', exact: true })
+              .isVisible()),
           'authenticated collection gallery works in browser',
         );
         check(
