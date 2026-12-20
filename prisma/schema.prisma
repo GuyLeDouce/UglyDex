@@ -32,6 +32,7 @@ model CollectorSupport {
 }
 
 model Collector {
+  citySave CitySave?
   support CollectorSupport?
   id           String                 @id @default(uuid()) @db.Uuid
   slug         String                 @unique
@@ -1547,4 +1548,12 @@ model ArcadeWeeklyPrize {
   retryAt DateTime @default(now()) @db.Timestamptz(3)
   @@id([resetAt,game,practice,ownerId])
   @@index([paidAt,retryAt])
+}
+
+model CitySave {
+  collectorId String @id @db.Uuid
+  collector Collector @relation(fields: [collectorId], references: [id], onDelete: Cascade)
+  revision Int @default(1)
+  payload Json
+  updatedAt DateTime @default(now()) @db.Timestamptz(6)
 }
