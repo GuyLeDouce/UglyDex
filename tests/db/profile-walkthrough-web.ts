@@ -84,9 +84,11 @@ export async function profileWalkthroughWebTests(
     (await post({ action: 'name', name: 'Fresh Ugly' })).ok,
     'HTTP saves collector name',
   );
+  const dripPage = await page();
   check(
-    (await page()).includes('do you know your DRIP ID?'),
-    'reload resumes at mandatory DRIP',
+    dripPage.includes('Find and link my DRIP account') &&
+      dripPage.includes('Enter my DRIP ID instead'),
+    'reload offers one-click DRIP verification and manual entry',
   );
   check(
     (await post({ action: 'avatar', tokenId: 4302 })).status === 400,

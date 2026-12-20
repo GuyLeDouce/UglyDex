@@ -234,6 +234,7 @@ export async function phase12DatabaseTests(
       },
     });
     Object.assign(process.env, {
+      ECOSYSTEM_GUILD_ID: '711111111111111111',
       UGLYBOT_BRIDGE_URL: 'https://bridge.example/',
       UGLYBOT_BRIDGE_SECRET: 'fixture-bridge-secret-'.repeat(2),
     });

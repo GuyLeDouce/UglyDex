@@ -49,11 +49,14 @@ export async function getDiscordIdentitiesForWallet(address: string) {
 export async function getDripMemberMappings(
   pairs: { discordId: string; walletAddress: string }[],
 ) {
+  if (!pairs.length) return { ok: true, data: [] } as const;
+  const guild = process.env.ECOSYSTEM_GUILD_ID;
+  if (!guild) return { ok: false, reason: 'unconfigured' } as const;
   const requested = pairs.map((pair) => ({
+    guild_id: discordId.parse(guild),
     discord_id: discordId.parse(pair.discordId),
     wallet_address: normalizeWallet(pair.walletAddress),
   }));
-  if (!requested.length) return { ok: true, data: [] } as const;
   if (requested.length > 25) throw new Error('DRIP_IDENTITY_BATCH_LIMIT');
   const { readSourceQuery } = await import('../queries');
   const result = await readSourceQuery<{

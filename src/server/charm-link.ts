@@ -75,11 +75,14 @@ function credentialIdentityProof(
  */
 export async function verifyAndLinkDripMember(
   collectorId: string,
-  submittedId: string,
+  submittedId: string | null,
   requireDiscord = false,
 ) {
-  const id = memberId.parse(submittedId),
-    config = dripConfig();
+  const config = dripConfig();
+  const automatic = submittedId === null;
+  let target = automatic ? null : memberId.parse(submittedId).toLowerCase();
+  if (automatic && !requireDiscord)
+    throw new Error('DRIP_MEMBER_IDENTITY_UNVERIFIED');
   const [identities, wallets] = await Promise.all([
     db().externalIdentity.findMany({
       where: {
@@ -109,16 +112,22 @@ export async function verifyAndLinkDripMember(
     walletAddresses.map((walletAddress) => ({ discordId, walletAddress })),
   );
 
+  if (
+    automatic &&
+    (discordIds.length !== 1 || !walletAddresses.length || pairs.length > 25)
+  )
+    throw new Error('DRIP_MEMBER_IDENTITY_UNVERIFIED');
   let sourceProofPairs: { discordId: string; walletAddress: string }[] = [];
   if (pairs.length > 0 && pairs.length <= 25) {
     const mappings = await getDripMemberMappings(pairs);
     if (mappings.ok) {
       const mappedIds = new Set(
-        mappings.data.map((mapping) => mapping.dripMemberId),
+        mappings.data.map((mapping) => mapping.dripMemberId.toLowerCase()),
       );
       if (mappedIds.size > 0) {
-        if (mappedIds.size !== 1 || !mappedIds.has(id))
+        if (mappedIds.size !== 1 || (target !== null && !mappedIds.has(target)))
           throw new Error('DRIP_MEMBER_IDENTITY_UNVERIFIED');
+        target = [...mappedIds][0];
         sourceProofPairs = mappings.data.map((mapping) => ({
           discordId: mapping.discordId,
           walletAddress: mapping.walletAddress,
@@ -127,20 +136,35 @@ export async function verifyAndLinkDripMember(
     }
   }
 
+  const lookupId = target;
   const response = await dripRead((reader: DripReader) =>
-    reader.searchMembersByDripId([id]),
+    lookupId === null
+      ? reader.searchMembers(discordIds)
+      : reader.searchMembersByDripId([lookupId]),
   );
   const parsed = responseSchema.parse(response.body);
   if ((parsed.meta?.totalPages ?? 1) > 1 || parsed.data.length !== 1)
     throw new Error('DRIP_MEMBER_IDENTITY_UNVERIFIED');
   const member = memberSchema.parse(parsed.data[0]);
-  if (member.id !== id) throw new Error('DRIP_MEMBER_IDENTITY_UNVERIFIED');
+  const id = member.id.toLowerCase();
+  if (lookupId !== null && lookupId !== id)
+    throw new Error('DRIP_MEMBER_IDENTITY_UNVERIFIED');
 
   const credentialProof = credentialIdentityProof(
     member.credentials,
     discordIds,
     walletAddresses,
   );
+  if (
+    requireDiscord &&
+    member.credentials.some(
+      (c) =>
+        c.oauthProvider?.toLowerCase() === 'discord' &&
+        c.oauthAccountId &&
+        !discordIds.includes(c.oauthAccountId),
+    )
+  )
+    throw new Error('DRIP_MEMBER_IDENTITY_UNVERIFIED');
   if (
     sourceProofPairs.length === 0 &&
     (parsed.meta?.credentials?.access === false ||
@@ -245,6 +269,8 @@ export async function verifyAndLinkDripMember(
         currentIdentities.some((identity) => identity.externalId === id),
       )
     )
+      throw new Error('DRIP_MEMBER_IDENTITY_UNVERIFIED');
+    if (automatic && !currentWallets.length)
       throw new Error('DRIP_MEMBER_IDENTITY_UNVERIFIED');
     if (!hasCurrentProof) throw new Error('DRIP_MEMBER_IDENTITY_UNVERIFIED');
     if (

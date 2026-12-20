@@ -40,7 +40,7 @@ export function advance(group:Partial<Group>,key:string,input:Record<string,unkn
  const active=(k:string)=>people[k]&&people[k]!.seen>now-16000
  const involved=(o:Offer|Fight)=>o.a===key||o.b===key
  const playing=(k:string)=>fights.some(f=>f.a===k||f.b===k)
- function tell(k:string,msg:string){let a=people[k]!.gifts;a.unshift(msg);a.length=Math.min(6,a.length)}
+ function tell(k:string,msg:string){const a=people[k]!.gifts;a.unshift(msg);a.length=Math.min(6,a.length)}
  function drop<T>(a:T[],o:T){a.splice(a.indexOf(o),1)}
  function reward(){
  if((group.points||0)>=12)return;group.points=(group.points||0)+1;if(group.points===12)for(const k of Object.keys(people))if(people[k]!.days.length||people[k]!.score){people[k]!.goods[5]++;tell(k,'Broadcast restored • Gold Reel earned')}

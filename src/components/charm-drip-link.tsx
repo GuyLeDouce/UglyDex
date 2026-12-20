@@ -11,17 +11,19 @@ export function CharmDripLink({
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState('');
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const [manual, setManual] = useState(false);
+  async function link(dripUserId?: string) {
+    if (busy) return;
     setBusy(true);
     setMessage('');
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
+
     try {
       const response = await fetch('/api/charm/link', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ dripUserId: form.get('dripUserId') }),
+        body: JSON.stringify(
+          dripUserId === undefined ? { automatic: true } : { dripUserId },
+        ),
       });
       const result = (await response.json()) as {
         next?: string;
@@ -35,10 +37,11 @@ export function CharmDripLink({
             ? 'DRIP account verified. Your balance has been updated.'
             : 'DRIP account verified, but it did not return a $CHARM balance.',
         );
-        formElement.reset();
+        setManual(false);
         if (onboarding && result.next) router.replace(result.next);
         router.refresh();
       } else {
+        if (response.status === 403) setManual(true);
         setMessage(
           result.error ?? 'DRIP verification is temporarily unavailable.',
         );
@@ -52,45 +55,72 @@ export function CharmDripLink({
 
   return (
     <section className="panel drip-link-panel">
-      <h2>Link your DRIP account</h2>
+      {!onboarding && <h2>Link your DRIP account</h2>}
       <p>
-        Enter your DRIP user ID. UglyDex will verify it against a Discord or
-        wallet already connected to your account before saving it.
+        Use your connected Discord and verified wallet to find your $CHARM
+        account.
       </p>
-      <form onSubmit={submit}>
-        <label>
-          DRIP user ID
-          <input
-            name="dripUserId"
-            autoComplete="off"
-            inputMode="text"
-            minLength={24}
-            maxLength={24}
-            pattern="[a-fA-F0-9]{24}"
-            required
-          />
-        </label>
-        <button disabled={busy} type="submit">
-          {busy ? 'Verifying…' : 'Verify and link'}
-        </button>
-      </form>
+      <button
+        type="button"
+        className="button primary"
+        disabled={busy}
+        onClick={() => void link()}
+      >
+        {busy ? 'Checking…' : 'Find and link my DRIP account'}
+      </button>
       <p role="status" aria-live="polite">
         {message}
       </p>
-      <p>
-        Don’t know your ID? Use <code>/mydrip</code> in the{' '}
-        <a href="https://squigs.io/discord" target="_blank" rel="noreferrer">
-          Squigs Discord
-        </a>
-        .
-      </p>
-      <p>
-        If you are having troubles, let us know in{' '}
-        <a href="https://squigs.io/discord" target="_blank" rel="noreferrer">
-          Discord
-        </a>
-        .
-      </p>
+      <button
+        type="button"
+        className="button"
+        disabled={busy}
+        aria-expanded={manual}
+        onClick={() => setManual(!manual)}
+      >
+        {manual ? 'Hide manual entry' : 'Enter my DRIP ID instead'}
+      </button>
+      {manual && (
+        <>
+          <p>
+            Run <code>/mydrip</code> in the{' '}
+            <a
+              href="https://squigs.io/discord"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Squigs Discord
+            </a>{' '}
+            using the Discord account connected here. Paste the ID from your
+            private reply.
+          </p>
+          <form
+            onSubmit={(event: FormEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              void link(
+                String(
+                  new FormData(event.currentTarget).get('dripUserId') ?? '',
+                ).trim(),
+              );
+            }}
+          >
+            <label>
+              DRIP user ID
+              <input
+                name="dripUserId"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={64}
+                required
+              />
+            </label>
+            <button disabled={busy} type="submit">
+              Verify and link
+            </button>
+          </form>
+        </>
+      )}
     </section>
   );
 }

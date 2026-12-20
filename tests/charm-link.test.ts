@@ -366,3 +366,56 @@ function expectNoIdentityWrites() {
   expect(mocks.identityUpsert).not.toHaveBeenCalled();
   expect(mocks.balanceUpsert).not.toHaveBeenCalled();
 }
+
+describe('one-click linking', () => {
+  it('uses a verified pair even if upstream hides credentials', async () => {
+    prepare(upstreamMember({ credentials: [] }));
+    mocks.sourceMappings.mockResolvedValue({
+      ok: true,
+      data: [{ discordId, walletAddress, dripMemberId: memberId }],
+    });
+    await verifyAndLinkDripMember(collectorId, null, true);
+    expect(mocks.searchMembersByDripId).toHaveBeenCalledWith([memberId]);
+    expect(mocks.identityUpsert).toHaveBeenCalledOnce();
+  });
+  it('searches with the authenticated Discord ID when the mapping is missing', async () => {
+    const searchMembers = vi
+      .fn()
+      .mockResolvedValue({ body: { data: [upstreamMember()] } });
+    mocks.dripRead.mockImplementation((run) => run({ searchMembers }));
+    await verifyAndLinkDripMember(collectorId, null, true);
+    expect(searchMembers).toHaveBeenCalledWith([discordId]);
+    expect(mocks.identityUpsert).toHaveBeenCalledOnce();
+  });
+  it('rejects mismatched credentials even on a saved link', async () => {
+    prepare(
+      upstreamMember({
+        credentials: [
+          { oauthProvider: 'discord', oauthAccountId: '123456789012345679' },
+        ],
+      }),
+    );
+    mocks.sourceMappings.mockResolvedValue({
+      ok: true,
+      data: [{ discordId, walletAddress, dripMemberId: memberId }],
+    });
+    await expect(
+      verifyAndLinkDripMember(collectorId, null, true),
+    ).rejects.toThrow('DRIP_MEMBER_IDENTITY_UNVERIFIED');
+    expectNoIdentityWrites();
+  });
+  it('never guesses from a partial, empty, ambiguous or unproven match', async () => {
+    for (const body of [
+      { data: [] },
+      { data: [upstreamMember(), upstreamMember()] },
+      { data: [upstreamMember()], meta: { totalPages: 2 } },
+      { data: [upstreamMember({ credentials: [] })] },
+    ]) {
+      mocks.dripRead.mockResolvedValue({ body });
+      await expect(
+        verifyAndLinkDripMember(collectorId, null, true),
+      ).rejects.toThrow('DRIP_MEMBER_IDENTITY_UNVERIFIED');
+      expectNoIdentityWrites();
+    }
+  });
+});
