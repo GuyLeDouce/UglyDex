@@ -252,7 +252,10 @@ export async function interactiveCardTests(
         if (collectorCard)
           check(
             await viewer
-              .getByRole('heading', { name: 'Blue & gold holographic' })
+              .getByRole('heading', {
+                name: 'Blue & gold prismatic foil',
+                exact: true,
+              })
               .isVisible(),
             'collector viewer has branded finish, not NFT rarity',
           );

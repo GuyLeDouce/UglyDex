@@ -67,6 +67,7 @@ it('gives collector cards full prismatic foil independent of avatar rarity', () 
   ] as const) {
     const finish = { rarity, og: false, collector: true };
     expect(prismFor(finish)).toBe('collector');
+    expect(cardMaterial(finish).label).toBe('Blue & gold prismatic foil');
     expect(cardMaterial(finish).foil).toBe(
       cardMaterial({ rarity: 'legendary', og: false }).foil,
     );
