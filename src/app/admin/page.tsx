@@ -101,7 +101,8 @@ export default async function AdminPage({
         <h1>Collector support</h1>
         <Link href="/admin/city-v2" prefetch={false}>
           Ugly City V2 preview
-        </Link> ·{' '}
+        </Link>{' '}
+        ·{' '}
         <Link href="/admin/city" prefetch={false}>
           Ugly City display settings
         </Link>{' '}
