@@ -23,11 +23,11 @@ export async function GET(request: Request) {
   const actor = await adminActor();
   if (!actor) return new Response(null, { status: 404, headers });
   const map = new URL(request.url).searchParams.get('map');
-  if (map !== null && !/^[0-9]$/.test(map))
+  if (map !== null && !/^(?:[0-9]|1[0-9]|2[01])$/.test(map))
     return new Response(null, { status: 404, headers });
 
   try {
-    if (map !== null && Number(map) >= 2) {
+    if (map !== null && !['0', '1', '10', '11', '12'].includes(map)) {
       const collectorId = actor.slice(actor.indexOf(':') + 1);
       const wallets = await activeAddresses(collectorId);
       const held = wallets.length
