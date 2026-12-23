@@ -99,6 +99,9 @@ export default async function AdminPage({
       <AdminHealthRefresh />
       <section className="page-heading">
         <h1>Collector support</h1>
+        <Link href="/admin/city-v2" prefetch={false}>
+          Ugly City V2 preview
+        </Link> ·{' '}
         <Link href="/admin/city" prefetch={false}>
           Ugly City display settings
         </Link>{' '}
