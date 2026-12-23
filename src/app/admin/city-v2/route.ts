@@ -1,6 +1,12 @@
 import { createDecipheriv, createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
+import { db } from '@/server/db';
+import {
+  activeAddresses,
+  ownedScope,
+  catalogScope,
+} from '@/server/collections';
 import { adminActor } from '@/server/admin';
 
 export const dynamic = 'force-dynamic';
@@ -17,10 +23,21 @@ export async function GET(request: Request) {
   const actor = await adminActor();
   if (!actor) return new Response(null, { status: 404, headers });
   const map = new URL(request.url).searchParams.get('map');
-  if (map !== null && !['0', '1', '2'].includes(map))
+  if (map !== null && !/^[0-9]$/.test(map))
     return new Response(null, { status: 404, headers });
 
   try {
+    if (map !== null && Number(map) >= 2) {
+      const collectorId = actor.slice(actor.indexOf(':') + 1);
+      const wallets = await activeAddresses(collectorId);
+      const held = wallets.length
+        ? await db().squig.findFirst({
+            where: { ...catalogScope, ...ownedScope(wallets) },
+            select: { tokenId: true },
+          })
+        : null;
+      if (!held) return new Response(null, { status: 404, headers });
+    }
     const key = process.env.CITY_V2_REVIEW_KEY;
     if (!key || !/^[a-f0-9]{64}$/.test(key)) throw new Error();
     const file = map === null ? 'index.html' : map + '.webp';
