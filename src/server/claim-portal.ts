@@ -259,7 +259,7 @@ export async function christmasGift(action: 'miracle' | 'miracleStatus') {
     const actor = await claimPortalActor();
     if (!actor?.discordTrackingConsent) return 'connect';
     const requestId = createHash('sha256').update('christmas2026:' + actor.id).digest('hex');
-    return z.enum(['ready', 'paid', 'pending', 'connect', 'expired', 'retry']).parse(
+    return z.union([z.enum(['ready', 'paid', 'pending', 'connect', 'expired', 'retry']), z.object({ before: z.number(), after: z.number() })]).parse(
       await callClaimPortal(actor, action, { requestId }),
     );
   } catch {

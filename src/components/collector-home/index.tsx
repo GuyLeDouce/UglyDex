@@ -245,7 +245,7 @@ async function unwrapGift() {
 
 async function Christmas() {
   const state = await christmasGift('miracleStatus');
-  if (state === 'expired' || state === 'paid') return null;
+  if (typeof state !== 'string' || state === 'expired' || state === 'paid') return null;
   return <Miracle initial={state} claim={unwrapGift} remaining={miracleEnd - Date.now()} end={miracleEnd} />;
 }
 

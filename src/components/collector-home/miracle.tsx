@@ -5,11 +5,12 @@ import { useEffect, useState } from 'react';
 
 export function Miracle({ initial, claim, remaining, end }: {
   initial: string;
-  claim: () => Promise<string>;
+  claim: () => Promise<string | { before: number; after: number }>;
   remaining: number;
   end: number;
 }) {
   const [state, setState] = useState(initial);
+  const [balances, setBalances] = useState<{ before: number; after: number } | null>(null);
   const [expired, setExpired] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setExpired(true), Math.min(remaining, end - Date.now()));
@@ -27,7 +28,12 @@ export function Miracle({ initial, claim, remaining, end }: {
   async function unwrap() {
     setState('busy');
     try {
-      setState(await claim());
+      const result = await claim();
+      if (typeof result === 'string') setState(result);
+      else {
+        setBalances(result);
+        setState(Math.abs(result.after - result.before - 5000) < 0.000001 ? 'paid' : 'checking');
+      }
     } catch {
       setState('retry');
     }
@@ -55,7 +61,11 @@ export function Miracle({ initial, claim, remaining, end }: {
           <div style={{ fontSize: 14 }}>One gift per person · Ends Jan 1 at 8:23 AM ET</div>
         </div>
         <div aria-live="polite" style={{ maxWidth: 320 }}>
-          {state === 'paid' ? <b>5,000 $CHARM sent to DRIP 🎄 Merry Christmas!</b>
+          {balances && <div style={{ fontWeight: 800, marginBottom: 6 }}>
+            {balances.before.toLocaleString('en-CA')} → {balances.after.toLocaleString('en-CA')} $CHARM
+          </div>}
+          {state === 'checking' ? <b>Transfer sent. Your balance change differs from 5,000. Check DRIP activity.</b>
+            : state === 'paid' ? <b>5,000 $CHARM sent to DRIP 🎄 Merry Christmas!</b>
             : state === 'pending' ? <b>Your gift is awaiting confirmation. Check back later.</b>
             : state === 'connect' ? <Link href="/settings/wallets" style={{ color: '#ffe289', textDecoration: 'underline' }}>
               Connect Discord and DRIP and enable reward tracking for 5,000 $CHARM
