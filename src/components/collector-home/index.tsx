@@ -238,9 +238,9 @@ export async function Explore({
     </section>
   );
 }
-async function unwrapGift() {
+async function unwrapGift(checkOnly: boolean) {
   'use server';
-  return christmasGift('miracle');
+  return christmasGift(checkOnly ? 'miracleStatus' : 'miracle');
 }
 
 async function Christmas() {

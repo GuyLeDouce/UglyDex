@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 
 export function Miracle({ initial, claim, remaining, end }: {
   initial: string;
-  claim: () => Promise<string | { before: number; after: number }>;
+  claim: (checkOnly: boolean) => Promise<string | { before: number; after: number }>;
   remaining: number;
   end: number;
 }) {
@@ -26,13 +26,14 @@ export function Miracle({ initial, claim, remaining, end }: {
 
   if (expired || state === 'expired') return null;
   async function unwrap() {
-    setState('busy');
+    const checkOnly = state === 'pending' || state === 'retry';
+    setState(checkOnly ? 'checking' : 'busy');
     try {
-      const result = await claim();
+      const result = await claim(checkOnly);
       if (typeof result === 'string') setState(result);
       else {
         setBalances(result);
-        setState(Math.abs(result.after - result.before - 5000) < 0.000001 ? 'paid' : 'checking');
+        setState(Math.abs(result.after - result.before - 5000) < 0.000001 ? 'paid' : 'pending');
       }
     } catch {
       setState('retry');
@@ -64,20 +65,25 @@ export function Miracle({ initial, claim, remaining, end }: {
           {balances && <div style={{ fontWeight: 800, marginBottom: 6 }}>
             {balances.before.toLocaleString('en-CA')} → {balances.after.toLocaleString('en-CA')} $CHARM
           </div>}
-          {state === 'checking' ? <b>Transfer sent. Your balance change differs from 5,000. Check DRIP activity.</b>
-            : state === 'paid' ? <b>5,000 $CHARM sent to DRIP 🎄 Merry Christmas!</b>
-            : state === 'pending' ? <b>Your gift is awaiting confirmation. Check back later.</b>
+          {state === 'paid' ? <b>5,000 $CHARM sent to DRIP 🎄 Merry Christmas!</b>
             : state === 'connect' ? <Link href="/settings/wallets" style={{ color: '#ffe289', textDecoration: 'underline' }}>
               Connect Discord and DRIP and enable reward tracking for 5,000 $CHARM
             </Link> : (
               <>
-                <button type="button" disabled={state === 'busy'} onClick={unwrap}
+                <button type="button" disabled={state === 'busy' || state === 'checking'} onClick={unwrap}
                   style={{ cursor: 'pointer', border: '2px solid #fff5bc', borderRadius: 14,
                     background: '#ffda58', color: '#342008', fontSize: 19, fontWeight: 900,
                     padding: '15px 19px', boxShadow: '0 4px 0 #aa6311' }}>
-                  {state === 'busy' ? 'Unwrapping…' : 'Claim 5,000 $CHARM'}
+                  {state === 'busy' ? 'Unwrapping…'
+                    : state === 'checking' ? 'Checking…'
+                    : state === 'pending' ? 'Check balance'
+                    : state === 'retry' ? 'Check claim status'
+                    : 'Claim 5,000 $CHARM'}
                 </button>
-                {state === 'retry' && <div style={{ marginTop: 10 }}>Couldn’t confirm your gift. Try again shortly.</div>}
+                {state === 'pending' && <div style={{ marginTop: 10 }}>
+                  Waiting for a 5,000 $CHARM increase. Checking again won’t send a second gift.
+                </div>}
+                {state === 'retry' && <div style={{ marginTop: 10 }}>Couldn’t verify your gift. Check its status before trying again.</div>}
               </>
             )}
         </div>
