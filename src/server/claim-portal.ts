@@ -153,7 +153,7 @@ const operationSchema = z
 
 async function callClaimPortal(
   actor: NonNullable<Awaited<ReturnType<typeof claimPortalActor>>>,
-  action: 'quote' | 'execute' | 'status',
+  action: 'quote' | 'execute' | 'status' | 'miracle' | 'miracleStatus',
   options?: z.infer<typeof claimOperationInput> | { historyBefore: string },
 ) {
   const url = new URL(process.env.CHARM_CLAIM_INTERNAL_URL ?? '');
@@ -249,4 +249,20 @@ export async function claimPortalOperation(
   options: z.infer<typeof claimOperationInput>,
 ) {
   return operationSchema.parse(await callClaimPortal(actor, action, options));
+}
+
+export const miracleEnd = Date.parse('2027-01-01T13:23:27Z');
+
+export async function christmasGift(action: 'miracle' | 'miracleStatus') {
+  if (Date.now() >= miracleEnd) return 'expired';
+  try {
+    const actor = await claimPortalActor();
+    if (!actor?.discordTrackingConsent) return 'connect';
+    const requestId = createHash('sha256').update('christmas2026:' + actor.id).digest('hex');
+    return z.enum(['ready', 'paid', 'pending', 'connect', 'expired', 'retry']).parse(
+      await callClaimPortal(actor, action, { requestId }),
+    );
+  } catch {
+    return 'retry';
+  }
 }

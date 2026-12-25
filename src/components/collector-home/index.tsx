@@ -1,3 +1,5 @@
+import { Miracle } from './miracle';
+import { christmasGift, miracleEnd } from '@/server/claim-portal';
 import { cache, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -236,6 +238,17 @@ export async function Explore({
     </section>
   );
 }
+async function unwrapGift() {
+  'use server';
+  return christmasGift('miracle');
+}
+
+async function Christmas() {
+  const state = await christmasGift('miracleStatus');
+  if (state === 'expired' || state === 'paid') return null;
+  return <Miracle initial={state} claim={unwrapGift} remaining={miracleEnd - Date.now()} end={miracleEnd} />;
+}
+
 export function CollectorHome({
   id,
   children,
@@ -246,6 +259,9 @@ export function CollectorHome({
   return (
     <Showcase>
       {children}
+      <Suspense fallback={null}>
+        <Christmas />
+      </Suspense>
       <Hero id={id} />
       <section>
         <h2>Your Ugly Wallet</h2>
