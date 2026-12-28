@@ -10,10 +10,12 @@ import {
   verifyMedia,
 } from '@/domain/recognition-media';
 import {
+  FeePause,
   FIRST_CUTOFF,
   MAX_FEE_GWEI,
   RECOGNITION_PATH,
   batches,
+  feeQuote,
   validateList,
   deliveryMask,
   countBits,
@@ -26,6 +28,7 @@ import {
   contractKey,
   deliverData,
   inspect,
+  readBaseFee,
   readPending,
   registerData,
   storage,
@@ -56,6 +59,84 @@ function saveFile(filename: string, content: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
+function GasPanel({
+  session,
+  onReady,
+}: {
+  session: Session;
+  onReady: () => void;
+}) {
+  const [base, setBase] = useState<bigint | null>();
+  const [refresh, setRefresh] = useState(0);
+  const notifyReady = useEffectEvent(onReady);
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function update() {
+      if (document.hidden) return;
+      let fee = null;
+      try {
+        if ((await session.client.getChainId()) === 1)
+          fee = await readBaseFee(session.client);
+      } catch {
+        // Never leave a successful quote on screen after a failed read.
+      }
+      if (cancelled || document.hidden) return;
+      setBase(fee);
+      if (fee !== null && feeQuote(fee).withinCap) notifyReady();
+      timer = setTimeout(update, 15000);
+    }
+    function visibility() {
+      clearTimeout(timer);
+      setBase(undefined);
+      if (!document.hidden) setRefresh((value) => value + 1);
+    }
+    void update();
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, [session, refresh]);
+  const quote = base == null ? null : feeQuote(base);
+  return (
+    <section className={css.gas} aria-label="Ethereum gas">
+      <div>
+        <strong className={quote?.withinCap ? css.good : css.error}>
+          {base === undefined
+            ? 'Checking gas…'
+            : !quote
+              ? 'Fee unavailable'
+              : quote.withinCap
+                ? 'Within cap'
+                : 'Above cap'}
+        </strong>
+        <button
+          type="button"
+          onClick={() => {
+            setBase(undefined);
+            setRefresh((value) => value + 1);
+          }}
+        >
+          Check gas
+        </button>
+      </div>
+      {quote ? (
+        <>
+          <b>{quote.total} gwei</b>
+          <p>
+            Base {quote.base} + tip {quote.tip} · Cap {MAX_FEE_GWEI} gwei
+          </p>
+        </>
+      ) : base === null ? (
+        <p>Check your wallet’s Ethereum mainnet connection.</p>
+      ) : null}
+      <p>Updates every 15 seconds. Retry manually when within cap.</p>
+    </section>
+  );
+}
+
 export default function Manager({
   access = 'admin',
 }: {
@@ -79,8 +160,9 @@ export default function Manager({
   const [review, setReview] = useState(false);
   const [hold, setHold] = useState<Set<Address>>(new Set());
   const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<string | FeePause>('');
   const [notice, setNotice] = useState('');
+  const [gasRevision, setGasRevision] = useState(0);
   const stop = useRef(false);
   const active = useRef(false);
   const id = /^[1-9]\d{0,8}$/.test(edition) ? BigInt(edition) : 0n;
@@ -126,9 +208,12 @@ export default function Manager({
     try {
       await fn();
     } catch (e) {
+      if (e instanceof FeePause) setGasRevision((value) => value + 1);
       const message =
         e instanceof Error ? e.message : 'Unable to complete this step.';
-      setError(message.split('\n')[0].slice(0, 300));
+      setError(
+        e instanceof FeePause ? e : message.split('\n')[0].slice(0, 300),
+      );
     } finally {
       active.current = false;
       setBusy('');
@@ -478,7 +563,7 @@ export default function Manager({
       <div className={css.banner} role="status" aria-live="polite">
         <span className={error ? css.error : ''}>
           {busy ||
-            error ||
+            (error instanceof FeePause ? error.message : error) ||
             notice ||
             (pending
               ? 'Check the outstanding transaction before continuing.'
@@ -532,6 +617,15 @@ export default function Manager({
             <>
               <small>Connected wallet</small>
               <code>{session.account}</code>
+              <GasPanel
+                key={gasRevision}
+                session={session}
+                onReady={() =>
+                  setError((previous) =>
+                    previous instanceof FeePause ? '' : previous,
+                  )
+                }
+              />
               {address ? (
                 <>
                   <small>Recognition contract</small>

@@ -228,6 +228,32 @@ export function readPending(): Pending | null {
   return pending;
 }
 
+export async function readBaseFee(
+  client: Pick<Session['client'], 'getBlock' | 'getFeeHistory'>,
+): Promise<bigint | null> {
+  try {
+    const block = await client.getBlock({ blockTag: 'latest' });
+    if (block.baseFeePerGas != null)
+      return block.baseFeePerGas >= 0n ? block.baseFeePerGas : null;
+  } catch {
+    // Some mobile providers omit the field or fail to return a full block.
+  }
+  try {
+    const history = await client.getFeeHistory({
+      blockCount: 1,
+      blockTag: 'latest',
+      rewardPercentiles: [],
+    });
+    // One block gives us the latest base fee followed by the next block's fee.
+    const [latest] = history.baseFeePerGas;
+    if (history.baseFeePerGas.length === 2 && latest != null && latest >= 0n)
+      return latest;
+  } catch {
+    // An unavailable fee must still block submission.
+  }
+  return null;
+}
+
 export async function submit(
   s: Session,
   label: string,
@@ -260,8 +286,9 @@ export async function submit(
         ' failed simulation. No request was sent. Check the ETH balance and current state. For delivery, try holding back incompatible receivers.',
     );
   }
+  // Never rely on the displayed quote for a transaction.
   const { gas, maxFeePerGas, maxPriorityFeePerGas } = feeLimits(
-    (await client.getBlock()).baseFeePerGas,
+    await readBaseFee(client),
     estimate,
   );
   if ((await client.getBalance({ address: account })) < gas * maxFeePerGas)

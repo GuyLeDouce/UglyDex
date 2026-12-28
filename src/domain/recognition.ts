@@ -1,5 +1,6 @@
 import {
   encodeAbiParameters,
+  formatGwei,
   getAddress,
   isAddress,
   keccak256,
@@ -100,13 +101,30 @@ export function deliveryMask(
   );
 }
 
+export class FeePause extends Error {}
+
+export function feeQuote(baseFee: bigint) {
+  const total = baseFee + TIP;
+  return {
+    base: formatGwei(baseFee),
+    tip: formatGwei(TIP),
+    total: formatGwei(total),
+    withinCap: total <= MAX_FEE,
+  };
+}
+
 export function feeLimits(
   baseFee: bigint | null | undefined,
   estimate: bigint,
 ) {
-  if (baseFee == null || baseFee < 0n || baseFee + TIP > MAX_FEE)
-    throw new Error(
-      `Paused. Base fee plus tip is above ${MAX_FEE_GWEI} gwei or unavailable. Please retry later.`,
+  if (baseFee == null || baseFee < 0n)
+    throw new FeePause(
+      'Paused. Could not read the Ethereum base fee. Check your wallet connection and select Check gas.',
+    );
+  const quote = feeQuote(baseFee);
+  if (!quote.withinCap)
+    throw new FeePause(
+      `Paused at ${quote.total} gwei including the tip. Your cap is ${MAX_FEE_GWEI} gwei. Retry when the gas panel shows Within cap.`,
     );
   const gas = (estimate * 12n + 9n) / 10n;
   if (estimate <= 0n || gas > 8_000_000n)

@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
+  createPublicClient,
+  custom,
   decodeFunctionData,
   keccak256,
   numberToHex,
@@ -12,11 +14,17 @@ import {
   batches,
   deliveryMask,
   countBits,
+  feeQuote,
   feeLimits,
   FIRST_CUTOFF,
   validateList,
 } from '@/domain/recognition';
-import { registerData, deliverData } from '@/app/admin/recognition/wallet';
+import {
+  registerData,
+  deliverData,
+  readBaseFee,
+} from '@/app/admin/recognition/wallet';
+import { mainnet } from 'viem/chains';
 import artifact from '../contracts/recognition/SquigsRecognition.json';
 
 const recipients = Array.from(
@@ -97,6 +105,57 @@ describe('Recognition manager', () => {
     });
     expect(() => feeLimits(198_000_001n, 9000n)).toThrow('0.2 gwei');
     expect(() => feeLimits(100n, 7000000n)).toThrow();
-    expect(() => feeLimits(null, 100n)).toThrow();
+    expect(() => feeLimits(null, 100n)).toThrow('Could not read');
+  });
+  it('quotes the full base fee plus tip and respects the cap down to one wei', () => {
+    expect(feeQuote(198_000_000n)).toEqual({
+      base: '0.198',
+      tip: '0.002',
+      total: '0.2',
+      withinCap: true,
+    });
+    expect(feeQuote(198_000_001n)).toMatchObject({
+      total: '0.200000001',
+      withinCap: false,
+    });
+    expect(() => feeLimits(423_140_881n, 100n)).toThrow('0.425140881 gwei');
+  });
+  it('keeps an above-cap quote without falling back to fee history', async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce({ baseFeePerGas: numberToHex(423_140_881n) });
+    const client = createPublicClient({
+      chain: mainnet,
+      transport: custom({ request }, { retryCount: 0 }),
+    });
+    expect(await readBaseFee(client)).toBe(423_140_881n);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls[0][0]).toMatchObject({
+      method: 'eth_getBlockByNumber',
+      params: ['latest', false],
+    });
+  });
+  it('uses the latest fee from history when a wallet omits it, and pauses if both reads fail', async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({
+        oldestBlock: '0x12',
+        baseFeePerGas: [numberToHex(199_000_000n), numberToHex(160_000_000n)],
+        gasUsedRatio: [0.5],
+      })
+      .mockRejectedValue(new Error('unavailable'));
+    const client = createPublicClient({
+      chain: mainnet,
+      transport: custom({ request }, { retryCount: 0 }),
+    });
+    const base = await readBaseFee(client);
+    expect(base).toBe(199_000_000n);
+    expect(() => feeLimits(base, 100n)).toThrow('0.201 gwei');
+    expect(request.mock.calls[1][0]).toMatchObject({
+      method: 'eth_feeHistory',
+      params: ['0x1', 'latest', []],
+    });
+    expect(await readBaseFee(client)).toBeNull();
   });
 });

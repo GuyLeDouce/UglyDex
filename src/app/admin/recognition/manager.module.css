@@ -215,6 +215,34 @@
   color: #17200b;
   border-color: var(--acid);
 }
+.gas {
+  margin: 16px 0;
+  padding: 12px 16px 14px;
+  border-radius: 14px;
+  background: #0a0c1266;
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.gas > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.gas button {
+  min-height: 40px;
+  padding: 8px 13px;
+  font-size: 13px;
+}
+.gas b {
+  font-size: 22px;
+}
+.gas p {
+  margin: 5px 0 0;
+  font-size: 13px;
+}
 .wrap button:disabled {
   opacity: 0.47;
   cursor: not-allowed;
