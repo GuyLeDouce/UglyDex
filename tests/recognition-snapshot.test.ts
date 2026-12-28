@@ -7,6 +7,7 @@ import { SQUIGS_CONTRACT } from '@/domain/validation';
 import { register } from '@/instrumentation';
 import { validateContract } from '@/integrations/blockchain';
 import { adminActor } from '@/server/admin';
+import { recognitionOwner } from '@/server/recognition-access';
 import { rateLimit, requireOrigin } from '@/server/auth';
 import { log } from '@/server/log';
 import {
@@ -22,6 +23,7 @@ vi.mock('@/server/runtime-diagnostics', () => ({
 }));
 
 vi.mock('@/server/admin', () => ({ adminActor: vi.fn() }));
+vi.mock('@/server/recognition-access', () => ({ recognitionOwner: vi.fn() }));
 vi.mock('@/server/auth', () => ({
   requireOrigin: vi.fn(),
   rateLimit: vi.fn(),
@@ -89,6 +91,7 @@ beforeEach(() => {
   vi.stubGlobal('uglydexRecognition2026', undefined);
   codeRequests.length = 0;
   vi.mocked(adminActor).mockResolvedValue('collector:owner');
+  vi.mocked(recognitionOwner).mockResolvedValue(null);
   vi.mocked(validateContract).mockResolvedValue({
     getBlock,
     multicall,
@@ -231,7 +234,21 @@ describe('admin recognition snapshot POST', () => {
       contracts: [alice],
     });
   });
-  it('limits the request to an authenticated admin and checks origin before using RPC', async () => {
+  it.each(['card-session', 'wallet-session'] as const)(
+    'allows an authenticated owner through %s with the same origin checks and rate limit',
+    async (access) => {
+      vi.mocked(adminActor).mockResolvedValue(null);
+      vi.mocked(recognitionOwner).mockResolvedValue(access);
+      expect((await post({ cutoff: null })).status).toBe(200);
+      expect(requireOrigin).toHaveBeenCalledTimes(1);
+      expect(rateLimit).toHaveBeenCalledWith(
+        'admin-recognition-snapshot',
+        'recognition-owner',
+        5,
+      );
+    },
+  );
+  it('requires a card owner or an authenticated admin and checks origin before using RPC', async () => {
     vi.mocked(adminActor).mockResolvedValueOnce(null);
     expect((await post({ cutoff: null })).status).toBe(404);
     vi.mocked(requireOrigin).mockImplementationOnce(() => {

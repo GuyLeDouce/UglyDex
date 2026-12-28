@@ -9,6 +9,9 @@ import {
 import type { RecognitionSnapshot } from './recognition-snapshot';
 
 export const FIRST_CUTOFF = 1798779600;
+export const RECOGNITION_PATH = '/recognition';
+export const RECOGNITION_STATEMENT =
+  'Sign in to Squigs Recognition Cards only. This does not link accounts or authorize a transaction.';
 export const MAX_FEE = 100_000_000n;
 export const TIP = 2_000_000n;
 export const CHUNK = 100;

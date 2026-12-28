@@ -1,5 +1,6 @@
 import { ZodError } from 'zod';
 import { adminActor } from '@/server/admin';
+import { recognitionOwner } from '@/server/recognition-access';
 import { requireOrigin, rateLimit } from '@/server/auth';
 import { jsonBody } from '@/server/http';
 import { recognitionSnapshot } from '@/server/recognition-snapshot';
@@ -8,7 +9,9 @@ const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
 
 export async function POST(request: Request) {
   try {
-    const actor = await adminActor();
+    const actor =
+      (await adminActor()) ??
+      ((await recognitionOwner()) ? 'recognition-owner' : null);
     if (!actor)
       return Response.json({ error: 'Not found.' }, { status: 404, headers });
     requireOrigin(request);

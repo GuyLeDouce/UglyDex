@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useEffectEvent, useState, useRef } from 'react';
 import Link from 'next/link';
 import { getAddress, type Address } from 'viem';
 import {
@@ -11,6 +11,7 @@ import {
 } from '@/domain/recognition-media';
 import {
   FIRST_CUTOFF,
+  RECOGNITION_PATH,
   batches,
   validateList,
   deliveryMask,
@@ -54,7 +55,11 @@ function saveFile(filename: string, content: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
-export default function Manager() {
+export default function Manager({
+  access = 'admin',
+}: {
+  access?: 'admin' | 'wallet-session' | 'card-session';
+}) {
   const [edition, setEdition] = useState('1');
   const [time, setTime] = useState('');
   const [address, setAddress] = useState<Address>();
@@ -154,12 +159,12 @@ export default function Manager() {
     localStorage.setItem(contractKey, target);
     if (data.uri && data.uri !== uri) updateUri(data.uri);
   }
-  async function start() {
+  async function start(existing?: Session) {
     setSession(undefined);
     setAddress(undefined);
     setChain(undefined);
     setReview(false);
-    const s = await connect();
+    const s = existing ?? (await connect());
     setSession(s);
     const current = readPending();
     saveTx(current);
@@ -170,6 +175,36 @@ export default function Manager() {
       setCandidate(known);
       await attach(s, known);
     }
+  }
+  // The wallet already approved the connection on the dedicated sign-in page.
+  // Read existing permissions only. All wallet prompts require a click.
+  const restoreWallet = useEffectEvent((s: Session) => {
+    if (!session) void run('Checking connected wallet…', () => start(s));
+  });
+  useEffect(() => {
+    if (access === 'admin' || !('ethereum' in window)) return;
+    let cancelled = false;
+    void connect(false)
+      .then((s) => {
+        if (!cancelled) restoreWallet(s);
+      })
+      .catch(() => {
+        // The wallet may be locked or disconnected. Leave the connect button available.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [access]);
+  async function signOut() {
+    const res = await fetch('/api/recognition/session', {
+      method: 'POST',
+      credentials: 'same-origin',
+      redirect: 'error',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'logout' }),
+    });
+    if (!res.ok) throw new Error('Could not sign out. Please retry.');
+    window.location.replace(RECOGNITION_PATH);
   }
   async function deploy() {
     if (!session || address || pending || candidate.trim()) return;
@@ -199,8 +234,13 @@ export default function Manager() {
       body: JSON.stringify({ cutoff: closing }),
       cache: 'no-store',
     });
-    if (!res.headers.get('content-type')?.includes('application/json'))
-      throw new Error('Check your admin sign-in and retry.');
+    if (
+      res.status === 404 ||
+      !res.headers.get('content-type')?.includes('application/json')
+    )
+      throw new Error(
+        'Your session may have expired. Reload the page to sign in again.',
+      );
     const data = await res.json();
     if (!res.ok) throw new Error(data.error ?? 'Could not read the snapshot.');
     validateList(data, closing);
@@ -377,8 +417,20 @@ export default function Manager() {
   return (
     <div className={css.wrap}>
       <div className={css.nav}>
-        <Link href="/admin">← Collector support</Link>
+        {access === 'admin' ? (
+          <Link href="/admin">← Collector support</Link>
+        ) : (
+          <Link href="/">← UglyDex</Link>
+        )}
         <span>UGLY LABS &nbsp; / &nbsp; ETHEREUM</span>
+        {access === 'card-session' && (
+          <button
+            disabled={!!busy}
+            onClick={() => run('Signing out…', signOut)}
+          >
+            Sign out of cards
+          </button>
+        )}
       </div>
       <div className={css.hero}>
         <div>

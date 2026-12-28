@@ -80,9 +80,13 @@ async function check(session: Session) {
     throw new Error('Reconnect the owner wallet.');
 }
 
-export async function connect() {
+export async function connect(interactive = true) {
   const { provider, client } = rpc();
-  const accounts = await provider.request({ method: 'eth_requestAccounts' });
+  const accounts = interactive
+    ? await provider.request({ method: 'eth_requestAccounts' })
+    : await provider.request({ method: 'eth_accounts' });
+  if (!accounts.length)
+    throw new Error('Select Connect owner wallet to continue.');
   const account = assertSigner(accounts[0] ?? '');
   const session = { client, provider, account };
   await check(session);
