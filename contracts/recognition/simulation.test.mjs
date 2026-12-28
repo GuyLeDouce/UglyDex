@@ -12,7 +12,7 @@ import solc from "solc";
 const artifact = JSON.parse(readFileSync(new URL("./SquigsRecognition.json", import.meta.url)));
 const iface = new Interface(artifact.abi);
 const cutoff = BigInt(Date.parse("2027-01-01T05:00:00Z") / 1000);
-const uri = "ipfs://bafybeigm3wnh6yiuh24hozvmiwz5msqpbqtxk6xqmyrj6lhdqgqat5xpqu/metadata.json";
+const uri = "ipfs://bafkreied2znrabqj2yy3er6n2u2s35uuugr6kdo6nf5hvef7h26mxj6wxu";
 const abi = AbiCoder.defaultAbiCoder();
 const commitment = list => keccak256(abi.encode(["address[]"], [list]));
 const makeList = size => Array.from({ length: size }, (_, i) =>

@@ -42,7 +42,7 @@ const formatTime = (seconds: number) =>
     dateStyle: 'medium',
     timeStyle: 'medium',
   });
-const uriKey = storage + 'media-1';
+const uriKey = storage + 'media-1:' + FIRST_URI;
 
 function saveFile(filename: string, content: string) {
   const link = document.createElement('a');
@@ -164,7 +164,7 @@ export default function Manager() {
     const current = readPending();
     saveTx(current);
     const known = localStorage.getItem(contractKey);
-    if (first && localStorage.getItem(uriKey))
+    if (first && !media && uri === FIRST_URI && localStorage.getItem(uriKey))
       updateUri(localStorage.getItem(uriKey)!);
     if (known) {
       setCandidate(known);
@@ -541,9 +541,15 @@ export default function Manager() {
           <h2>
             <b>02</b> Card artwork
           </h2>
-          {first && (
-            <details open={!media && !registered}>
-              <summary>Use the Pinata dashboard</summary>
+          {first && uri === FIRST_URI && !media && (
+            <p>
+              The Class of 2026 metadata is already linked. Select Verify media
+              to check both faces and try the rotating card.
+            </p>
+          )}
+          {first && !registered && (
+            <details>
+              <summary>Build metadata for another Pinata folder</summary>
               <p>
                 Upload the mint kit’s <strong>media</strong> folder to public
                 IPFS in{' '}

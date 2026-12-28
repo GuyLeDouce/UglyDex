@@ -1,10 +1,12 @@
 import { z } from 'zod';
 
 export const FIRST_URI =
-  'ipfs://bafybeigm3wnh6yiuh24hozvmiwz5msqpbqtxk6xqmyrj6lhdqgqat5xpqu/metadata.json';
+  'ipfs://bafkreied2znrabqj2yy3er6n2u2s35uuugr6kdo6nf5hvef7h26mxj6wxu';
 
 // The approved self-contained viewer embeds both PNGs.
 const digests = {
+  'metadata.json':
+    '83d65b100609d631b247cdd5352df694a1a3e50dde697a7a90bf3ebccba7d6bd',
   'front.png':
     'ccd6f1238fcae87bcf62e9ec68caea3c2e83cfbca7dfe90ed1290bb622bd4677',
   'back.png':
@@ -72,14 +74,15 @@ export async function previewFirst(file: File) {
   return URL.createObjectURL(await read(file, 'index.html'));
 }
 
-async function getFile(uri: string, limit: number) {
+async function getFile(uri: string, limit: number, approved?: Asset) {
   if (!ipfs.safeParse(uri).success)
     throw new Error('Enter an ipfs:// CID with an optional file path.');
-  for (const gateway of [
-    'https://ipfs.io/ipfs/',
-    'https://gateway.pinata.cloud/ipfs/',
-    'https://ipfs.filebase.io/ipfs/',
-  ]) {
+  const pinata = 'https://gateway.pinata.cloud/ipfs/';
+  const filebase = 'https://ipfs.filebase.io/ipfs/';
+  const gateways =
+    approved === 'index.html' ? [filebase, pinata] : [pinata, filebase];
+  let mismatch: unknown;
+  for (const gateway of [...gateways, 'https://ipfs.io/ipfs/']) {
     const url = gateway + uri.slice(7);
     try {
       const result = await fetch(url, {
@@ -102,23 +105,38 @@ async function getFile(uri: string, limit: number) {
         }
         parts.push(value.slice().buffer);
       }
-      if (length)
+      if (length) {
+        const bytes = await new Blob(parts).arrayBuffer();
+        if (approved) {
+          try {
+            await match(approved, bytes);
+          } catch (error) {
+            mismatch = error;
+            continue;
+          }
+        }
         return {
           url,
-          bytes: await new Blob(parts).arrayBuffer(),
+          bytes,
           type: result.headers.get('content-type') || '',
         };
+      }
     } catch {
       // Some public gateways are rate-limited or disallow cross-origin reads.
     }
   }
+  if (mismatch) throw mismatch;
   throw new Error(
     `Could not read ${uri}. Check the pin and file size, then retry after propagation.`,
   );
 }
 
 export async function verifyMedia(uri: string, first: boolean) {
-  const meta = await getFile(uri, 100_000);
+  const meta = await getFile(
+    uri,
+    100_000,
+    first && uri === FIRST_URI ? 'metadata.json' : undefined,
+  );
   const result = (first ? firstMetadata : metadata).safeParse(
     JSON.parse(new TextDecoder().decode(meta.bytes)),
   );
@@ -130,17 +148,13 @@ export async function verifyMedia(uri: string, first: boolean) {
   if (first && JSON.stringify(fields) !== JSON.stringify(firstCard))
     throw new Error('The Class of 2026 metadata has changed.');
   const [front, viewer] = await Promise.all([
-    getFile(image, 20_000_000),
-    getFile(animation_url, 30_000_000),
+    getFile(image, 20_000_000, first ? 'front.png' : undefined),
+    getFile(animation_url, 30_000_000, first ? 'index.html' : undefined),
   ]);
-  if (first) {
-    await Promise.all([
-      match('front.png', front.bytes),
-      match('index.html', viewer.bytes),
-    ]);
-  } else if (
-    !front.type.startsWith('image/') ||
-    !/^(text\/html|video\/mp4)/i.test(viewer.type)
+  if (
+    !first &&
+    (!front.type.startsWith('image/') ||
+      !/^(text\/html|video\/mp4)/i.test(viewer.type))
   ) {
     throw new Error(
       'Check that the gateway serves an image and HTML or MP4 viewer.',
