@@ -78,6 +78,7 @@ async function getFile(uri: string, limit: number) {
   for (const gateway of [
     'https://ipfs.io/ipfs/',
     'https://gateway.pinata.cloud/ipfs/',
+    'https://ipfs.filebase.io/ipfs/',
   ]) {
     const url = gateway + uri.slice(7);
     try {
@@ -145,7 +146,13 @@ export async function verifyMedia(uri: string, first: boolean) {
       'Check that the gateway serves an image and HTML or MP4 viewer.',
     );
   }
-  return { name: fields.name, viewer: viewer.url, front: front.url };
+  return {
+    name: fields.name,
+    viewer: viewer.url,
+    front: front.url,
+    // Only the exact approved viewer may run in the isolated card preview.
+    verifiedHtml: first ? new TextDecoder().decode(viewer.bytes) : undefined,
+  };
 }
 
 // Allows a dashboard-only publish with no API key or paid CAR import.

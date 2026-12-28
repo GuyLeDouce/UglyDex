@@ -657,13 +657,20 @@ export default function Manager() {
             >
               Verify media
             </button>
-            {media && (
+            {media && !media.verifiedHtml && (
               <a target="_blank" rel="noreferrer" href={media.viewer}>
                 View card ↗
               </a>
             )}
           </div>
           {media && <p className={css.good}>Verified · {media.name}</p>}
+          {media?.verifiedHtml && (
+            <iframe
+              sandbox="allow-scripts"
+              title="Verified Class of 2026 card"
+              srcDoc={media.verifiedHtml}
+            />
+          )}
         </section>
         <section className={css.box}>
           <h2>

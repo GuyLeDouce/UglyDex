@@ -68,6 +68,29 @@ describe('Recognition card media', () => {
     await expect(publishFirst(files, 'fake')).rejects.toThrow('approved');
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+  it('reads the viewer from an alternative gateway if the first two cannot serve HTML', async () => {
+    const fetch = vi.fn(async (url: string) => {
+      if (url.startsWith('https://ipfs.io/'))
+        return new Response(null, { status: 429 });
+      if (url.endsWith('metadata.json')) return Response.json(media);
+      if (!url.endsWith('.html'))
+        return new Response('image', {
+          headers: { 'content-type': 'image/png' },
+        });
+      if (url.startsWith('https://gateway.pinata.cloud/'))
+        return new Response(null, { status: 403 });
+      return new Response('<html>another edition</html>', {
+        headers: { 'content-type': 'text/html' },
+      });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const result = await verifyMedia(FIRST_URI, false);
+    expect(result.viewer).toBe(
+      'https://ipfs.filebase.io/ipfs/' + media.animation_url.slice(7),
+    );
+    expect(result.verifiedHtml).toBeUndefined();
+    await expect(verifyMedia(FIRST_URI, true)).rejects.toThrow();
+  });
   it('handles a gateway failure and reads future metadata with raw and directory CIDs', async () => {
     const fetch = vi.fn(async (url: string) => {
       if (url.startsWith('https://ipfs.io/')) throw new Error('unavailable');
