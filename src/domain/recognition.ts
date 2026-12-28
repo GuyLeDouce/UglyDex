@@ -3,6 +3,7 @@ import {
   getAddress,
   isAddress,
   keccak256,
+  parseGwei,
   zeroAddress,
   type Address,
 } from 'viem';
@@ -12,7 +13,8 @@ export const FIRST_CUTOFF = 1798779600;
 export const RECOGNITION_PATH = '/recognition';
 export const RECOGNITION_STATEMENT =
   'Sign in to Squigs Recognition Cards only. This does not link accounts or authorize a transaction.';
-export const MAX_FEE = 100_000_000n;
+export const MAX_FEE_GWEI = '0.2';
+export const MAX_FEE = parseGwei(MAX_FEE_GWEI);
 export const TIP = 2_000_000n;
 export const CHUNK = 100;
 
@@ -104,7 +106,7 @@ export function feeLimits(
 ) {
   if (baseFee == null || baseFee < 0n || baseFee + TIP > MAX_FEE)
     throw new Error(
-      'Paused. Base fee plus tip is above 0.10 gwei or unavailable. Please retry later.',
+      `Paused. Base fee plus tip is above ${MAX_FEE_GWEI} gwei or unavailable. Please retry later.`,
     );
   const gas = (estimate * 12n + 9n) / 10n;
   if (estimate <= 0n || gas > 8_000_000n)

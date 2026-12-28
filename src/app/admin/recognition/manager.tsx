@@ -11,6 +11,7 @@ import {
 } from '@/domain/recognition-media';
 import {
   FIRST_CUTOFF,
+  MAX_FEE_GWEI,
   RECOGNITION_PATH,
   batches,
   validateList,
@@ -585,8 +586,8 @@ export default function Manager({
             </>
           )}
           <p>
-            Each request sends 0 ETH plus gas. The manager sets a 0.10 gwei fee
-            cap. Check the final fees in your wallet.
+            Each request sends 0 ETH plus gas. The maximum fee is {MAX_FEE_GWEI}{' '}
+            gwei including the tip. Check the final fees in your wallet.
           </p>
         </section>
         <section className={css.box}>

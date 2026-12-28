@@ -13,7 +13,6 @@ import {
   deliveryMask,
   countBits,
   feeLimits,
-  MAX_FEE,
   FIRST_CUTOFF,
   validateList,
 } from '@/domain/recognition';
@@ -91,12 +90,12 @@ describe('Recognition manager', () => {
   it('blocks unknown wallets, excessive estimates and fee spikes', () => {
     expect(() => assertSigner(zeroAddress)).toThrow();
     expect(() => assertSigner('')).toThrow();
-    expect(feeLimits(98000000n, 5000000n)).toEqual({
-      gas: 6000000n,
-      maxFeePerGas: MAX_FEE,
-      maxPriorityFeePerGas: 2000000n,
+    expect(feeLimits(198_000_000n, 5_000_000n)).toEqual({
+      gas: 6_000_000n,
+      maxFeePerGas: 200_000_000n,
+      maxPriorityFeePerGas: 2_000_000n,
     });
-    expect(() => feeLimits(98000001n, 9000n)).toThrow();
+    expect(() => feeLimits(198_000_001n, 9000n)).toThrow('0.2 gwei');
     expect(() => feeLimits(100n, 7000000n)).toThrow();
     expect(() => feeLimits(null, 100n)).toThrow();
   });
