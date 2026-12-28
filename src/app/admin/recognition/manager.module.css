@@ -243,6 +243,41 @@
   margin: 5px 0 0;
   font-size: 13px;
 }
+.caps {
+  margin: 14px 0 18px;
+  scroll-margin-top: 160px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.caps h3 {
+  font-size: 17px;
+  margin: 0;
+}
+.caps p {
+  font-size: 13px;
+  margin: 6px 0;
+}
+.caps .error {
+  color: #ffba9f;
+}
+.capFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.capFields label {
+  min-width: 0;
+  margin: 6px 0 0;
+}
+.capFields input[type='text'] {
+  font-size: 16px;
+}
+.capFields input[aria-invalid='true'] {
+  border-color: #ffba9f;
+}
+.caps .actions {
+  margin: 10px 0 0;
+}
 .wrap button:disabled {
   opacity: 0.47;
   cursor: not-allowed;

@@ -17,9 +17,13 @@ import {
   assertSigner,
   batches,
   countBits,
+  DEFAULT_FEE_GWEI,
+  feeInputs,
   feeLimits,
   FIRST_CUTOFF,
+  parseFeeCaps,
   validateList,
+  type FeeCaps,
 } from '@/domain/recognition';
 import type { RecognitionSnapshot } from '@/domain/recognition-snapshot';
 
@@ -39,6 +43,29 @@ const deployment = artifact.bytecode as Hex;
 export const storage = 'uglydex:recognition:1:v1:';
 export const pendingKey = storage + 'pending';
 export const contractKey = storage + 'contract';
+const capsKey = storage + 'fee-caps';
+
+export function readFeeCaps(): FeeCaps | null {
+  const saved = localStorage.getItem(capsKey);
+  if (saved === null)
+    return parseFeeCaps({
+      deployment: DEFAULT_FEE_GWEI,
+      airdrop: DEFAULT_FEE_GWEI,
+    });
+  try {
+    return parseFeeCaps(JSON.parse(saved));
+  } catch {
+    // A damaged preference must never silently replace a lower user limit.
+    return null;
+  }
+}
+
+export function saveFeeCaps(caps: FeeCaps) {
+  const inputs = feeInputs(caps);
+  if (!parseFeeCaps(inputs)) throw new Error('Invalid gas caps.');
+  localStorage.setItem(capsKey, JSON.stringify(inputs));
+}
+
 export type Pending = { hash: Hash; label: string; deploy: boolean };
 export type Progress = {
   issued: number;
@@ -258,6 +285,7 @@ export async function submit(
   s: Session,
   label: string,
   report: (p: Pending | null) => void,
+  caps: FeeCaps,
   tx?: { to: Address; data: Hex },
 ) {
   if (readPending())
@@ -287,9 +315,12 @@ export async function submit(
     );
   }
   // Never rely on the displayed quote for a transaction.
+  const phase = tx ? 'airdrop' : 'deployment';
+  const cap = caps[phase];
   const { gas, maxFeePerGas, maxPriorityFeePerGas } = feeLimits(
     await readBaseFee(client),
     estimate,
+    cap,
   );
   if ((await client.getBalance({ address: account })) < gas * maxFeePerGas)
     throw new Error(
@@ -297,6 +328,10 @@ export async function submit(
     );
   await check(s);
   if (readPending()) throw new Error('Check the pending transaction first.');
+  if (readFeeCaps()?.[phase] !== cap)
+    throw new Error(
+      'Gas caps changed in this browser. Reload and check your caps before retrying.',
+    );
   const hash = await provider.request({
     method: 'eth_sendTransaction',
     params: [

@@ -14,6 +14,9 @@ import {
   batches,
   deliveryMask,
   countBits,
+  feeInputs,
+  parseFeeCap,
+  parseFeeCaps,
   feeQuote,
   feeLimits,
   FIRST_CUTOFF,
@@ -23,6 +26,8 @@ import {
   registerData,
   deliverData,
   readBaseFee,
+  readFeeCaps,
+  saveFeeCaps,
 } from '@/app/admin/recognition/wallet';
 import { mainnet } from 'viem/chains';
 import artifact from '../contracts/recognition/SquigsRecognition.json';
@@ -98,27 +103,33 @@ describe('Recognition manager', () => {
   it('blocks unknown wallets, excessive estimates and fee spikes', () => {
     expect(() => assertSigner(zeroAddress)).toThrow();
     expect(() => assertSigner('')).toThrow();
-    expect(feeLimits(1_998_000_000n, 5_000_000n)).toEqual({
+    expect(feeLimits(1_998_000_000n, 5_000_000n, 2_000_000_000n)).toEqual({
       gas: 6_000_000n,
       maxFeePerGas: 2_000_000_000n,
       maxPriorityFeePerGas: 2_000_000n,
     });
-    expect(() => feeLimits(1_998_000_001n, 9000n)).toThrow('2 gwei');
-    expect(() => feeLimits(100n, 7000000n)).toThrow();
-    expect(() => feeLimits(null, 100n)).toThrow('Could not read');
+    expect(() => feeLimits(1_998_000_001n, 9000n, 2_000_000_000n)).toThrow(
+      '2 gwei',
+    );
+    expect(() => feeLimits(100n, 7000000n, 2_000_000_000n)).toThrow();
+    expect(() => feeLimits(null, 100n, 2_000_000_000n)).toThrow(
+      'Could not read',
+    );
   });
   it('quotes the full base fee plus tip and respects the cap down to one wei', () => {
-    expect(feeQuote(1_998_000_000n)).toEqual({
+    expect(feeQuote(1_998_000_000n, 2_000_000_000n)).toEqual({
       base: '1.998',
       tip: '0.002',
       total: '2',
       withinCap: true,
     });
-    expect(feeQuote(1_998_000_001n)).toMatchObject({
+    expect(feeQuote(1_998_000_001n, 2_000_000_000n)).toMatchObject({
       total: '2.000000001',
       withinCap: false,
     });
-    expect(() => feeLimits(2_269_825_528n, 100n)).toThrow('2.271825528 gwei');
+    expect(() => feeLimits(2_269_825_528n, 100n, 2_000_000_000n)).toThrow(
+      '2.271825528 gwei',
+    );
   });
   it('keeps an above-cap quote without falling back to fee history', async () => {
     const request = vi
@@ -151,11 +162,84 @@ describe('Recognition manager', () => {
     });
     const base = await readBaseFee(client);
     expect(base).toBe(1_999_000_000n);
-    expect(() => feeLimits(base, 100n)).toThrow('2.001 gwei');
+    expect(() => feeLimits(base, 100n, 2_000_000_000n)).toThrow('2.001 gwei');
     expect(request.mock.calls[1][0]).toMatchObject({
       method: 'eth_feeHistory',
       params: ['0x1', 'latest', []],
     });
     expect(await readBaseFee(client)).toBeNull();
+  });
+});
+
+describe('Recognition gas caps', () => {
+  it.each([
+    '',
+    ' ',
+    '.',
+    '0',
+    '-1',
+    '+2',
+    '1e2',
+    '1,1',
+    '2 gwei',
+    'NaN',
+    'Infinity',
+    '0.002',
+    '0.00001',
+    '0.0999999999',
+    '2.',
+    '9'.repeat(80),
+  ])('rejects an invalid, too low or imprecise cap %s', (value) => {
+    expect(parseFeeCap(value)).toBeNull();
+    expect(parseFeeCaps({ deployment: '2', airdrop: value })).toBeNull();
+  });
+  it('uses exact integer wei and allows independent values above and below the default', () => {
+    expect(parseFeeCap('0.002000001')).toBe(2_000_001n);
+    const caps = parseFeeCaps({ deployment: '3.250', airdrop: '.15' })!;
+    expect(caps).toEqual({ deployment: 3_250_000_000n, airdrop: 150_000_000n });
+    expect(feeInputs(caps)).toEqual({ deployment: '3.25', airdrop: '0.15' });
+    expect(
+      feeLimits(3_248_000_000n, 2_000_000n, caps.deployment).maxFeePerGas,
+    ).toBe(3_250_000_000n);
+    expect(feeQuote(148_000_000n, caps.airdrop).withinCap).toBe(true);
+    expect(feeLimits(148_000_000n, 5_000_000n, caps.airdrop)).toEqual({
+      gas: 6_000_000n,
+      maxFeePerGas: 150_000_000n,
+      maxPriorityFeePerGas: 2_000_000n,
+    });
+    expect(() => feeLimits(148_000_001n, 5_000_000n, caps.airdrop)).toThrow(
+      'Your cap is 0.15 gwei',
+    );
+    expect(() => feeLimits(100n, 5_000_000n, 1n)).toThrow('Invalid gas cap');
+  });
+  it('restores both caps together and fails closed on corrupt browser settings', () => {
+    let value: string | null = null;
+    vi.stubGlobal('localStorage', {
+      getItem: () => value,
+      setItem: (_key: string, data: string) => {
+        value = data;
+      },
+    });
+    try {
+      expect(readFeeCaps()).toEqual({
+        deployment: 2_000_000_000n,
+        airdrop: 2_000_000_000n,
+      });
+      const a = { deployment: 3_500_000_000n, airdrop: 75_000_001n };
+      saveFeeCaps(a);
+      expect(readFeeCaps()).toEqual(a);
+      expect(() => saveFeeCaps({ ...a, airdrop: 0n })).toThrow();
+      expect(readFeeCaps()).toEqual(a);
+      for (value of [
+        '{',
+        'null',
+        '{}',
+        '{"deployment":"5"}',
+        '{"deployment":1,"airdrop":"0.15"}',
+      ])
+        expect(readFeeCaps()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

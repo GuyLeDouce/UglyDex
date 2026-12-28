@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useEffectEvent, useState, useRef } from 'react';
 import Link from 'next/link';
-import { getAddress, type Address } from 'viem';
+import { formatGwei, getAddress, type Address } from 'viem';
 import {
   FIRST_URI,
   folderMetadata,
@@ -12,13 +12,18 @@ import {
 import {
   FeePause,
   FIRST_CUTOFF,
-  MAX_FEE_GWEI,
+  TIP,
   RECOGNITION_PATH,
   batches,
+  feeInputs,
   feeQuote,
+  parseFeeCap,
+  parseFeeCaps,
   validateList,
   deliveryMask,
   countBits,
+  type FeeCaps,
+  type FeeInputs,
 } from '@/domain/recognition';
 import type { RecognitionSnapshot } from '@/domain/recognition-snapshot';
 import { SQUIGS_CONTRACT } from '@/domain/validation';
@@ -29,8 +34,10 @@ import {
   deliverData,
   inspect,
   readBaseFee,
+  readFeeCaps,
   readPending,
   registerData,
+  saveFeeCaps,
   storage,
   submit,
   verifyBlock,
@@ -61,9 +68,13 @@ function saveFile(filename: string, content: string) {
 
 function GasPanel({
   session,
+  cap,
+  phase,
   onReady,
 }: {
   session: Session;
+  cap: bigint;
+  phase: string;
   onReady: () => void;
 }) {
   const [base, setBase] = useState<bigint | null>();
@@ -83,7 +94,7 @@ function GasPanel({
       }
       if (cancelled || document.hidden) return;
       setBase(fee);
-      if (fee !== null && feeQuote(fee).withinCap) notifyReady();
+      if (fee !== null && feeQuote(fee, cap).withinCap) notifyReady();
       timer = setTimeout(update, 15000);
     }
     function visibility() {
@@ -98,8 +109,8 @@ function GasPanel({
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [session, refresh]);
-  const quote = base == null ? null : feeQuote(base);
+  }, [session, refresh, cap]);
+  const quote = base == null ? null : feeQuote(base, cap);
   return (
     <section className={css.gas} aria-label="Ethereum gas">
       <div>
@@ -126,12 +137,15 @@ function GasPanel({
         <>
           <b>{quote.total} gwei</b>
           <p>
-            Base {quote.base} + tip {quote.tip} · Cap {MAX_FEE_GWEI} gwei
+            Base {quote.base} + tip {quote.tip} gwei
           </p>
         </>
       ) : base === null ? (
         <p>Check your wallet’s Ethereum mainnet connection.</p>
       ) : null}
+      <p>
+        {phase} cap · {formatGwei(cap)} gwei
+      </p>
       <p>Updates every 15 seconds. Retry manually when within cap.</p>
     </section>
   );
@@ -163,6 +177,17 @@ export default function Manager({
   const [error, setError] = useState<string | FeePause>('');
   const [notice, setNotice] = useState('');
   const [gasRevision, setGasRevision] = useState(0);
+  const [savedCaps, setSavedCaps] = useState<FeeCaps | null>(null);
+  const [draft, setDraft] = useState<FeeInputs | null>(null);
+  const inputs =
+    draft ??
+    (savedCaps ? feeInputs(savedCaps) : { deployment: '', airdrop: '' });
+  const parsed = parseFeeCaps(inputs);
+  // Editing either cap suspends new wallet requests until the change is saved or discarded.
+  const caps = draft ? null : savedCaps;
+  const airdropLabel = caps
+    ? `Airdrop cap · ${formatGwei(caps.airdrop)} gwei`
+    : 'Save your gas caps in Owner wallet to continue.';
   const stop = useRef(false);
   const active = useRef(false);
   const id = /^[1-9]\d{0,8}$/.test(edition) ? BigInt(edition) : 0n;
@@ -176,7 +201,7 @@ export default function Manager({
     registered &&
     chain?.uri === uri &&
     chain?.masks.length === parts.length;
-  const ready = !!(session && address && final && chain && !pending);
+  const ready = !!(session && address && final && chain && !pending && caps);
   const selected = parts.map((part, i) =>
     deliveryMask(part.list, chain?.masks[i] ?? 0n, hold),
   );
@@ -251,6 +276,7 @@ export default function Manager({
     setChain(undefined);
     setReview(false);
     const s = existing ?? (await connect());
+    setSavedCaps(readFeeCaps());
     setSession(s);
     const current = readPending();
     saveTx(current);
@@ -261,6 +287,13 @@ export default function Manager({
       setCandidate(known);
       await attach(s, known);
     }
+  }
+  async function saveCaps() {
+    if (!parsed || pending) return;
+    saveFeeCaps(parsed);
+    setSavedCaps(parsed);
+    setDraft(null);
+    setNotice('Gas caps saved in this browser.');
   }
   // The wallet already approved the connection on the dedicated sign-in page.
   // Read existing permissions only. All wallet prompts require a click.
@@ -293,14 +326,14 @@ export default function Manager({
     window.location.replace(RECOGNITION_PATH);
   }
   async function deploy() {
-    if (!session || address || pending || candidate.trim()) return;
+    if (!session || !caps || address || pending || candidate.trim()) return;
     if (
       !window.confirm(
-        'Deploy Squigs Recognition Cards on Ethereum? The connected wallet will own this contract. Check your history for an existing deployment first.',
+        `Deploy Squigs Recognition Cards on Ethereum with a maximum of ${formatGwei(caps.deployment)} gwei per gas including the tip? The connected wallet will own this contract. Check your history for an existing deployment first.`,
       )
     )
       return;
-    const target = await submit(session, 'Deploy', saveTx);
+    const target = await submit(session, 'Deploy', saveTx, caps);
     if (target) await attach(session, target);
   }
   async function recover() {
@@ -412,6 +445,7 @@ export default function Manager({
   async function register() {
     if (
       !ready ||
+      !caps ||
       !session ||
       !address ||
       !snapshot ||
@@ -433,12 +467,12 @@ export default function Manager({
           snapshot.recipients.length +
           ' wallets at block ' +
           snapshot.blockNumber +
-          '? The URI and recipient list cannot be edited.',
+          `? Airdrop cap is ${formatGwei(caps.airdrop)} gwei including the tip. The URI and recipient list cannot be edited.`,
       )
     )
       return;
     download();
-    await submit(session, 'Register #' + edition, saveTx, {
+    await submit(session, 'Register #' + edition, saveTx, caps, {
       to: address,
       data: registerData(plan, address),
     });
@@ -446,7 +480,8 @@ export default function Manager({
     setNotice('Edition registered. Review the batches below before sending.');
   }
   async function send(only?: number) {
-    if (!session || !address || !ready || !matched || !snapshot) return;
+    if (!session || !caps || !address || !ready || !matched || !snapshot)
+      return;
     const plan = { id, cutoff, snapshot, uri };
     await verifyBlock(session, plan);
     stop.current = false;
@@ -459,7 +494,7 @@ export default function Manager({
           pendingCount +
           ' deliveries of card #' +
           edition +
-          '? Each batch needs its own confirmation.',
+          `? Each batch uses a maximum of ${formatGwei(caps.airdrop)} gwei per gas including the tip and needs its own confirmation.`,
       )
     )
       return;
@@ -480,7 +515,7 @@ export default function Manager({
         countBits(mask) +
         ' wallets';
       setBusy(label);
-      await submit(session, label, saveTx, {
+      await submit(session, label, saveTx, caps, {
         to: address,
         data: deliverData(id, i, part, mask),
       });
@@ -617,15 +652,88 @@ export default function Manager({
             <>
               <small>Connected wallet</small>
               <code>{session.account}</code>
-              <GasPanel
-                key={gasRevision}
-                session={session}
-                onReady={() =>
-                  setError((previous) =>
-                    previous instanceof FeePause ? '' : previous,
-                  )
-                }
-              />
+              {savedCaps && (
+                <GasPanel
+                  key={gasRevision}
+                  session={session}
+                  phase={address ? 'Airdrop' : 'Deployment'}
+                  cap={address ? savedCaps.airdrop : savedCaps.deployment}
+                  onReady={() =>
+                    setError((previous) =>
+                      previous instanceof FeePause ? '' : previous,
+                    )
+                  }
+                />
+              )}
+              <section id="gas-caps" className={css.caps} aria-label="Gas caps">
+                <h3>Max gwei</h3>
+                <p>
+                  Deployment covers the contract. Airdrop covers registration
+                  and every batch. Both include the {formatGwei(TIP)} gwei tip.
+                </p>
+                <div className={css.capFields}>
+                  {(['deployment', 'airdrop'] as const).map((key) => {
+                    const title =
+                      key === 'deployment' ? 'Deployment' : 'Airdrop';
+                    return (
+                      <label key={key}>
+                        {title}
+                        <input
+                          aria-label={title + ' max gwei'}
+                          aria-invalid={parseFeeCap(inputs[key]) === null}
+                          aria-describedby="cap-guidance"
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          disabled={!!pending}
+                          value={inputs[key]}
+                          onChange={(e) => {
+                            const next = { ...inputs, [key]: e.target.value };
+                            const saved = savedCaps && feeInputs(savedCaps);
+                            setDraft(
+                              saved?.deployment === next.deployment &&
+                                saved.airdrop === next.airdrop
+                                ? null
+                                : next,
+                            );
+                            setNotice('');
+                          }}
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+                <p
+                  id="cap-guidance"
+                  className={parsed ? undefined : css.error}
+                  aria-live="polite"
+                >
+                  {!parsed
+                    ? `Enter both caps above ${formatGwei(TIP)} gwei. Use up to 9 decimal places.`
+                    : draft
+                      ? 'Unsaved changes. Save or cancel before signing.'
+                      : 'Saved settings apply only in this browser.'}
+                </p>
+                <div className={css.actions}>
+                  <button
+                    type="button"
+                    className={css.main}
+                    disabled={!draft || !parsed || !!pending}
+                    onClick={() => run('Saving caps…', saveCaps)}
+                  >
+                    Save caps
+                  </button>
+                  {draft && savedCaps && (
+                    <button
+                      type="button"
+                      disabled={!!pending}
+                      onClick={() => setDraft(null)}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </section>
               {address ? (
                 <>
                   <small>Recognition contract</small>
@@ -669,7 +777,7 @@ export default function Manager({
                       Use existing
                     </button>
                     <button
-                      disabled={!!candidate.trim() || !!pending}
+                      disabled={!!candidate.trim() || !!pending || !caps}
                       onClick={() => run('Deploying contract…', deploy)}
                     >
                       Deploy new contract
@@ -680,8 +788,8 @@ export default function Manager({
             </>
           )}
           <p>
-            Each request sends 0 ETH plus gas. The maximum fee is {MAX_FEE_GWEI}{' '}
-            gwei including the tip. Check the final fees in your wallet.
+            Each request sends 0 ETH plus gas. Check the final fees in your
+            wallet.
           </p>
         </section>
         <section className={css.box}>
@@ -891,6 +999,11 @@ export default function Manager({
           <h2>
             <b>04</b> Register edition
           </h2>
+          {session && !registered && (
+            <p>
+              <a href="#gas-caps">{airdropLabel} ↑</a>
+            </p>
+          )}
           {registered ? (
             <>
               <p className={css.good}>
@@ -942,6 +1055,11 @@ export default function Manager({
           <h2>
             <b>05</b> Distribute cards
           </h2>
+          {session && (
+            <p>
+              <a href="#gas-caps">{airdropLabel} ↑</a>
+            </p>
+          )}
           <p>
             Every batch needs your signature. A failed batch rolls back. To
             isolate a receiver, expand its batch and hold the wallet for a later
