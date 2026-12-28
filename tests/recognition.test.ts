@@ -98,37 +98,37 @@ describe('Recognition manager', () => {
   it('blocks unknown wallets, excessive estimates and fee spikes', () => {
     expect(() => assertSigner(zeroAddress)).toThrow();
     expect(() => assertSigner('')).toThrow();
-    expect(feeLimits(198_000_000n, 5_000_000n)).toEqual({
+    expect(feeLimits(1_998_000_000n, 5_000_000n)).toEqual({
       gas: 6_000_000n,
-      maxFeePerGas: 200_000_000n,
+      maxFeePerGas: 2_000_000_000n,
       maxPriorityFeePerGas: 2_000_000n,
     });
-    expect(() => feeLimits(198_000_001n, 9000n)).toThrow('0.2 gwei');
+    expect(() => feeLimits(1_998_000_001n, 9000n)).toThrow('2 gwei');
     expect(() => feeLimits(100n, 7000000n)).toThrow();
     expect(() => feeLimits(null, 100n)).toThrow('Could not read');
   });
   it('quotes the full base fee plus tip and respects the cap down to one wei', () => {
-    expect(feeQuote(198_000_000n)).toEqual({
-      base: '0.198',
+    expect(feeQuote(1_998_000_000n)).toEqual({
+      base: '1.998',
       tip: '0.002',
-      total: '0.2',
+      total: '2',
       withinCap: true,
     });
-    expect(feeQuote(198_000_001n)).toMatchObject({
-      total: '0.200000001',
+    expect(feeQuote(1_998_000_001n)).toMatchObject({
+      total: '2.000000001',
       withinCap: false,
     });
-    expect(() => feeLimits(423_140_881n, 100n)).toThrow('0.425140881 gwei');
+    expect(() => feeLimits(2_269_825_528n, 100n)).toThrow('2.271825528 gwei');
   });
   it('keeps an above-cap quote without falling back to fee history', async () => {
     const request = vi
       .fn()
-      .mockResolvedValueOnce({ baseFeePerGas: numberToHex(423_140_881n) });
+      .mockResolvedValueOnce({ baseFeePerGas: numberToHex(2_269_825_528n) });
     const client = createPublicClient({
       chain: mainnet,
       transport: custom({ request }, { retryCount: 0 }),
     });
-    expect(await readBaseFee(client)).toBe(423_140_881n);
+    expect(await readBaseFee(client)).toBe(2_269_825_528n);
     expect(request).toHaveBeenCalledTimes(1);
     expect(request.mock.calls[0][0]).toMatchObject({
       method: 'eth_getBlockByNumber',
@@ -141,7 +141,7 @@ describe('Recognition manager', () => {
       .mockResolvedValueOnce({})
       .mockResolvedValueOnce({
         oldestBlock: '0x12',
-        baseFeePerGas: [numberToHex(199_000_000n), numberToHex(160_000_000n)],
+        baseFeePerGas: [numberToHex(1_999_000_000n), numberToHex(160_000_000n)],
         gasUsedRatio: [0.5],
       })
       .mockRejectedValue(new Error('unavailable'));
@@ -150,8 +150,8 @@ describe('Recognition manager', () => {
       transport: custom({ request }, { retryCount: 0 }),
     });
     const base = await readBaseFee(client);
-    expect(base).toBe(199_000_000n);
-    expect(() => feeLimits(base, 100n)).toThrow('0.201 gwei');
+    expect(base).toBe(1_999_000_000n);
+    expect(() => feeLimits(base, 100n)).toThrow('2.001 gwei');
     expect(request.mock.calls[1][0]).toMatchObject({
       method: 'eth_feeHistory',
       params: ['0x1', 'latest', []],

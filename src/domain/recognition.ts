@@ -14,7 +14,7 @@ export const FIRST_CUTOFF = 1798779600;
 export const RECOGNITION_PATH = '/recognition';
 export const RECOGNITION_STATEMENT =
   'Sign in to Squigs Recognition Cards only. This does not link accounts or authorize a transaction.';
-export const MAX_FEE_GWEI = '0.2';
+export const MAX_FEE_GWEI = '2';
 export const MAX_FEE = parseGwei(MAX_FEE_GWEI);
 export const TIP = 2_000_000n;
 export const CHUNK = 100;
