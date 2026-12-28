@@ -12,6 +12,17 @@ export async function register() {
         await import('./server/runtime-diagnostics');
       await reportRuntimeDiagnostics();
     }
+    if (
+      process.env.NODE_ENV === 'production' &&
+      process.env.APP_ENV === 'production'
+    ) {
+      // Keep optional snapshot work off the readiness path.
+      void import('./server/recognition-snapshot')
+        .then(({ scheduleRecognitionSnapshot }) =>
+          scheduleRecognitionSnapshot(),
+        )
+        .catch(() => {});
+    }
   }
 }
 export async function onRequestError() {

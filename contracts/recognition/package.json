@@ -1,0 +1,23 @@
+{
+  "name": "@ugly-labs/recognition-chain",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12.0 <25" },
+  "scripts": {
+    "build": "node compile.mjs",
+    "check": "node compile.mjs --check",
+    "test": "npm run check && node --test --test-reporter=spec simulation.test.mjs",
+    "verify:input": "node compile.mjs --standard-json"
+  },
+  "devDependencies": {
+    "@ethereumjs/block": "10.2.0",
+    "@ethereumjs/common": "10.2.0",
+    "@ethereumjs/tx": "10.2.0",
+    "@ethereumjs/util": "10.2.0",
+    "@ethereumjs/vm": "10.2.0",
+    "@openzeppelin/contracts": "5.6.1",
+    "ethers": "6.18.0",
+    "solc": "0.8.39"
+  }
+}

@@ -1,0 +1,103 @@
+import { describe, it, expect } from 'vitest';
+import {
+  decodeFunctionData,
+  keccak256,
+  numberToHex,
+  zeroAddress,
+  type Address,
+  type Hex,
+} from 'viem';
+import {
+  assertSigner,
+  batches,
+  deliveryMask,
+  countBits,
+  feeLimits,
+  MAX_FEE,
+  FIRST_CUTOFF,
+  validateList,
+} from '@/domain/recognition';
+import { registerData, deliverData } from '@/app/admin/recognition/wallet';
+import artifact from '../contracts/recognition/SquigsRecognition.json';
+
+const recipients = Array.from(
+  { length: 788 },
+  (_, index) => numberToHex(index + 10000, { size: 20 }) as Address,
+);
+const snapshot = {
+  tokenCount: 4444,
+  excluded: 21,
+  contracts: [recipients[12]],
+  recipients,
+  cutoff: FIRST_CUTOFF,
+  timestamp: FIRST_CUTOFF - 1,
+  blockHash: numberToHex(100, { size: 32 }),
+  blockNumber: 100,
+};
+const plan = { snapshot, cutoff: FIRST_CUTOFF, id: 1n, uri: 'ipfs://example' };
+const parts = batches(recipients);
+const decode = (data: Hex) => decodeFunctionData({ abi: artifact.abi, data });
+
+describe('Recognition manager', () => {
+  it('uses the exclusive Toronto midnight cutoff and rejects previews, incomplete scans and invalid recipients', () => {
+    expect(new Date(FIRST_CUTOFF * 1000).toISOString()).toBe(
+      '2027-01-01T05:00:00.000Z',
+    );
+    validateList(snapshot, FIRST_CUTOFF);
+    for (const patch of [
+      { cutoff: null },
+      { timestamp: FIRST_CUTOFF },
+      { tokenCount: 4443 },
+      { excluded: 4000 },
+      { recipients: [zeroAddress] },
+      { recipients: [...recipients, recipients[0]] },
+      { contracts: [zeroAddress] },
+    ]) {
+      expect(() =>
+        validateList({ ...snapshot, ...patch }, FIRST_CUTOFF),
+      ).toThrow();
+    }
+  });
+  it('encodes a registration and deliveries with the deployed contract ABI', () => {
+    expect(keccak256(artifact.deployedBytecode as Hex)).toBe(
+      artifact.runtimeHash,
+    );
+    expect(parts).toHaveLength(8);
+    expect(parts[7].list).toHaveLength(88);
+    expect(
+      decode(registerData(plan, numberToHex(888, { size: 20 }))),
+    ).toMatchObject({
+      functionName: 'register',
+      args: [1n, plan.uri, 788n, parts.map((p) => p.hash)],
+    });
+    expect(() => registerData(plan, recipients[0])).toThrow();
+    expect(
+      decode(deliverData(1n, 0, parts[0], parts[0].full)).functionName,
+    ).toBe('distribute');
+    const subset = decode(deliverData(1n, 0, parts[0], 3n));
+    expect(subset.functionName).toBe('distributeSubset');
+    expect(subset.args?.[2]).toHaveLength(100);
+    expect(subset.args?.[3]).toBe(3n);
+  });
+  it('never selects confirmed or held positions, and preserves the final short batch', () => {
+    const last = parts[7];
+    const mask = deliveryMask(last.list, 3n, new Set([last.list[87]]));
+    expect(countBits(mask)).toBe(85);
+    expect(mask & 3n).toBe(0n);
+    expect(deliveryMask(last.list, mask | 3n, new Set())).toBe(1n << 87n);
+    expect(() => deliverData(1n, 7, last, 0n)).toThrow();
+    expect(() => deliverData(1n, 7, last, 1n << 88n)).toThrow();
+  });
+  it('blocks unknown wallets, excessive estimates and fee spikes', () => {
+    expect(() => assertSigner(zeroAddress)).toThrow();
+    expect(() => assertSigner('')).toThrow();
+    expect(feeLimits(98000000n, 5000000n)).toEqual({
+      gas: 6000000n,
+      maxFeePerGas: MAX_FEE,
+      maxPriorityFeePerGas: 2000000n,
+    });
+    expect(() => feeLimits(98000001n, 9000n)).toThrow();
+    expect(() => feeLimits(100n, 7000000n)).toThrow();
+    expect(() => feeLimits(null, 100n)).toThrow();
+  });
+});

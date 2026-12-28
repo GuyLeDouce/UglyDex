@@ -10,6 +10,7 @@ export default defineConfig([
     '.data/**',
     'src/generated/**',
     'coverage/**',
+    'contracts/recognition/**',
     'next-env.d.ts',
     // Original arcade presentation; checked separately in CI.
     'public/arcade/maw/client.js',

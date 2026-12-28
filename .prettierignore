@@ -15,3 +15,4 @@ public/arcade/maw/original.css
 
 # Standalone game bundle with line-sensitive portrait markers. Tested by city-release.test.ts.
 public/city-release.html
+contracts/recognition/
