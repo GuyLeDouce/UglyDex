@@ -1,3 +1,5 @@
+import { AdminShortcuts } from '@/components/admin-shortcuts';
+import { adminActor } from '@/server/admin';
 import { cityEnabled } from '@/server/city';
 import { CityLayout } from '@/components/city';
 import type { Metadata, Viewport } from 'next';
@@ -111,6 +113,15 @@ export default async function RootLayout({
               claimPortal={claimPortal}
             />
             <main id="main">{children}</main>
+            <AdminShortcuts
+              actor={await adminActor().catch(() => null)}
+              city={false}
+              market={claimPortal}
+              inventory={
+                claimPortal &&
+                !!(await claimPortalViewer())?.discordTrackingConsent
+              }
+            />
           </>
         )}
         <footer>

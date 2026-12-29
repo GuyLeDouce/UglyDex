@@ -37,6 +37,7 @@ const districts = [
 ];
 type Item = [string, string];
 export function CityShell({
+  shortcuts,
   signedIn,
   admin,
   children,
@@ -46,6 +47,7 @@ export function CityShell({
   arcade,
   claim,
 }: {
+  shortcuts?: ReactNode;
   signedIn: boolean;
   admin: boolean;
   children: ReactNode;
@@ -110,7 +112,13 @@ export function CityShell({
     };
   }, [path]);
   // The Arcade supplies its own sticky controls and exit link.
-  if (zone === 'arcade') return <main id="main">{children}</main>;
+  if (zone === 'arcade')
+    return (
+      <>
+        <main id="main">{children}</main>
+        {shortcuts}
+      </>
+    );
   const group = (name: string, items: Item[], icon?: ReactNode) => (
     <div className="uc-group">
       <button
@@ -204,6 +212,7 @@ export function CityShell({
               ['/settings/appearance', 'Collector card'],
               ['/#wardrobe', 'Customise HQ'],
             ])}
+          {shortcuts}
         </nav>
         {signedIn ? (
           <>

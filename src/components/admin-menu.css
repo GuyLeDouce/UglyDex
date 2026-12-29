@@ -1,0 +1,148 @@
+button.dex-admin-toggle,
+.uc .uc-bar button.dex-admin-toggle {
+  display: none;
+}
+@media (max-width: 900px) {
+  .uc .uc-nav:has(.dex-admin-toggle) {
+    gap: 2px;
+    padding-inline: 6px;
+    justify-content: space-evenly;
+  }
+  .uc .uc-nav:has(.dex-admin-toggle) :is(.uc-group > button, .uc-nav > a) {
+    font-size: clamp(12px, 3.55vw, 17px);
+    white-space: nowrap;
+  }
+  button.dex-admin-toggle,
+  .uc .uc-bar button.dex-admin-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 48px;
+    padding: 0 8px;
+    font:
+      800 clamp(11px, 3vw, 14px) var(--font-montserrat),
+      sans-serif;
+    color: #141028;
+    background: #78ffe0;
+    border: 0;
+    border-radius: 14px;
+  }
+  button.dex-admin-float {
+    position: fixed;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    right: 12px;
+    z-index: 80;
+    box-shadow: 0 3px 16px #0008;
+    padding-inline: 14px;
+  }
+  body:has(.dex-admin-float) {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+html:has(dialog.dex-admin-sheet[open]) {
+  overflow: hidden;
+}
+dialog.dex-admin-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  padding: 0;
+  width: min(100%, 600px);
+  max-width: 100%;
+  max-height: 94dvh;
+  border: 0;
+  background: transparent;
+  color: #fff8ed;
+  font:
+    500 14px/1.35 var(--font-montserrat),
+    sans-serif;
+}
+.dex-admin-sheet::backdrop {
+  background: #060414b8;
+  backdrop-filter: blur(4px);
+}
+.dex-admin-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  padding: 12px 15px calc(12px + env(safe-area-inset-bottom));
+  background: #17122b;
+  border: 1px solid #594672;
+  border-radius: 24px 24px 0 0;
+  gap: 10px;
+}
+.dex-admin-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dex-admin-heading h2 {
+  font:
+    26px var(--font-lilita-one),
+    sans-serif;
+  margin: 0;
+  color: #fff7dc;
+}
+.dex-admin-heading button {
+  background: #302748;
+  color: white;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+}
+.dex-admin-panel input {
+  font-size: 16px;
+  width: 100%;
+  color: white;
+  border: 1px solid #655383;
+  background: #0f0c20;
+  border-radius: 12px;
+  padding: 11px 14px;
+}
+.dex-admin-links {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.dex-admin-links section {
+  margin: 0 0 16px;
+  padding: 0;
+}
+.dex-admin-links h3 {
+  color: #83f5dd;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 800;
+  margin: 9px 0;
+}
+.dex-admin-links section > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.dex-admin-links a {
+  display: flex;
+  align-items: center;
+  min-height: 50px;
+  padding: 10px;
+  border: 1px solid #483864;
+  background: #292143;
+  color: #fff8ed;
+  font-weight: 700;
+  border-radius: 12px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.dex-admin-links a[aria-current],
+.dex-admin-links a:active {
+  color: #8fffe8;
+  border-color: #77ffe1;
+  background: #193537;
+}
+.dex-admin-sheet :focus-visible {
+  outline: 2px solid #ffdc64;
+  outline-offset: -3px;
+}

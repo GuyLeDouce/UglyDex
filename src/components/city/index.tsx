@@ -1,3 +1,4 @@
+import { AdminShortcuts } from '../admin-shortcuts';
 import { CityShell } from './shell';
 import { collectorAvatar } from '@/server/collector-avatar';
 import { artworkUrl } from '@/domain/artwork-delivery';
@@ -47,6 +48,16 @@ export async function CityLayout({
     <CityShell
       signedIn
       admin={Boolean(admin)}
+      shortcuts={
+        admin ? (
+          <AdminShortcuts
+            actor={admin}
+            city
+            market={claim}
+            inventory={claim && !!profile?.discordTrackingConsent}
+          />
+        ) : null
+      }
       slug={slug}
       arcade={arcade}
       claim={claim}
