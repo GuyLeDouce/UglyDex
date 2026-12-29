@@ -326,7 +326,7 @@ export async function walletInventory(
   const { model } = await import('@/app/admin/marketplace/values/model');
   const { SQUIGS_CONTRACT } = await import('@/domain/validation');
   const values = new Map(
-    model(process.env.ADMIN_TRAIT_VALUATION ?? '').rows.map((row) => [
+    model(process.env.ADMIN_TRAIT_MODEL_B ?? '').rows.map((row) => [
       String(row.id),
       row,
     ]),
@@ -336,7 +336,14 @@ export async function walletInventory(
     items: snapshot.items.map((item) => {
       const row =
         item.contract === SQUIGS_CONTRACT ? values.get(item.token) : undefined;
-      return { ...item, value: row?.total ?? null, parts: row?.parts ?? [] };
+      return {
+        ...item,
+        value: row?.total ?? null,
+        subtotal: row?.subtotal ?? null,
+        bonus: row?.bonus ?? 0,
+        qualifying: row?.qualifying ?? 0,
+        parts: row?.parts ?? [],
+      };
     }),
   };
 }

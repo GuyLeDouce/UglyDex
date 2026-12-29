@@ -26,7 +26,7 @@ export function AdminShortcuts({
         ? [['/admin/marketplace/inventory', 'Wallet inventory']]
         : []),
       ...(owner && market ? [['/admin/marketplace', 'Buyer preview']] : []),
-      ...(owner && process.env.ADMIN_TRAIT_VALUATION
+      ...(owner && process.env.ADMIN_TRAIT_MODEL_B
         ? [['/admin/marketplace/values', 'Trait values · $CHARM']]
         : []),
     ],

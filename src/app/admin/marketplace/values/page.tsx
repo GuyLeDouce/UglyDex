@@ -11,9 +11,18 @@ export default async function Values({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   if (!(await adminActor())?.startsWith('collector:')) notFound();
-  const settings = process.env.ADMIN_TRAIT_VALUATION;
+  const settings = process.env.ADMIN_TRAIT_MODEL_B;
   if (!settings) notFound();
-  const { rows, entries, benchmarks, names, exponent } = model(settings);
+  const {
+    rows,
+    entries,
+    benchmarks,
+    names,
+    exponent,
+    floors,
+    threshold,
+    pair,
+  } = model(settings);
   const params = await searchParams;
   const id = Number(params.id ?? 1);
   const row = rows.find((r) => r.id === id);
@@ -29,11 +38,12 @@ export default async function Values({
       <Link href="/admin/marketplace" prefetch={false}>
         ← Marketplace
       </Link>
-      <p>OWNER PREVIEW · NO LIVE PRICE CHANGES</p>
+      <p>OWNER PREVIEW · MODEL B · $CHARM</p>
       <h1>What’s my Squig worth?</h1>
       <p>
-        Each trait has one $CHARM value across the entire collection. Legends
-        receive one flat value. Maw rank and marketplace tiers have no effect.
+        Each pair of traits with {threshold} copies or fewer adds {f(pair)}{' '}
+        $CHARM. Legends receive one flat value. Maw rank and marketplace tiers
+        have no effect.
       </p>
       <section>
         <form>
@@ -68,13 +78,36 @@ export default async function Values({
                 {row.parts.map((p) => (
                   <tr key={p.name}>
                     <td>{p.name}</td>
-                    <td>{p.value}</td>
+                    <td>
+                      {p.value}
+                      {p.qualifies && (
+                        <strong title="Qualifies for stacking"> ★</strong>
+                      )}
+                    </td>
                     <td>{f(p.count)}</td>
                     <td>{f(p.price)}</td>
                   </tr>
                 ))}
               </tbody>
+              {row.tier !== 'legendary' && (
+                <tfoot>
+                  <tr>
+                    <td colSpan={3}>Trait subtotal</td>
+                    <td>{f(row.subtotal)}</td>
+                  </tr>
+                  <tr>
+                    <td colSpan={3}>
+                      Stacking bonus · {row.qualifying} qualifying · {row.pairs}{' '}
+                      {row.pairs === 1 ? 'pair' : 'pairs'}
+                    </td>
+                    <td>+{f(row.bonus)}</td>
+                  </tr>
+                </tfoot>
+              )}
             </table>
+            {row.tier !== 'legendary' && (
+              <p>★ marks a qualifying trait. Each distinct pair counts once.</p>
+            )}
           </>
         ) : (
           <p>Enter a valid token ID.</p>
@@ -115,19 +148,37 @@ export default async function Values({
         <summary>How the values work</summary>
         <p>
           Counts use the original catalog, excluding Legends from regular
-          categories. Each category has a minimum and maximum price. The most
-          common trait takes the minimum, the rarest takes the maximum. Other
-          values use the following formula, rounded to the nearest 100.
+          categories. We round the category calculation to the nearest 100 and
+          take the higher of that amount and the scarcity minimum below.
         </p>
         <code>
           minimum + (maximum − minimum) × [log(most common count / trait count)
           ÷ log(most common count / rarest count)] ^ {exponent}
         </code>
         <p>
-          Category ranges reflect the priority of Status, Type, Special and then
-          the other six categories. An absent Special adds zero. The OG premium
-          is a design choice. No bonus applies for combining rare traits.
+          An absent Special adds zero. Two qualifying traits earn {f(pair)}{' '}
+          $CHARM and three earn {f(pair * 3)} $CHARM. Legends receive no bonus.
         </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Trait supply</th>
+              <th>Minimum $CHARM</th>
+            </tr>
+          </thead>
+          <tbody>
+            {floors.map(([limit, value], index) => (
+              <tr key={limit}>
+                <td>
+                  {index ? f(floors[index - 1][0] + 1) + '–' : ''}
+                  {f(limit)}
+                </td>
+                <td>{f(value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p>★ marks traits that qualify for the stacking bonus.</p>
       </details>
       <h2>Trait directory</h2>
       <form action="#directory">
@@ -163,7 +214,12 @@ export default async function Values({
             {matches.map((p) => (
               <tr key={p.name + p.value}>
                 <td>{p.name}</td>
-                <td>{p.value}</td>
+                <td>
+                  {p.value}
+                  {p.qualifies && (
+                    <strong title="Qualifies for stacking"> ★</strong>
+                  )}
+                </td>
                 <td>{f(p.count)}</td>
                 <td>{f(p.price)}</td>
               </tr>

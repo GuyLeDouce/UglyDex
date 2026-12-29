@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import catalog from '../../../../../data/squigs.json';
 const names = [
   'Status',
@@ -11,13 +12,28 @@ const names = [
   'Head',
   'Legend',
 ] as const;
+const positive = z.number().int().positive();
+const config = z.object({
+  ranges: z.array(z.number().nonnegative()).length(10),
+  floors: z.array(z.tuple([positive, positive])).nonempty(),
+  threshold: positive,
+  pair: positive,
+});
 export function model(settings: string) {
-  const params = settings.split(',').map(Number);
+  const {
+    ranges: params,
+    floors,
+    threshold,
+    pair,
+  } = config.parse(JSON.parse(settings));
   if (
-    params.length !== 10 ||
-    params.some((n) => !Number.isFinite(n) || n < 0) ||
     !params[8] ||
-    !params[9]
+    !params[9] ||
+    floors.at(-1)![0] < catalog.records.length ||
+    floors.some(
+      ([limit, amount], i) =>
+        i > 0 && (limit <= floors[i - 1][0] || amount > floors[i - 1][1]),
+    )
   )
     throw Error('Invalid valuation settings');
   const tokens = catalog.records;
@@ -37,12 +53,26 @@ export function model(settings: string) {
       .map(([value, count]) => {
         const rarity =
           top === bottom ? 0 : Math.log(top / count) / Math.log(top / bottom);
-        const price =
+        const curve =
           name === 'Legend'
             ? params[8]
             : Math.round((base + (cap - base) * rarity ** params[9]) / 100) *
               100;
-        return { name, value, count, price };
+        const fixed =
+          name === 'Legend' || (name === 'Special' && value === 'None');
+        const floor = fixed ? 0 : floors.find(([limit]) => count <= limit)![1];
+        const price = fixed
+          ? name === 'Legend'
+            ? params[8]
+            : 0
+          : Math.max(curve, floor);
+        return {
+          name,
+          value,
+          count,
+          price,
+          qualifies: !fixed && count <= threshold,
+        };
       })
       .sort((a, b) => b.price - a.price || a.value.localeCompare(b.value));
     return { name, entries, lookup: new Map(entries.map((e) => [e.value, e])) };
@@ -51,11 +81,19 @@ export function model(settings: string) {
     const parts = groups
       .filter((g) => (g.name === 'Legend') === token.legendary)
       .map((g) => g.lookup.get(token.traits[g.name].trim())!);
+    const subtotal = parts.reduce((sum, p) => sum + p.price, 0);
+    const qualifying = parts.filter((p) => p.qualifies).length;
+    const pairs = qualifying < 2 ? 0 : (qualifying * (qualifying - 1)) / 2;
+    const bonus = pairs * pair;
     return {
       id: token.tokenId,
       tier: token.rarityTier,
       parts,
-      total: parts.reduce((sum, p) => sum + p.price, 0),
+      subtotal,
+      qualifying,
+      pairs,
+      bonus,
+      total: subtotal + bonus,
     };
   });
   const benchmarks = Object.entries({
@@ -85,5 +123,8 @@ export function model(settings: string) {
     entries: groups.flatMap((g) => g.entries),
     names,
     exponent: params[9],
+    floors,
+    threshold,
+    pair,
   };
 }

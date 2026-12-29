@@ -129,11 +129,12 @@ export default function Inventory() {
               {items.length - priced.length} without trait values
             </aside>
             <aside>
-              Trait value · {priced.length} Squigs
+              Model B · {priced.length} Squigs
               <b>
                 {fmt(priced.reduce((s, i) => s + (i.value ?? 0), 0))} $CHARM
               </b>
-              All held Squigs
+              Includes {fmt(priced.reduce((s, i) => s + i.bonus, 0))} in
+              stacking bonuses
             </aside>
             <aside>
               Listed · {listed.length} NFTs
@@ -225,12 +226,25 @@ function Card({
       </a>
       {i.value !== null ? (
         <details>
-          <summary>Trait value · {fmt(i.value)} $CHARM</summary>
+          <summary>Model B · {fmt(i.value)} $CHARM</summary>
           {i.parts.map((p) => (
             <div key={p.name}>
-              {p.name} · {p.value} <b>{fmt(p.price)}</b>
+              {p.name} · {p.value}
+              {p.qualifies ? ' ★' : ''} <b>{fmt(p.price)}</b>
             </div>
           ))}
+          {i.qualifying > 0 && (
+            <p>
+              ★ {i.qualifying} qualifying · {fmt(i.subtotal!)} traits +{' '}
+              {fmt(i.bonus)} stacking bonus
+            </p>
+          )}
+          <Link
+            href={'/admin/marketplace/values?id=' + i.token}
+            prefetch={false}
+          >
+            View valuation →
+          </Link>
         </details>
       ) : (
         <p>No Squig trait value. Verify the collection before listing.</p>
@@ -250,6 +264,15 @@ function Card({
                 onChange={(e) => setPrice(e.target.value)}
               />
             </label>
+            {i.value !== null && price !== i.value && (
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() => setPrice(String(i.value))}
+              >
+                Use Model B · {fmt(i.value)}
+              </button>
+            )}
             {active && <small>Listed at {fmt(i.price!)} $CHARM</small>}
             <button disabled={!valid || busy} onClick={() => save(price, true)}>
               {active ? 'Update listing' : 'Publish'}
