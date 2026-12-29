@@ -3,6 +3,8 @@ import {
   claimPortalActor,
   marketInput,
   marketRequest,
+  inventoryInput,
+  walletInventory,
 } from '@/server/claim-portal';
 import { rateLimit, requireOrigin } from '@/server/auth';
 import { jsonBody } from '@/server/http';
@@ -27,12 +29,24 @@ async function handle(req: Request) {
     )
       return reply({}, 403);
   }
+  const inventory = new URL(req.url).searchParams.get('view') === 'inventory';
   try {
-    await rateLimit('admin-market-' + req.method, actor.id, buy ? 6 : 30);
+    await rateLimit(
+      'admin-market-' + (inventory ? 'inventory-' : '') + req.method,
+      actor.id,
+      inventory ? 30 : buy ? 6 : 30,
+    );
   } catch {
     return reply({}, 429);
   }
   try {
+    if (inventory) {
+      const cmd = inventoryInput.safeParse(
+        buy ? await jsonBody(req, 512) : { action: 'read' },
+      );
+      if (!cmd.success) return reply({}, 400);
+      return reply(await walletInventory(actor, cmd.data));
+    }
     if (!buy) return reply(await marketRequest(actor));
     const parsed = marketInput.safeParse(await jsonBody(req, 512));
     if (!parsed.success) return reply({}, 400);

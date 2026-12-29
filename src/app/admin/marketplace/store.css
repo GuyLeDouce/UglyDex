@@ -207,3 +207,52 @@
     padding-inline: 2px;
   }
 }
+.mm :is(h2, h3, code, a) {
+  overflow-wrap: anywhere;
+}
+.mm-wallet .mm-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 12px;
+}
+.mm-wallet input {
+  display: block;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid #53604d;
+  border-radius: 10px;
+  min-height: 44px;
+  width: 100%;
+  padding: 10px;
+  font-size: 16px;
+}
+.mm-wallet nav input {
+  max-width: 340px;
+}
+.mm-wallet summary {
+  color: var(--lime);
+  cursor: pointer;
+}
+.mm-wallet button.secondary {
+  background: transparent;
+  color: var(--ink);
+  margin-top: 0;
+}
+.mm-wallet .mm-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+}
+.mm-wallet .mm-grid article {
+  padding: 14px;
+}
+.mm-wallet .mm-grid label {
+  margin-top: auto;
+}
+.mm-wallet .mm-grid button {
+  margin-top: 0;
+}
+.mm-art strong {
+  font-size: 32px;
+}
+.mm-wallet header > div {
+  min-width: 0;
+}

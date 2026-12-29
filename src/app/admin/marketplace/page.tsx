@@ -12,6 +12,10 @@ export default async function Marketplace() {
     );
   return (
     <>
+      <Link href="/admin/marketplace/inventory" prefetch={false}>
+        Manage wallet inventory →
+      </Link>{' '}
+      ·{' '}
       <Link href="/admin/marketplace/values" prefetch={false}>
         Trait valuation preview →
       </Link>

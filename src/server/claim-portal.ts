@@ -159,11 +159,13 @@ async function callClaimPortal(
     | 'status'
     | 'miracle'
     | 'miracleStatus'
-    | 'store'
+    | 'shelf'
+    | 'inventory'
     | 'buy',
   options?:
     | z.infer<typeof claimOperationInput>
     | { historyBefore: string }
+    | InventoryCommand
     | MarketPurchase,
 ) {
   const url = new URL(process.env.CHARM_CLAIM_INTERNAL_URL ?? '');
@@ -282,9 +284,66 @@ export async function christmasGift(action: 'miracle' | 'miracleStatus') {
   }
 }
 
+const listingKey = z.string().regex(/^nft[1-9]\d{0,18}v[1-9]\d{0,9}$/);
+export const inventoryInput = z.union([
+  z.object({ action: z.enum(['read', 'sync']) }).strict(),
+  z
+    .object({
+      action: z.literal('edit'),
+      key: listingKey,
+      price: z.number().int().min(1).max(2147483647),
+      publish: z.boolean(),
+    })
+    .strict(),
+]);
+type InventoryCommand = z.infer<typeof inventoryInput>;
+export async function walletInventory(
+  actor: NonNullable<Awaited<ReturnType<typeof claimPortalActor>>>,
+  command: InventoryCommand,
+) {
+  if (!actor.admin || !actor.discordTrackingConsent) throw Error('Unavailable');
+  const snapshot = z
+    .object({
+      wallet: z.literal('0x511cacd02bfa82807655c8f178125e2bea217991'),
+      message: z.string(),
+      refreshed: z.string().nullable(),
+      items: z.array(
+        z.object({
+          key: listingKey,
+          contract: z.string().regex(/^0x[a-f0-9]{40}$/),
+          token: z.string().regex(/^\d+$/),
+          collection: z.string(),
+          name: z.string(),
+          state: z.string(),
+          price: z.number().nullable(),
+          quantity: z.string(),
+          standard: z.string(),
+          image: z.string().nullable(),
+        }),
+      ),
+    })
+    .parse(await callClaimPortal(actor, 'inventory', command));
+  const { model } = await import('@/app/admin/marketplace/values/model');
+  const { SQUIGS_CONTRACT } = await import('@/domain/validation');
+  const values = new Map(
+    model(process.env.ADMIN_TRAIT_VALUATION ?? '').rows.map((row) => [
+      String(row.id),
+      row,
+    ]),
+  );
+  return {
+    ...snapshot,
+    items: snapshot.items.map((item) => {
+      const row =
+        item.contract === SQUIGS_CONTRACT ? values.get(item.token) : undefined;
+      return { ...item, value: row?.total ?? null, parts: row?.parts ?? [] };
+    }),
+  };
+}
+export type InventorySnapshot = Awaited<ReturnType<typeof walletInventory>>;
 export const marketInput = z
   .object({
-    item: z.string().regex(/^[a-z]{3,12}$/),
+    item: listingKey,
     wallet: z.string().regex(/^0x[a-f0-9]{40}$/),
     price: z.number().int().positive(),
     requestId: z.string().uuid(),
@@ -322,7 +381,10 @@ export async function marketRequest(
     .object({
       items: z.array(
         z.object({
-          key: z.string(),
+          key: listingKey,
+          contract: z.string(),
+          token: z.string(),
+          collection: z.string(),
           name: z.string(),
           price: z.number(),
           cap: z.number(),
@@ -345,7 +407,7 @@ export async function marketRequest(
         }),
       ),
     })
-    .parse(await callClaimPortal(actor, 'store'));
+    .parse(await callClaimPortal(actor, 'shelf'));
   return { ...snapshot, wallets };
 }
 export type MarketSnapshot = Extract<

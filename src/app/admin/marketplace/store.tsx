@@ -1,16 +1,11 @@
 'use client';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { MarketSnapshot } from '@/server/claim-portal';
+import { SQUIGS_CONTRACT } from '@/domain/validation';
 import { resolveAsset, squigArtwork } from '@/domain/assets';
 import './store.css';
 type Item = MarketSnapshot['items'][number];
 const endpoint = '/api/admin/marketplace';
-const samples: Record<string, number> = {
-  common: 1251,
-  uncommon: 12,
-  rare: 2,
-  epic: 1,
-};
 const fmt = (n: number) => n.toLocaleString('en-CA');
 const link = (s: string | null) => (s?.startsWith('https://') ? s : undefined);
 const statuses: Record<string, string> = {
@@ -21,35 +16,31 @@ const statuses: Record<string, string> = {
   expired: 'Expired',
   failed_thread: 'Cancelled before payment',
 };
-function Artwork({ item }: { item: Item }) {
+export function Artwork({
+  item,
+}: {
+  item: Pick<Item, 'image' | 'token' | 'name' | 'contract'>;
+}) {
   const [failed, setFailed] = useState(false);
   const src =
-    link(item.image) ||
-    (samples[item.key]
-      ? resolveAsset(squigArtwork(samples[item.key]))
-      : item.key === 'custom'
-        ? '/arcade/minefield/custom-2.webp'
-        : null);
+    (item.contract === SQUIGS_CONTRACT
+      ? resolveAsset(squigArtwork(Number(item.token)))
+      : null) || link(item.image);
   return (
     <div className="mm-art">
       {src && !failed ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          alt={item.name + ' example'}
+          alt={item.name}
+          loading="lazy"
           src={src}
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
         />
       ) : (
-        <strong>
-          {item.key === 'monster' ? '👾' : item.key === 'charm' ? '🧿' : '?'}
-        </strong>
+        <strong>#{item.token.slice(0, 6)}</strong>
       )}
-      <span>
-        {item.remaining
-          ? item.remaining + ' / ' + item.cap + ' left'
-          : 'Sold out'}
-      </span>
+      <span>#{item.token.slice(0, 12)}</span>
     </div>
   );
 }
@@ -132,8 +123,7 @@ export default function Store() {
   const balance = data?.balance ?? null;
   const items = data?.items.filter(
     (i) =>
-      (category === 'All' ||
-        (category === 'Squigs' ? !!samples[i.key] : category === i.name)) &&
+      (category === 'All' || category === i.collection) &&
       (!affordable || (i.remaining > 0 && i.price <= (balance ?? -1))),
   );
   return (
@@ -142,7 +132,7 @@ export default function Store() {
         <div>
           <small>ADMIN PREVIEW · LIVE INVENTORY</small>
           <h1>Malformed Marketplace</h1>
-          <p>Shared with Discord · Stock resets monthly, Toronto time.</p>
+          <p>Choose the exact NFT you want. Each listing is for one token.</p>
         </div>
         <aside>
           Available balance<b>{balance === null ? '—' : fmt(balance)} $CHARM</b>
@@ -154,14 +144,11 @@ export default function Store() {
           aria-label="Reward category"
           onChange={(e) => filter(e.target.value)}
         >
-          {[
-            'All',
-            'Squigs',
-            ...(data?.items.filter((i) => !samples[i.key]).map((i) => i.name) ??
-              []),
-          ].map((v) => (
-            <option key={v}>{v}</option>
-          ))}
+          {['All', ...new Set(data?.items.map((i) => i.collection) ?? [])].map(
+            (v) => (
+              <option key={v}>{v}</option>
+            ),
+          )}
         </select>
         <label>
           <input
@@ -176,8 +163,7 @@ export default function Store() {
         </button>
       </nav>
       <p>
-        Art shows examples. You’re buying a reward tier. Your team delivers the
-        NFT manually.
+        Delivery is manual. Track your order in your private Discord thread.
       </p>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
@@ -187,7 +173,13 @@ export default function Store() {
       {data && balance === null && (
         <p>DRIP balance unavailable. Checkout paused.</p>
       )}
-      {items?.length === 0 && <p>No rewards match your filters.</p>}
+      {items?.length === 0 && (
+        <p>
+          {data?.items.length
+            ? 'No NFTs match your filters.'
+            : 'No NFTs have been published yet.'}
+        </p>
+      )}
       <section className="mm-grid">
         {items?.map((item) => {
           const short = item.price - (balance ?? 0);
@@ -195,6 +187,13 @@ export default function Store() {
             <article key={item.key}>
               <Artwork item={item} />
               <h2>{item.name}</h2>
+              <a
+                href={`https://etherscan.io/nft/${item.contract}/${item.token}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Verify NFT ↗
+              </a>
               <b>{fmt(item.price)} $CHARM</b>
               <button
                 disabled={
@@ -271,6 +270,7 @@ export default function Store() {
           <>
             <small>LIVE PURCHASE</small>
             <h2>{selection.item.name}</h2>
+            <code>{selection.item.contract}</code>
             <p>
               This spends real $CHARM and opens a private Discord thread.
               Confirming delivery in Discord posts the normal announcement.

@@ -32,7 +32,7 @@ export default async function Values({
       <p>OWNER PREVIEW · NO LIVE PRICE CHANGES</p>
       <h1>What’s my Squig worth?</h1>
       <p>
-        Each trait has one $SNOOZE value across the entire collection. Legends
+        Each trait has one $CHARM value across the entire collection. Legends
         receive one flat value. Maw rank and marketplace tiers have no effect.
       </p>
       <section>
@@ -53,7 +53,7 @@ export default async function Values({
         {row ? (
           <>
             <h2>
-              Squig #{id} <strong>{f(row.total)} $SNOOZE</strong>
+              Squig #{id} <strong>{f(row.total)} $CHARM</strong>
             </h2>
             <table>
               <thead>
@@ -61,7 +61,7 @@ export default async function Values({
                   <th>Category</th>
                   <th>Trait</th>
                   <th>Count</th>
-                  <th>$SNOOZE</th>
+                  <th>$CHARM</th>
                 </tr>
               </thead>
               <tbody>
@@ -82,8 +82,8 @@ export default async function Values({
       </section>
       <h2>Price comparison</h2>
       <p>
-        Across {f(rows.length)} catalog entries. Old prices are $CHARM reference
-        numbers. No exchange rate is implied.
+        Across {f(rows.length)} catalog entries. All values are in $CHARM.
+        Published prices can be adjusted separately.
       </p>
       <section>
         <table>
@@ -156,7 +156,7 @@ export default async function Values({
               <th>Category</th>
               <th>Trait</th>
               <th>Count</th>
-              <th>$SNOOZE</th>
+              <th>$CHARM</th>
             </tr>
           </thead>
           <tbody>
