@@ -153,8 +153,18 @@ const operationSchema = z
 
 async function callClaimPortal(
   actor: NonNullable<Awaited<ReturnType<typeof claimPortalActor>>>,
-  action: 'quote' | 'execute' | 'status' | 'miracle' | 'miracleStatus',
-  options?: z.infer<typeof claimOperationInput> | { historyBefore: string },
+  action:
+    | 'quote'
+    | 'execute'
+    | 'status'
+    | 'miracle'
+    | 'miracleStatus'
+    | 'store'
+    | 'buy',
+  options?:
+    | z.infer<typeof claimOperationInput>
+    | { historyBefore: string }
+    | MarketPurchase,
 ) {
   const url = new URL(process.env.CHARM_CLAIM_INTERNAL_URL ?? '');
   const secret = process.env.CHARM_CLAIM_SHARED_SECRET ?? '';
@@ -258,11 +268,87 @@ export async function christmasGift(action: 'miracle' | 'miracleStatus') {
   try {
     const actor = await claimPortalActor();
     if (!actor?.discordTrackingConsent) return 'connect';
-    const requestId = createHash('sha256').update('christmas2026:' + actor.id).digest('hex');
-    return z.union([z.enum(['ready', 'paid', 'pending', 'connect', 'expired', 'retry']), z.object({ before: z.number(), after: z.number() })]).parse(
-      await callClaimPortal(actor, action, { requestId }),
-    );
+    const requestId = createHash('sha256')
+      .update('christmas2026:' + actor.id)
+      .digest('hex');
+    return z
+      .union([
+        z.enum(['ready', 'paid', 'pending', 'connect', 'expired', 'retry']),
+        z.object({ before: z.number(), after: z.number() }),
+      ])
+      .parse(await callClaimPortal(actor, action, { requestId }));
   } catch {
     return 'retry';
   }
 }
+
+export const marketInput = z
+  .object({
+    item: z.string().regex(/^[a-z]{3,12}$/),
+    wallet: z.string().regex(/^0x[a-f0-9]{40}$/),
+    price: z.number().int().positive(),
+    requestId: z.string().uuid(),
+  })
+  .strict();
+type MarketPurchase = z.infer<typeof marketInput>;
+
+export async function marketRequest(
+  actor: NonNullable<Awaited<ReturnType<typeof claimPortalActor>>>,
+  purchase?: MarketPurchase,
+) {
+  if (!actor.admin || !actor.discordTrackingConsent)
+    throw new Error('Unavailable');
+  const links = await db().collectorWallet.findMany({
+    where: {
+      collectorId: actor.id,
+      chainId: 1,
+      status: 'ACTIVE',
+      revokedAt: null,
+    },
+    select: { walletAddress: true },
+    orderBy: { isPrimary: 'desc' },
+  });
+  const wallets = links
+    .map((row) => row.walletAddress.toLowerCase())
+    .filter((address) => /^0x[a-f0-9]{40}$/.test(address));
+  if (purchase) {
+    if (!wallets.includes(purchase.wallet))
+      return { message: 'Wallet no longer linked. Refresh before buying.' };
+    return z
+      .object({ message: z.string() })
+      .parse(await callClaimPortal(actor, 'buy', purchase));
+  }
+  const snapshot = z
+    .object({
+      items: z.array(
+        z.object({
+          key: z.string(),
+          name: z.string(),
+          price: z.number(),
+          cap: z.number(),
+          remaining: z.number(),
+          image: z.string().nullable(),
+        }),
+      ),
+      balance: z.number().nullable(),
+      orders: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          price: z.number(),
+          wallet: z.string(),
+          status: z.string(),
+          date: z.string(),
+          thread: z.string().nullable(),
+          reward: z.string().nullable(),
+          image: z.string().nullable(),
+        }),
+      ),
+    })
+    .parse(await callClaimPortal(actor, 'store'));
+  return { ...snapshot, wallets };
+}
+export type MarketSnapshot = Extract<
+  Awaited<ReturnType<typeof marketRequest>>,
+  { wallets: string[] }
+>;

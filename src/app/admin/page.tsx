@@ -99,6 +99,10 @@ export default async function AdminPage({
       <AdminHealthRefresh />
       <section className="page-heading">
         <h1>Collector support</h1>
+        <Link href="/admin/marketplace" prefetch={false}>
+          Malformed Marketplace
+        </Link>
+        {' · '}
         <Link href="/admin/recognition" prefetch={false}>
           Recognition cards
         </Link>{' '}

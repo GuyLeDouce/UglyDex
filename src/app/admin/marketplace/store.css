@@ -1,0 +1,209 @@
+.mm {
+  color: #f5f6eb;
+  --lime: #cefa74;
+  --edge: #394139;
+  padding-block: 24px;
+}
+.mm header,
+.mm nav,
+.mm-order {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  width: 100%;
+  height: auto;
+  position: static;
+  padding: 20px 0;
+}
+.mm header {
+  border-bottom: 1px solid var(--edge);
+  background: none;
+}
+.mm small {
+  font: 700 12px monospace;
+  letter-spacing: 0.09em;
+  color: var(--lime);
+}
+.mm h1 {
+  font-size: clamp(34px, 5vw, 66px);
+  font-weight: 950;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  margin: 12px 0;
+}
+.mm p {
+  color: #bcc6b6;
+  font-size: 15px;
+  margin: 9px 0 18px;
+}
+.mm aside,
+.mm article,
+.mm dialog {
+  background: #1b211c;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  padding: 16px;
+}
+.mm aside {
+  min-width: 225px;
+}
+.mm aside b {
+  display: block;
+  font-size: 23px;
+}
+.mm a {
+  color: var(--lime);
+  display: block;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.mm nav {
+  justify-content: flex-start;
+  font-size: 14px;
+}
+.mm select,
+.mm button {
+  border-radius: 12px;
+  padding: 10px 16px;
+  background: #242b25;
+  color: white;
+  border: 1px solid #526051;
+  min-height: 44px;
+  max-width: 100%;
+}
+.mm input {
+  accent-color: var(--lime);
+}
+.mm nav button:last-child {
+  margin-left: auto;
+}
+.mm article button,
+.mm dialog button:last-child {
+  background: var(--lime);
+  color: #141913;
+  font-weight: 800;
+}
+.mm button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.mm button:enabled:hover {
+  filter: brightness(1.12);
+}
+.mm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
+  gap: 16px;
+}
+.mm-grid article {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.mm-grid button {
+  margin-top: auto;
+  width: 100%;
+}
+.mm-grid b {
+  color: var(--lime);
+  margin-bottom: 12px;
+}
+.mm h2,
+.mm h3 {
+  font-weight: 850;
+  font-size: 20px;
+  line-height: 1.2;
+  margin: 6px 0;
+  letter-spacing: -0.025em;
+}
+.mm-art {
+  display: grid;
+  place-items: center;
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  overflow: hidden;
+  background: radial-gradient(circle, #cab9ee, #8272be);
+  font-size: 70px;
+}
+.mm-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+}
+.mm-art span {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 10px;
+  font: bold 13px/1.5 monospace;
+  background: #101410eb;
+  border-radius: 20px;
+}
+.mm #orders {
+  font-size: 32px;
+  margin-top: 48px;
+  scroll-margin-top: 100px;
+}
+.mm-order {
+  margin-block: 10px;
+}
+.mm-order > div {
+  min-width: 0;
+}
+.mm code {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.mm dialog {
+  color: inherit;
+  width: min(460px, 94vw);
+  margin: auto;
+  padding: 24px;
+}
+.mm dialog::backdrop {
+  background: #030804ca;
+  backdrop-filter: blur(5px);
+}
+.mm dialog select {
+  width: 100%;
+  margin-block: 10px;
+}
+.mm [role] {
+  padding: 14px;
+  background: #383322;
+  border-radius: 12px;
+  color: #fff5bd;
+}
+@media (max-width: 600px) {
+  .mm aside {
+    width: 100%;
+  }
+  .mm nav {
+    gap: 9px;
+  }
+  .mm dialog button {
+    width: 100%;
+  }
+  .mm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .mm-grid article {
+    padding: 8px;
+    border-radius: 14px;
+  }
+  .mm-grid h2 {
+    font-size: 16px;
+  }
+  .mm-grid b,
+  .mm-grid button {
+    font-size: 13px;
+    padding-inline: 2px;
+  }
+}
