@@ -1,0 +1,87 @@
+.trait-review {
+  max-width: 940px;
+  margin: auto;
+  padding: 26px 0 70px;
+}
+.trait-review h1 {
+  font-weight: 950;
+  font-size: clamp(30px, 5vw, 54px);
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+}
+.trait-review h2 {
+  margin: 26px 0 12px;
+  font-weight: 800;
+  font-size: 23px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.trait-review p {
+  margin: 14px 0;
+  color: var(--muted);
+}
+.trait-review strong,
+.trait-review a,
+.trait-review summary {
+  color: var(--acid);
+  cursor: pointer;
+}
+.trait-review section,
+.trait-review details {
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: auto;
+  margin: 16px 0;
+}
+.trait-review table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.trait-review :is(th, td) {
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.trait-review th {
+  color: var(--acid);
+}
+.trait-review :is(th, td):nth-child(n + 3) {
+  text-align: right;
+  white-space: nowrap;
+}
+.trait-review form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.trait-review :is(input, select, button) {
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--bg);
+  font-size: 16px;
+}
+.trait-review button {
+  background: var(--acid);
+  color: #151815;
+  font-weight: bold;
+}
+@media (max-width: 550px) {
+  .trait-review section {
+    padding: 8px;
+  }
+  .trait-review table {
+    font-size: 12px;
+  }
+  .trait-review :is(th, td) {
+    padding: 8px 3px;
+  }
+}

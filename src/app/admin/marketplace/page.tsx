@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { claimPortalActor } from '@/server/claim-portal';
 import Store from './store';
@@ -9,5 +10,12 @@ export default async function Marketplace() {
     return (
       <p>Enable Discord tracking in your account to use the marketplace.</p>
     );
-  return <Store />;
+  return (
+    <>
+      <Link href="/admin/marketplace/values" prefetch={false}>
+        Trait valuation preview →
+      </Link>
+      <Store />
+    </>
+  );
 }
