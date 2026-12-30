@@ -121,19 +121,3 @@ child.on('exit', (code) => {
   collections?.kill('SIGTERM');
   process.exit(code ?? 1);
 });
-
-if (
-  process.env.RAILWAY_SERVICE_ID === '29c00191-5f48-422c-a349-9ad38cb96127' &&
-  process.env.RAILWAY_ENVIRONMENT_ID === 'bcdfc79e-f8e2-4745-99b5-b3c67e4b75d9'
-) {
-  spawn(
-    process.execPath,
-    [
-      '--import',
-      'tsx',
-      '--conditions=react-server',
-      'scripts/reprice-model-c.ts',
-    ],
-    { stdio: 'inherit' },
-  ).on('error', () => console.error('ModelCJob spawn failed'));
-}
