@@ -72,3 +72,28 @@ export async function adminActor() {
   });
   return identity ? `collector:${s.collectorId}` : null;
 }
+
+// Eligibility only controls the sign-in prompt. Never use this as authorization.
+export async function adminLoginCandidate(address?: string) {
+  const session = await currentSession();
+  const allowed = adminWallets();
+  if (
+    !session ||
+    !allowed.length ||
+    session.authMethod === 'WORK_ADMIN' ||
+    (address && !allowed.includes(address))
+  )
+    return null;
+  const wallet = await db().collectorWallet.findFirst({
+    where: {
+      collectorId: session.collectorId,
+      chainId: 1,
+      walletAddress: address ?? { in: allowed },
+      status: 'ACTIVE',
+      revokedAt: null,
+      collector: { mergedIntoCollectorId: null },
+    },
+    select: { id: true },
+  });
+  return wallet ? session : null;
+}
