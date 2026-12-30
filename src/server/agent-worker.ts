@@ -1,4 +1,5 @@
 import 'server-only';
+import { missionNotices } from './agent-notices';
 import {
   getAddress,
   type Hash,
@@ -320,4 +321,8 @@ export function startAgent() {
     void tick().catch(() => console.error('AGENT_SCHEDULER_UNAVAILABLE'));
   }, 1500);
   g.uglyAgentTimer.unref();
+  if (process.env.AGENT_DISCORD_BOT_TOKEN)
+    setInterval(() => {
+      void missionNotices().catch(() => console.error('AGENT_ALERT_FAILED'));
+    }, 15000).unref();
 }

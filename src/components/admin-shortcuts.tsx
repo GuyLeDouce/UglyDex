@@ -18,7 +18,7 @@ export function AdminShortcuts({
     'Quick access': [
       ['/admin', 'Collector support'],
       ['/admin/recognition', 'Recognition cards'],
-      ...(owner ? [['/admin/wallet', 'Ugly Agent · Wallet']] : []),
+      ...(owner ? [['/admin/agent', 'Ugly Agent']] : []),
       ['/admin/portal', 'Portal Exchange'],
       ['/admin/city-v2', 'Ugly City V2 preview'],
     ],

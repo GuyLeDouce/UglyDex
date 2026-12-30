@@ -15,12 +15,14 @@ import {
   expires,
   liveStates,
   nextOrder,
-  external,
+  asDraft,
   type Draft,
 } from '@/domain/agent';
 import { binding, checkSigned, seal } from '@/server/agent-guard';
 import { sepoliaClient, inspectDrop, RuleError } from '@/server/agent-chain';
 
+import { scout, rehearse } from '@/server/agent-scout';
+import { notificationOwner } from '@/server/agent-notices';
 const app = process.env.PRIVY_APP_ID?.trim();
 const keys = app
   ? createRemoteJWKSet(
@@ -32,6 +34,16 @@ const keys = app
     )
   : null;
 const schema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('scan'),
+    address: walletField,
+    contract: walletField,
+  }),
+  z.strictObject({
+    action: z.literal('alerts'),
+    address: walletField,
+    enabled: z.boolean(),
+  }),
   z.strictObject({ action: z.literal('read'), address: walletField }),
   z.strictObject({
     action: z.literal('save'),
@@ -51,6 +63,7 @@ const schema = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('preview'),
+    adaptive: z.boolean().optional(),
     address: walletField,
     draft: draftFields,
   }),
@@ -196,6 +209,25 @@ async function run(req: Request) {
     token: null,
     ceiling: '0.005',
   };
+  if (input.action === 'scan')
+    return reply(await scout(sepoliaClient(), input.address, input.contract));
+  if (input.action === 'alerts') {
+    const recipient = input.enabled ? await notificationOwner() : null;
+    if (input.enabled && !recipient)
+      return fail('Discord owner sign-in and bot setup required.', 403);
+    const changes = {
+      alertCollector: recipient ? collector : null,
+      alertDiscord: recipient,
+      alertSince: recipient ? new Date() : null,
+      alertNote: null,
+    };
+    if (!profile) return fail('Save your agent first.');
+    await db().agentProfile.updateMany({
+      where: { address, actor },
+      data: changes,
+    });
+    return reply({ ok: true });
+  }
   if (input.action === 'read') {
     const [tokens, rows] = await Promise.all([
       owned(collector),
@@ -226,7 +258,13 @@ async function run(req: Request) {
       tokens,
       activity,
       draft: profile?.draft ?? null,
+      alerts: {
+        available: !!(await notificationOwner()),
+        enabled: !!profile?.alertDiscord,
+        last: profile?.alertNote ?? null,
+      },
       profile: {
+        patch: profile?.patch ?? 'Radar',
         name,
         token: token && tokens.includes(token) ? token : null,
         enabled,
@@ -260,11 +298,19 @@ async function run(req: Request) {
         where: { address, status: { in: liveStates } },
         orderBy: { starts: 'asc' },
       });
+      const nonce = slot(rows, plan, verified);
+      const result = await rehearse(
+        sepoliaClient(),
+        input.address,
+        plan,
+        nonce,
+        verified.codeHash as Hex,
+        !!input.adaptive,
+      );
       return reply({
-        nonce: slot(rows, plan, verified),
+        ...result,
         baseNonce: verified.nonce,
         remaining: verified.remaining,
-        ...(external(plan) ? { codeHash: verified.codeHash } : {}),
       });
     }
   }
@@ -371,13 +417,7 @@ async function run(req: Request) {
     await tx.agentProfile.update({
       where: { address },
       data: {
-        draft: draftFields.parse(
-          Object.fromEntries(
-            Object.entries(plan).filter(
-              ([k]) => !['id', 'nonce', 'codeHash'].includes(k),
-            ),
-          ),
-        ),
+        draft: asDraft(plan),
       },
     });
     return reply({ ok: true });
