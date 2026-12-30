@@ -3,7 +3,6 @@ import {
   PrivyProvider,
   usePrivy,
   useWallets,
-  useCreateWallet,
   type ConnectedWallet,
 } from '@privy-io/react-auth';
 import { useEffect, useState, useRef } from 'react';
@@ -13,6 +12,7 @@ import {
   custom,
   formatEther,
   getAddress,
+  stringToHex,
 } from 'viem';
 import { sepolia } from 'viem/chains';
 import { transfer, type NFT } from './transfer';
@@ -42,10 +42,17 @@ async function check() {
     throw Error('Sign in to UglyDex again.');
 }
 function Account() {
-  const { ready, authenticated, user, login, logout, exportWallet } =
-    usePrivy();
+  const {
+    ready,
+    authenticated,
+    user,
+    login,
+    logout,
+    exportWallet,
+    getAccessToken,
+  } = usePrivy();
   const { wallets, ready: loaded } = useWallets();
-  const { createWallet } = useCreateWallet();
+
   const [message, set] = useState('');
   const wallet = wallets.find((w) => w.walletClientType === 'privy');
   if (!ready || (authenticated && !loaded)) return <p>Checking wallet…</p>;
@@ -54,8 +61,9 @@ function Account() {
       <section>
         <h2>Unlock your wallet</h2>
         <p>
-          Use your allowlisted Privy email every time. Different emails have
-          different wallets.
+          Use your allowlisted Privy email every time. Signing in does not
+          create a wallet. Creation requires a separate signature from a linked
+          Ethereum wallet.
         </p>
         <button onClick={() => login()}>Sign in with email</button>
       </section>
@@ -80,19 +88,68 @@ function Account() {
           </button>
         ) : (
           <button
-            disabled={message === 'Creating…'}
+            disabled={message === 'Waiting for signature…'}
             onClick={async () => {
-              set('Creating…');
+              set('Waiting for signature…');
               try {
-                await check();
-                await createWallet();
-                set('');
+                const provider = (
+                  window as unknown as {
+                    ethereum?: {
+                      request: (a: {
+                        method: string;
+                        params?: string[];
+                      }) => Promise<unknown>;
+                    };
+                  }
+                ).ethereum;
+                if (!provider) {
+                  set('Open UglyDex in your linked wallet’s browser to sign.');
+                  return;
+                }
+                const token = await getAccessToken();
+                if (!token || !user) throw Error();
+                const [address] = (await provider.request({
+                  method: 'eth_requestAccounts',
+                })) as string[];
+                const post = (data: object) =>
+                  fetch('/api/admin/wallet/create', {
+                    method: 'POST',
+                    redirect: 'error',
+                    headers: {
+                      Authorization: 'Bearer ' + token,
+                      'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ address, ...data }),
+                  });
+                const res = await post({ action: 'challenge' });
+                if (res.status === 503) {
+                  set('Creation locked until the server is configured.');
+                  return;
+                }
+                if (!res.ok) {
+                  set(
+                    'Check that your signer is linked to your UglyDex owner account and sign in again.',
+                  );
+                  return;
+                }
+                const { message, id } = await res.json();
+                if (!message.includes('Privy user: ' + user.id + '\n'))
+                  throw Error();
+                const signature = await provider.request({
+                  method: 'personal_sign',
+                  params: [stringToHex(message), address],
+                });
+                const created = await post({ action: 'create', id, signature });
+                if (!created.ok) throw Error();
+                window.location.reload();
               } catch {
-                set('Creation failed. Check login and retry.');
+                set(
+                  'Approval cancelled or unconfirmed. Refresh to check before retrying.',
+                );
               }
             }}
           >
-            Create spare wallet
+            Sign to create one wallet
           </button>
         )}
         <p>{message}</p>

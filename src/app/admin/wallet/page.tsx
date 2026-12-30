@@ -11,6 +11,9 @@ export default async function Page() {
       <small>UGLY LABS　/　OWNER PREVIEW</small>
       <h1>Ugly Wallet</h1>
       <p>Ethereum Sepolia · Test assets only · Manual signing</p>
+      {appId && !process.env.PRIVY_APP_SECRET && (
+        <p>Wallet creation locked. Server configuration pending.</p>
+      )}
       {appId ? (
         <Wallet appId={appId} />
       ) : (
