@@ -48,6 +48,7 @@ export async function inspectDrop(
   client: NodeClient,
   address: Address,
   p: Draft,
+  liveScan?: Promise<import('@/domain/mission').Scan>,
 ) {
   const target = { address: p.contract, abi: dropAbi };
   const [chain, code, balance, nonce] = await Promise.all([
@@ -70,23 +71,34 @@ export async function inspectDrop(
         'Only direct contracts with the selected mint selector are supported.',
       );
     try {
-      const [nft, root] = await Promise.all([
-        client.readContract({
-          address: p.contract,
-          abi: parseAbi([
-            'function supportsInterface(bytes4) view returns (bool)',
-          ]),
-          functionName: 'supportsInterface',
-          args: ['0x80ac58cd'],
-        }),
-        isProof(p.method)
-          ? client.readContract({
+      // scout only resolves after ERC-721 support is confirmed. Always
+      // validate the signed proof against the root from this dispatch.
+      const scan = await liveScan;
+      if (scan && (scan.contract !== p.contract || scan.codeHash !== codeHash))
+        throw new RuleError('Changed contract code.');
+      if (scan && isProof(p.method) && !scan.root)
+        throw Error('Root unavailable');
+      const [nft, root] = scan
+        ? ([true, scan.root] as const)
+        : await Promise.all([
+            client.readContract({
               address: p.contract,
-              abi: parseAbi(['function merkleRoot() view returns (bytes32)']),
-              functionName: 'merkleRoot',
-            })
-          : undefined,
-      ]);
+              abi: parseAbi([
+                'function supportsInterface(bytes4) view returns (bool)',
+              ]),
+              functionName: 'supportsInterface',
+              args: ['0x80ac58cd'],
+            }),
+            isProof(p.method)
+              ? client.readContract({
+                  address: p.contract,
+                  abi: parseAbi([
+                    'function merkleRoot() view returns (bytes32)',
+                  ]),
+                  functionName: 'merkleRoot',
+                })
+              : undefined,
+          ]);
       if (!nft) throw new RuleError('Choose an ERC-721 contract.');
       if (isProof(p.method) && (!root || !validProof(address, p.proof!, root)))
         throw new RuleError(

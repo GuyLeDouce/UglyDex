@@ -118,3 +118,29 @@ describe('Sepolia mission control', () => {
     ).rejects.toThrow(/Simulation failed/);
   });
 });
+it('starts live wallet and supply reads before the launch block returns and rejects changed code or proof', async () => {
+  const { inspectDrop } = await import('@/server/agent-chain');
+  const c = client();
+  c.getBalance = vi.fn(async () => 10n ** 18n) as NodeClient['getBalance'];
+  c.getTransactionCount = vi.fn(async () => 1);
+  let release!: (v: { baseFeePerGas: bigint }) => void;
+  const head = new Promise<{ baseFeePerGas: bigint }>((resolve) => {
+    release = resolve;
+  });
+  const scan = scout(c, wallet, contract, { head, code: queue.runtime as Hex });
+  const checked = inspectDrop(c, wallet, draft, scan);
+  expect(c.readContract).toHaveBeenCalledWith(
+    expect.objectContaining({ functionName: 'merkleRoot' }),
+  );
+  expect(c.call).toHaveBeenCalled();
+  expect(c.getBalance).toHaveBeenCalled();
+  release({ baseFeePerGas: 100n });
+  await expect(checked).resolves.toMatchObject({ codeHash, nonce: 1 });
+  await expect(
+    inspectDrop(c, wallet, { ...draft, proof: [] }, scan),
+  ).rejects.toThrow(/Proof/);
+  c.getCode = vi.fn(async () => queue.runtime + '00') as NodeClient['getCode'];
+  await expect(inspectDrop(c, wallet, draft, scan)).rejects.toThrow(
+    /changed contract code/i,
+  );
+});

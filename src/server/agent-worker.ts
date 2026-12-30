@@ -1,4 +1,5 @@
 import 'server-only';
+import { claimDispatch } from './agent-claim';
 import { broadcast, prepare } from './agent-relay';
 import { reconcileFees } from './agent-record';
 import { patrol } from './agent-watch';
@@ -6,6 +7,7 @@ import { scout, validateTerms } from './agent-scout';
 import { missionNotices } from './agent-notices';
 import {
   getAddress,
+  keccak256,
   type Hash,
   decodeEventLog,
   erc721Abi,
@@ -14,6 +16,7 @@ import {
 import type { AgentJob } from '@/generated/prisma/client';
 import {
   planFields,
+  dropHash,
   external,
   checkCost,
   exactMint,
@@ -35,7 +38,9 @@ async function transition(
   status: string,
   note: string,
   delay = 0,
-  settlement?: { gasWei: string; txHash: string; priorHash: string | null },
+  settlement?:
+    | { gasWei: string; txHash: string; priorHash: string | null }
+    | { releasedAt: Date },
 ) {
   const active = liveStates.includes(status);
   return db().agentJob.updateMany({
@@ -127,8 +132,20 @@ async function authorize(j: AgentJob) {
   }
   return { profile, raw };
 }
-function warm(j: AgentJob) {
-  return { nodes: prepare(), auth: authorize(j).catch(() => null) };
+function warm(j: AgentJob, c?: NodeClient) {
+  // Never wait for a slow warmup. Missing hints use normal live discovery.
+  const hint: { code?: Hash } = {};
+  if (c) {
+    const p = planFields.parse(j.plan);
+    void c
+      .getCode({ address: p.contract })
+      .then((code) => {
+        if (code && keccak256(code) === (p.codeHash ?? dropHash))
+          hint.code = code;
+      })
+      .catch(() => {});
+  }
+  return { hint, nodes: prepare(), auth: authorize(j).catch(() => null) };
 }
 export async function processJob(
   j: AgentJob,
@@ -182,14 +199,23 @@ export async function processJob(
   const checkedAt = Date.now();
   try {
     const tx = exactMint(p, address);
-    const [{ nonce }, block, simulated, scan] = await Promise.all([
-      inspectDrop(c, address, p),
-      c.getBlock({ blockTag: 'latest' }),
+    const head = c.getBlock({ blockTag: 'latest' });
+    const scanNow = scout(
+      c,
+      address,
+      p.contract,
+      prepared.hint.code ? { code: prepared.hint.code, head } : undefined,
+    );
+    const [{ nonce, codeHash }, block, simulated, scan] = await Promise.all([
+      inspectDrop(c, address, p, external(p) ? scanNow : undefined),
+      head,
       external(p)
         ? c.estimateGas({ account: address, ...tx }).catch(() => null)
         : 0n,
-      scout(c, address, p.contract),
+      scanNow,
     ]);
+    if (codeHash !== scan.codeHash)
+      throw new RuleError('Contract code changed during validation.');
     validateTerms(scan, p);
     if (block.baseFeePerGas == null || Number(block.timestamp) < now() - 90)
       throw Error('Stale node');
@@ -247,67 +273,32 @@ export async function processJob(
   }
   const validatedAt = Date.now();
   // Atomic dispatch boundary. Pause/cancel must win before the job is committed.
-  const claim = await db().$transaction(async (tx) => {
-    const [config] = await tx.$queryRaw<
-      { enabled: boolean; ceiling: string; actor: string }[]
-    >`SELECT "enabled","ceiling","actor" FROM "AgentProfile" WHERE "address"=${j.address} FOR UPDATE`;
-    if (
-      !config?.enabled ||
-      config.actor !== j.actor ||
-      config.ceiling !== profile.ceiling ||
-      now() >= expires(p)
-    )
-      return null;
-    if (
-      await tx.agentJob.findFirst({
-        where: {
-          address: j.address,
-          starts: { lt: j.starts },
-          status: { in: liveStates },
-        },
-        select: { id: true },
-      })
-    ) {
-      await tx.agentJob.updateMany({
-        where: { id: j.id, status: j.status, updatedAt: j.updatedAt },
-        data: { note: 'Waiting for previous receipt', nextCheck: later(1500) },
-      });
-      return null;
-    }
-    const [claimed] = await tx.agentJob.updateManyAndReturn({
-      where: {
-        id: j.id,
-        status: j.status,
-        updatedAt: j.updatedAt,
-        attempts: j.attempts,
-        txHash: j.txHash,
-        actor: j.actor,
-        starts: { lte: new Date() },
-        expires: { gt: new Date() },
-      },
-      data: {
-        status: 'broadcasting',
-        note: 'Signed transaction released for submission',
-        attempts: { increment: 1 },
-        ...(j.attempts === 0 ? { releasedAt: new Date() } : {}),
-        nextCheck: later(30000),
-      },
-    });
-    return claimed ?? null;
-  });
+  if (now() >= expires(p)) return;
+  const claim = await claimDispatch(j, profile.ceiling);
   if (!claim) return;
+  const claimedAt = Date.now();
+  let firstSend: number | undefined;
+  const release = () =>
+    claim.releasedAt == null && firstSend !== undefined
+      ? { releasedAt: new Date(firstSend) }
+      : undefined;
   try {
-    const sentAt = Date.now();
     const hash = await broadcast(
       prepared.nodes,
       raw,
       j.txHash,
       expires(p) * 1000,
+      (at) => {
+        firstSend = at;
+      },
     );
+    const sentAt = firstSend ?? claimedAt;
     console.info('AGENT_TIMING', {
       startLagMs: checkedAt - p.starts * 1000,
       validationMs: validatedAt - checkedAt,
-      claimMs: sentAt - validatedAt,
+      claimMs: claimedAt - validatedAt,
+      relayWaitMs: sentAt - claimedAt,
+      warmCode: !!prepared.hint.code,
       sendLagMs: sentAt - p.starts * 1000,
       ackMs: Date.now() - sentAt,
     });
@@ -317,6 +308,7 @@ export async function processJob(
         'pending',
         'Submitted · waiting for a receipt',
         3000,
+        release(),
       );
   } catch {
     // Never create a replacement signature. Reconcile by hash before any retry.
@@ -325,6 +317,7 @@ export async function processJob(
       'broadcasting',
       'Checking submission before retry',
       Math.min(15000, 3000 * 2 ** j.attempts),
+      release(),
     );
   }
 }
@@ -339,7 +332,7 @@ async function schedule(j: AgentJob, c: NodeClient) {
     waking.add(j.id);
     // Only warm immutable authorization and connections. Every release still
     // rechecks the live chain and locks the profile and versioned job.
-    const ready = warm(j);
+    const ready = warm(j, c);
     const wake = () => {
       const left = j.starts.getTime() - Date.now();
       if (left > 0) {

@@ -39,13 +39,18 @@ export async function scout(
   c: NodeClient,
   wallet: Address,
   contract: Address,
+  // Dispatch only. inspectDrop independently checks live chain and bytecode.
+  hint?: { code: Hex; head: Promise<{ baseFeePerGas?: bigint | null }> },
 ): Promise<Scan> {
-  const [chain, code, block] = await Promise.all([
-    c.getChainId(),
-    c.getCode({ address: contract }),
-    c.getBlock(),
-  ]);
-  if (chain !== 11155111 || !code || code === '0x')
+  const snapshot = hint
+    ? undefined
+    : await Promise.all([
+        c.getChainId(),
+        c.getCode({ address: contract }),
+        c.getBlock(),
+      ]);
+  const code = hint?.code ?? snapshot?.[1];
+  if ((snapshot && snapshot[0] !== 11155111) || !code || code === '0x')
     throw new RuleError('No contract found on Sepolia.');
   const codeHash = keccak256(code);
   const field = codeHash === dropHash,
@@ -123,7 +128,9 @@ export async function scout(
         args: ['0x80ac58cd'],
       })
       .catch(() => false),
-    c.readContract({ ...target, functionName: 'name' }).catch(() => null),
+    hint
+      ? null
+      : c.readContract({ ...target, functionName: 'name' }).catch(() => null),
     choices.some(isProof)
       ? c
           .readContract({ ...target, functionName: 'merkleRoot' })
@@ -145,6 +152,7 @@ export async function scout(
     first(['allowlistStart', 'presaleStart']),
     first(['allowlistEnd', 'presaleEnd']),
   ]);
+  const block = hint ? await hint.head : snapshot![2];
   if (!nft) throw new RuleError('ERC-721 support could not be verified.');
   const supported = choices.filter((k) => !isProof(k) || root);
   if (!supported.length)
@@ -248,7 +256,7 @@ export async function scout(
     creator: creator ? true : undefined,
     fee: formatGwei(block.baseFeePerGas ?? 0n),
   };
-  if (root) {
+  if (root && !hint) {
     const candidates: Hex[][] = queue ? [[numberToHex(1, { size: 32 })]] : [[]];
     for (const method of ['getProof', 'proofOf', 'getMerkleProof']) {
       if (!has(method + '(address)')) continue;
