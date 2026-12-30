@@ -83,6 +83,7 @@ const schema = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('arm'),
+    draftCeiling: draftFields.shape.fee.optional(),
     strategy: z.enum(modes).optional(),
     address: walletField,
     plan: planFields,
@@ -475,7 +476,7 @@ async function run(req: Request) {
     await tx.agentProfile.update({
       where: { address },
       data: {
-        draft: asDraft(plan),
+        draft: asDraft(plan, input.draftCeiling),
       },
     });
     return reply({ ok: true });

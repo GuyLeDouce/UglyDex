@@ -21,7 +21,14 @@ import {
   parseDrop,
   type Scan,
 } from '@/domain/mission';
-import { parseGwei, formatEther, getAddress, keccak256, type Hex } from 'viem';
+import {
+  formatGwei,
+  parseGwei,
+  formatEther,
+  getAddress,
+  keccak256,
+  type Hex,
+} from 'viem';
 import { squigArtwork } from '@/domain/assets';
 import { Artwork } from '@/components/artwork';
 import {
@@ -316,6 +323,7 @@ export function Agent({
     return 'Scan complete. Check the suggested terms before signing.';
   }
   async function arm(onlyTest = false) {
+    simulation(undefined);
     const draft = readForm();
     checkCost(draft, current!.ceiling);
     const strategy = adaptive ? mode : undefined;
@@ -341,7 +349,27 @@ export function Agent({
     )
       throw Error('Bytecode changed. Scan again.');
     checkCost(plan, current!.ceiling);
+    const { reader } = await connect(wallet);
+    const latest = await reader.getBlock();
+    if (latest.baseFeePerGas == null)
+      throw Error('Cannot verify current gas. Try again.');
+    const required =
+      latest.baseFeePerGas + exactMint(plan, address).maxPriorityFeePerGas;
+    if (required > parseGwei(plan.fee))
+      throw Error(
+        'Gas moved above the quote. Base plus tip now needs ' +
+          formatGwei(required) +
+          ' gwei. Review your ceiling and simulate again.',
+      );
     const note =
+      'Live base fee ' +
+      formatGwei(latest.baseFeePerGas) +
+      ' gwei · ceiling ' +
+      draft.fee +
+      ' gwei · ' +
+      (adaptive && plan.fee === draft.fee && mode !== 'Full Send'
+        ? 'Warning — quote reached your ceiling. '
+        : '') +
       (preview.projected
         ? 'Projected start time · gas limit only'
         : shifted
@@ -359,7 +387,6 @@ export function Agent({
     simulation({ key: JSON.stringify([form, adaptive, mode]), note });
     if (onlyTest) return 'Simulation complete. No signature requested.';
     const tx = exactMint(plan, address);
-    const { reader } = await connect(wallet);
     if (
       (await reader.getTransactionCount({ address, blockTag: 'pending' })) !==
       baseNonce
@@ -428,7 +455,12 @@ export function Agent({
       },
       { address, uiOptions: { showWalletUIs: true } },
     );
-    await api('arm', { plan, raw: signature, strategy });
+    await api('arm', {
+      draftCeiling: draft.fee,
+      plan,
+      raw: signature,
+      strategy,
+    });
     show('Activity');
     return 'Armed. You can close UglyDex. Avoid sending from this wallet until the order settles.';
   }
@@ -443,7 +475,7 @@ export function Agent({
   async function cancel(j: Activity) {
     await api('cancel', { id: j.id });
     setProof(undefined);
-    fill(asDraft(j.plan));
+    fill(asDraft(j.plan, j.strategy === 'Manual' ? j.plan.fee : form.fee));
     show('Schedule');
     return 'Cancelled and removed from the queue. Review changes and sign again to reschedule.';
   }
@@ -983,13 +1015,27 @@ export function Agent({
               />
             </label>
             <label>
-              Maximum gas price · gwei
+              Gas ceiling · gwei
               <input
                 inputMode="decimal"
                 value={form.fee}
                 onChange={(e) => fill({ ...form, fee: e.target.value })}
               />
             </label>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => fill({ ...form, fee: blank().fee })}
+            >
+              Use default ceiling ({blank().fee} gwei)
+            </button>
+            {p.success && (
+              <p>
+                Maximum at your ceiling including mint price ·{' '}
+                {formatEther(costs(p.data).total)} Sepolia ETH. Older drafts may
+                contain a previous quote. Review before signing.
+              </p>
+            )}
             <label>
               Order budget · ETH
               <input
