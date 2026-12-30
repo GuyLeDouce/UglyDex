@@ -1,0 +1,76 @@
+.shell {
+  max-width: 800px;
+  margin: 32px auto;
+  padding: 16px;
+  color: #f6f7ff;
+  overflow-wrap: anywhere;
+}
+.shell h1 {
+  font-size: clamp(36px, 7vw, 64px);
+  font-weight: 900;
+  letter-spacing: -0.05em;
+}
+.shell h2 {
+  font-size: 24px;
+  font-weight: 800;
+  margin: 6px 0;
+}
+.shell small,
+.shell a {
+  color: #74efd7;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+}
+.shell section,
+.shell article {
+  margin: 16px 0;
+  padding: 20px;
+  border: 1px solid #41405b;
+  background: #18172a;
+  border-radius: 20px;
+}
+.shell p {
+  color: #c4c1d8;
+  margin: 8px 0;
+}
+.shell code,
+.shell input {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  background: #0c0b17;
+  border: 1px solid #494563;
+  border-radius: 10px;
+  margin: 6px 0 12px;
+}
+.shell button {
+  background: #94f9ce;
+  color: #101224;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-weight: 750;
+  margin: 6px 10px 6px 0;
+  cursor: pointer;
+}
+.shell button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.shell section > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 12px;
+}
+.shell article {
+  background: #0e0d19;
+  margin: 0;
+}
+.shell figure {
+  aspect-ratio: 1;
+  background: center/contain no-repeat;
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
+.shell article a {
+  display: block;
+}
