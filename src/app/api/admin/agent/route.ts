@@ -22,6 +22,7 @@ import { binding, checkSigned, seal } from '@/server/agent-guard';
 import { sepoliaClient, inspectDrop, RuleError } from '@/server/agent-chain';
 
 import { scout, rehearse } from '@/server/agent-scout';
+import { sendNotice } from '@/server/agent-channel';
 import { notificationOwner } from '@/server/agent-notices';
 const app = process.env.PRIVY_APP_ID?.trim();
 const keys = app
@@ -215,13 +216,34 @@ async function run(req: Request) {
     const recipient = input.enabled ? await notificationOwner() : null;
     if (input.enabled && !recipient)
       return fail('Discord owner sign-in and bot setup required.', 403);
+    if (!profile) return fail('Save your agent first.');
+    if (recipient && profile.alertDiscord === recipient)
+      return reply({ ok: true });
+    let confirmation: string | null = null;
+    if (recipient) {
+      try {
+        const sent = await sendNotice(
+          recipient,
+          'Mission Control connected. Private test alerts are enabled for this channel.',
+        );
+        confirmation = 'Test delivered · ' + sent.link;
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : '';
+        return fail(
+          /^(Channel |Discord |Wrong server)/.test(msg)
+            ? msg
+            : 'Cannot verify the private channel. Check the bot and server settings.',
+          409,
+        );
+      }
+    }
     const changes = {
       alertCollector: recipient ? collector : null,
       alertDiscord: recipient,
       alertSince: recipient ? new Date() : null,
-      alertNote: null,
+      alertNote: confirmation,
     };
-    if (!profile) return fail('Save your agent first.');
+
     await db().agentProfile.updateMany({
       where: { address, actor },
       data: changes,

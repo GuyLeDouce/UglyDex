@@ -1,4 +1,5 @@
 import 'server-only';
+import { sendNotice } from './agent-channel';
 import { db } from './db';
 import { currentSession, authHash } from './auth';
 import { configuredAdminOwner } from '@/domain/admin-profiles';
@@ -20,20 +21,6 @@ export async function notificationOwner() {
     session.credentialFingerprint === authHash('DISCORD_OAUTH:' + id)
     ? id
     : null;
-}
-async function post(path: string, body: object) {
-  const res = await fetch('https://discord.com/api/v10/' + path, {
-    method: 'POST',
-    signal: AbortSignal.timeout(5000),
-    redirect: 'error',
-    headers: {
-      Authorization: 'Bot ' + token,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw Error('Discord unavailable');
-  return res.json();
 }
 let running = false;
 export async function missionNotices() {
@@ -77,23 +64,19 @@ export async function missionNotices() {
         const count = await db()
           .$executeRaw`UPDATE "AgentJob" SET "noticeState"=${j.status} WHERE "id"=${j.id} AND "status"=${j.status} AND "noticeState" IS DISTINCT FROM ${j.status} AND EXISTS (SELECT 1 FROM "AgentProfile" WHERE "address"=${p.address} AND "alertDiscord"=${id} AND "alertSince"=${p.alertSince})`;
         if (!count) continue;
-        let alertNote = 'DM sent · ' + j.status;
+        let alertNote;
         try {
-          const channel = await post('users/@me/channels', {
-            recipient_id: id,
-          });
-          if (!/^\d{17,20}$/.test(channel.id)) throw Error();
-          await post('channels/' + channel.id + '/messages', {
-            allowed_mentions: { parse: [] },
-            content:
-              'Ugly Agent · Sepolia · ' +
-              j.status.toUpperCase() +
-              '\nMission start <t:' +
+          const sent = await sendNotice(
+            id,
+            j.status.toUpperCase() +
+              ' · Mission start <t:' +
               Math.floor(j.starts.getTime() / 1000) +
-              ':f>\nhttps://uglydex.com/admin/agent',
-          });
+              ':f>',
+          );
+          alertNote = 'Delivered · ' + j.status + ' · ' + sent.link;
         } catch {
-          alertNote = 'DM failed · check Discord privacy and bot settings';
+          alertNote =
+            'Channel alert unconfirmed · check privacy and Ugly Bot permissions.';
         }
         await db().agentProfile.updateMany({
           where: { address: p.address, alertDiscord: id },

@@ -695,9 +695,9 @@ export function Agent({
             <small>DISCORD　/　PRIVATE ALERTS</small>
             <p>
               {state.alerts?.enabled
-                ? 'Private alerts enabled'
+                ? 'Ugly Bot alerts enabled · private channel 1587711178325491762'
                 : state.alerts?.available
-                  ? 'Opt in to DMs for scheduled, cancelled, completed and failed missions.'
+                  ? 'Send a connection test and mission updates to private Discord channel 1587711178325491762 using Ugly Bot.'
                   : 'Offline · Requires Discord owner sign-in and a configured bot.'}
             </p>
             {state.alerts?.last && <p>{state.alerts.last}</p>}
@@ -714,7 +714,7 @@ export function Agent({
               >
                 {state.alerts?.enabled
                   ? 'Turn off alerts'
-                  : 'Enable private alerts'}
+                  : 'Enable channel alerts and send test'}
               </button>
             )}
           </article>
