@@ -15,6 +15,8 @@ import {
   scheduleRecognitionSnapshot,
 } from '@/server/recognition-snapshot';
 
+const startAgent = vi.hoisted(() => vi.fn());
+vi.mock('@/server/agent-worker', () => ({ startAgent }));
 const audit = vi.hoisted(() => ({ findUnique: vi.fn(), createMany: vi.fn() }));
 vi.mock('@/server/db', () => ({ db: () => ({ operationalAudit: audit }) }));
 vi.mock('@/server/log', () => ({ log: vi.fn() }));
@@ -437,6 +439,7 @@ describe('first-edition preservation', () => {
   it.each(['false', 'true'])(
     'only schedules in the production Node web runtime with diagnostics %s',
     async (diagnostics) => {
+      startAgent.mockClear();
       vi.useFakeTimers();
       vi.setSystemTime(start - 60_000);
       vi.stubEnv('NODE_ENV', 'production');
@@ -455,11 +458,13 @@ describe('first-edition preservation', () => {
         await register();
         await vi.dynamicImportSettled();
         expect(vi.getTimerCount()).toBe(0);
+        expect(startAgent).not.toHaveBeenCalled();
         vi.stubEnv(key, old);
       }
       await register();
       await vi.dynamicImportSettled();
       expect(vi.getTimerCount()).toBe(1);
+      expect(startAgent).toHaveBeenCalledTimes(1);
       expect(audit.findUnique).not.toHaveBeenCalled();
       expect(log).toHaveBeenCalledWith('recognition.snapshot_2026_scheduled', {
         scheduledFor: '2027-01-01T05:20:00.000Z',
