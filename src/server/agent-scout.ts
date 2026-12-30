@@ -1,4 +1,6 @@
 import 'server-only';
+import { feeMarket } from './agent-market';
+import { competitiveTip } from '@/domain/competition';
 import {
   decodeAbiParameters,
   encodeAbiParameters,
@@ -295,15 +297,16 @@ export async function rehearse(
   mode: Mode = 'Watcher',
   armed?: Plan,
 ) {
-  const [block, tip] = await Promise.all([
+  const [block, tip, market] = await Promise.all([
     c.getBlock(),
     adaptive ? c.estimateMaxPriorityFeePerGas().catch(() => 100000n) : 100000n,
+    adaptive ? feeMarket() : null,
   ]);
   const base = block.baseFeePerGas ?? 0n;
   let quote;
   try {
     quote = adaptive
-      ? gasQuote(base, tip, draft.fee, mode)
+      ? gasQuote(base, competitiveTip(tip, market), draft.fee, mode)
       : { fee: draft.fee, tip: undefined };
   } catch {
     throw new RuleError(
@@ -315,6 +318,7 @@ export async function rehearse(
   const plan: Plan = armed ?? {
     ...draft,
     ...quote,
+    gasCeiling: draft.fee,
     id: crypto.randomUUID(),
     nonce,
     ...(external(draft) ? { codeHash } : {}),
@@ -344,6 +348,7 @@ export async function rehearse(
     if (gas > tx.gas) throw Error();
     return {
       plan,
+      market,
       gas: gas.toString(),
       shifted,
       block: block.number.toString(),
@@ -364,6 +369,7 @@ export async function rehearse(
         });
         return {
           plan,
+          market,
           gas: tx.gas.toString(),
           projected: true,
           block: block.number.toString(),

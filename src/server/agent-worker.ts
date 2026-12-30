@@ -299,6 +299,8 @@ export async function processJob(
       claimMs: claimedAt - validatedAt,
       relayWaitMs: sentAt - claimedAt,
       warmCode: !!prepared.hint.code,
+      providers: prepared.nodes.length,
+      attempt: claim.attempts,
       sendLagMs: sentAt - p.starts * 1000,
       ackMs: Date.now() - sentAt,
     });
@@ -311,6 +313,11 @@ export async function processJob(
         release(),
       );
   } catch {
+    console.warn('AGENT_RELAY_FAILURE', {
+      attempt: claim.attempts,
+      started: firstSend !== undefined,
+      providers: prepared.nodes.length,
+    });
     // Never create a replacement signature. Reconcile by hash before any retry.
     await transition(
       claim,

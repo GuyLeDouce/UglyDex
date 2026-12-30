@@ -66,7 +66,10 @@ vi.mock('@/server/agent-relay', () => ({ prepare: () => [], broadcast: send }));
 vi.mock('@/server/agent-guard', () => ({
   open: () => '0x1234',
   binding: () => '',
-  checkSigned: async () => keccak256('0x1234'),
+  checkSigned: async (_plan: unknown, address: string) =>
+    address === '0x1111111111111111111111111111111111111111'
+      ? keccak256('0x1234')
+      : keccak256(address as `0x${string}`),
 }));
 vi.mock('@/server/agent-chain', async (original) => ({
   ...(await original<typeof import('@/server/agent-chain')>()),
@@ -185,5 +188,49 @@ it('requires one successful SQL claim across two runners for each of 100 mock or
     }
   } finally {
     log.mockRestore();
+  }
+}, 30000);
+
+it('isolates 50 concurrent mock wallets across duplicate runners and a gas spike', async () => {
+  const jobs = Array.from({ length: 50 }, (_, i) => ({
+    ...job(),
+    address: '0x' + (i + 1).toString(16).padStart(40, '0'),
+    txHash: keccak256(
+      ('0x' + (i + 1).toString(16).padStart(40, '0')) as `0x${string}`,
+    ),
+  }));
+  const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+  try {
+    send
+      .mockClear()
+      .mockImplementation((_nodes, _raw, hash, _deadline, mark) => {
+        mark(Date.now());
+        return hash;
+      });
+    for (const j of jobs) {
+      await pg.query(
+        `INSERT INTO "AgentProfile" (address,actor,name,enabled,ceiling,"updatedAt") VALUES ($1,'admin','test',true,'0.002',now())`,
+        [j.address],
+      );
+      await insert(j);
+    }
+    const spike = {
+      getBlock: async () => ({
+        ...(await client.getBlock()),
+        baseFeePerGas: 999999999n,
+      }),
+    } as unknown as NodeClient;
+    await Promise.all(jobs.map((j) => processJob(j, spike)));
+    expect(send).not.toHaveBeenCalled();
+    await Promise.all(
+      jobs.flatMap((j) => [processJob(j, client), processJob(j, client)]),
+    );
+    expect(send).toHaveBeenCalledTimes(jobs.length);
+    expect(
+      (await pg.query('SELECT address FROM "AgentJob" WHERE attempts=1')).rows,
+    ).toHaveLength(jobs.length);
+  } finally {
+    log.mockRestore();
+    await pg.exec('DELETE FROM "AgentJob"');
   }
 }, 30000);

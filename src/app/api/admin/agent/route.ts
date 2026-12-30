@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { feeMarket } from '@/server/agent-market';
 import { outlook } from '@/domain/beast';
 import { z } from 'zod';
 import { type Hex } from 'viem';
@@ -40,7 +41,12 @@ const keys = app
   : null;
 const schema = z.discriminatedUnion('action', [
   z.strictObject({
+    action: z.literal('market'),
+    address: walletField,
+  }),
+  z.strictObject({
     action: z.literal('replace'),
+    tier: z.union([z.literal(25), z.literal(50), z.literal(100)]),
     address: walletField,
     id: z.uuid(),
     raw: z
@@ -151,6 +157,7 @@ const selection = {
   note: true,
   attempts: true,
   releasedAt: true,
+  updatedAt: true,
   watch: true,
   checkpoint: true,
   strategy: true,
@@ -225,9 +232,16 @@ async function run(req: Request) {
     )
       return fail('Select your own embedded wallet.', 403);
   }
+  if (input.action === 'market') return reply({ market: await feeMarket() });
   if (input.action === 'replace')
     return reply(
-      await replacePending(actor, input.address, input.id, input.raw as Hex),
+      await replacePending(
+        actor,
+        input.address,
+        input.id,
+        input.raw as Hex,
+        input.tier,
+      ),
     );
   const defaults = {
     name: 'Agent Ugly',
@@ -469,6 +483,7 @@ async function run(req: Request) {
     }
     if (
       input.action !== 'arm' ||
+      input.plan.gasCeiling !== input.draftCeiling ||
       !txHash ||
       !current?.enabled ||
       !verified ||

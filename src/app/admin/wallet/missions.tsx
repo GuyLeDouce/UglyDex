@@ -1,4 +1,5 @@
 'use client';
+import { phaseSevenSummary } from '@/domain/competition';
 import { RaceLab } from './race-lab';
 import { formatEther } from 'viem';
 import {
@@ -75,6 +76,7 @@ export function MissionBoard({
   const held = queue.reduce((n, j) => n + costs(j.plan).total, 0n);
   const last = wins[0];
   const r = state.record;
+  const phase = phaseSevenSummary(state.activity);
   const settled = r ? r.wins + r.failed : 0;
   return (
     <>
@@ -217,7 +219,37 @@ export function MissionBoard({
             database claim time. Receipt detection includes polling. Gas uses
             recorded fees and signed limits.
           </p>
-          <RaceLab median={r.median} tail={r.p95} />
+          <h3>Phase 7 · First send</h3>
+          <p>
+            Phase 7 orders in the latest 15 closed missions · {phase.samples}{' '}
+            timed. Receipt detection includes polling.
+          </p>
+          <div className={s.numbers}>
+            <div>
+              <small>Minted / closed excl. cancellations</small>
+              <strong>
+                {phase.confirmed} / {phase.count}
+              </strong>
+            </div>
+            <div>
+              <small>Median</small>
+              <strong>
+                {phase.median === null ? '—' : phase.median + ' ms'}
+              </strong>
+            </div>
+            <div>
+              <small>P95</small>
+              <strong>{phase.p95 === null ? '—' : phase.p95 + ' ms'}</strong>
+            </div>
+            <div>
+              <small>Replacement attempts</small>
+              <strong>{phase.replacements}</strong>
+            </div>
+          </div>
+          <RaceLab
+            median={phase.median ?? r.median}
+            tail={phase.p95 ?? r.p95}
+          />
           <p>
             Excludes {r.cancelled} cancellations and unresolved orders from
             success rate.{' '}

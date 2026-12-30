@@ -12,15 +12,10 @@ import {
   type ConnectedWallet,
 } from '@privy-io/react-auth';
 import { usePathname } from 'next/navigation';
+import { recommend, type Market } from '@/domain/competition';
+import { advice } from '@/domain/beast';
 import { Insignia, MissionBoard, Brief } from './missions';
-import {
-  bump,
-  modes,
-  type Mode,
-  risk,
-  parseDrop,
-  type Scan,
-} from '@/domain/mission';
+import { modes, type Mode, risk, parseDrop, type Scan } from '@/domain/mission';
 import {
   formatGwei,
   parseGwei,
@@ -338,6 +333,7 @@ export function Agent({
     if (
       JSON.stringify(asDraft(plan)) !==
         JSON.stringify({ ...draft, fee: plan.fee }) ||
+      plan.gasCeiling !== draft.fee ||
       parseGwei(plan.fee) > parseGwei(draft.fee) ||
       (!adaptive && plan.fee !== draft.fee)
     )
@@ -362,6 +358,13 @@ export function Agent({
           ' gwei. Review your ceiling and simulate again.',
       );
     const note =
+      (adaptive
+        ? (preview.market
+            ? marketText(preview.market)
+            : 'Fee history unavailable · using node estimate or default') +
+          ' · '
+        : '') +
+      (plan.tip === '0.001' ? 'Priority limit reached · ' : '') +
       'Live base fee ' +
       formatGwei(latest.baseFeePerGas) +
       ' gwei · ceiling ' +
@@ -381,6 +384,8 @@ export function Agent({
       gas +
       ' gas · fee cap ' +
       plan.fee +
+      ' gwei · tip ' +
+      formatGwei(exactMint(plan, address).maxPriorityFeePerGas) +
       ' gwei · max ' +
       formatEther(costs(plan).total) +
       ' ETH';
@@ -424,6 +429,15 @@ export function Agent({
             plan.fee +
             ' gwei',
           'Maximum total: ' + formatEther(costs(plan).total) + ' test ETH',
+          plan.maxBump
+            ? 'Separate approval required · up to +' +
+              plan.maxBump +
+              '% within ' +
+              draft.fee +
+              ' gwei and ' +
+              plan.budget +
+              ' test ETH'
+            : 'Speed-up disabled',
           'Priority fee up to ' +
             (plan.tip ??
               (tx.maxPriorityFeePerGas === tx.maxFeePerGas
@@ -479,8 +493,38 @@ export function Agent({
     show('Schedule');
     return 'Cancelled and removed from the queue. Review changes and sign again to reschedule.';
   }
+  function marketText(m: Market) {
+    return (
+      'Phase 7 · ' +
+      m.providers.join(' + ') +
+      ' · ' +
+      m.fill +
+      '% block usage · recent P75 tip ' +
+      m.tip +
+      ' gwei'
+    );
+  }
   async function speedUp(j: Activity) {
-    const raised = planFields.parse(bump(j.plan));
+    const { market } = await api('market');
+    if (!market)
+      throw Error(
+        'No fresh Sepolia quote. Keep watching the original transaction.',
+      );
+    const { tier, plan } = recommend(j.plan, market, current!.ceiling);
+    const raised = planFields.parse(plan);
+    const { reader } = await connect(wallet);
+    const [original, block] = await Promise.all([
+      reader.getTransaction({ hash: j.txHash as Hex }),
+      reader.getBlock(),
+    ]);
+    if (
+      original.blockNumber !== null ||
+      now >= expires(raised) * 1000 ||
+      Number(block.timestamp) >= expires(raised) ||
+      block.baseFeePerGas == null ||
+      block.baseFeePerGas + parseGwei(plan.tip) > parseGwei(plan.fee)
+    )
+      throw Error('Order or network changed. Refresh activity.');
     checkCost(raised, current!.ceiling);
     const tx = exactMint(raised, address);
     if (
@@ -490,7 +534,13 @@ export function Agent({
           'Same contract ' + tx.to + ' · nonce ' + tx.nonce,
           methods[raised.method ?? 'field'] + ' × ' + raised.quantity,
           'To ' + address + ' · ' + formatEther(tx.value) + ' test ETH',
-          '25% fee bump rounded up. New maximum ' +
+          marketText(market),
+          tier +
+            '% increase rounded up · ' +
+            plan.fee +
+            ' gwei cap · ' +
+            plan.tip +
+            ' gwei tip. New maximum ' +
             formatEther(costs(raised).total) +
             ' test ETH including gas.',
           'Either version may settle. External signatures do not expire on chain.',
@@ -512,7 +562,7 @@ export function Agent({
       },
       { address, uiOptions: { showWalletUIs: true } },
     );
-    const result = await api('replace', { id: j.id, raw: signature });
+    const result = await api('replace', { id: j.id, raw: signature, tier });
     return result.ok
       ? 'Replacement submitted. Watching both hashes.'
       : 'Submission uncertain. Watching both hashes.';
@@ -1045,6 +1095,25 @@ export function Agent({
               />
             </label>
             <label>
+              Maximum speed-up
+              <select
+                value={form.maxBump ?? 0}
+                onChange={(e) =>
+                  fill({
+                    ...form,
+                    maxBump: Number(e.target.value) as Draft['maxBump'],
+                  })
+                }
+              >
+                <option value={0}>Off</option>
+                {[25, 50, 100].map((n) => (
+                  <option key={n} value={n}>
+                    Up to +{n}% · sign separately
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
               Retries after uncertain submission
               <select
                 value={form.retries}
@@ -1101,13 +1170,16 @@ export function Agent({
                     'Current base fee plus half the suggested tip. May miss a busy drop.',
                   Watcher: 'Twice the base fee plus the network tip.',
                   'Ugly Rush':
-                    'Three times the base fee plus double the network tip.',
+                    'Three times the base fee plus double the competition-adjusted tip.',
                   'Full Send':
                     'Uses your entire gas price cap with up to 0.001 gwei priority.',
                 }[mode] +
                 ' All quotes respect your cap and the 0.001 gwei tip limit.'
               : 'Manual fee ceiling.'}{' '}
-            Fees lock at signature. Any speed-up needs separate approval.
+            Fees lock at signature. Adaptive quotes use the last eight blocks
+            when available. A pending mint can receive one separately signed
+            increase of 25%, 50% or 100% within your original ceiling and
+            budget.
           </p>
           <button
             disabled={disabled}
@@ -1171,12 +1243,30 @@ export function Agent({
               </p>
               {j.releasedAt && (
                 <p>
-                  Released for submission{' '}
-                  {(
-                    (Date.parse(j.releasedAt) - j.plan.starts * 1000) /
-                    1000
-                  ).toFixed(2)}
-                  s after start
+                  {j.plan.gasCeiling ? 'First send' : 'Release'} ·{' '}
+                  {Date.parse(j.releasedAt) - j.plan.starts * 1000} ms after
+                  start
+                  {j.updatedAt &&
+                    ['minted', 'reverted', 'review'].includes(j.status) &&
+                    j.gasWei &&
+                    ' · Receipt detected ' +
+                      (
+                        (Date.parse(j.updatedAt) - Date.parse(j.releasedAt)) /
+                        1000
+                      ).toFixed(1) +
+                      ' s later'}
+                </p>
+              )}
+              {j.watch && <p>Preflight · {j.watch}</p>}
+              {['blocked', 'expired', 'review', 'reverted'].includes(
+                j.status,
+              ) && <p>{advice(j.note)}</p>}
+              {j.plan.gasCeiling && (
+                <p>
+                  Tip{' '}
+                  {formatGwei(exactMint(j.plan, address).maxPriorityFeePerGas)}{' '}
+                  gwei · ceiling {j.plan.gasCeiling} gwei · speed-up limit{' '}
+                  {j.plan.maxBump ?? 0}% · budget {j.plan.budget} ETH
                 </p>
               )}
               <code>{j.plan.contract}</code>
@@ -1203,13 +1293,16 @@ export function Agent({
               )}
               {j.status === 'pending' &&
                 !j.priorHash &&
+                !!j.plan.maxBump &&
+                j.plan.gasCeiling &&
+                parseGwei(j.plan.gasCeiling) > parseGwei(j.plan.fee) &&
                 current?.enabled &&
                 expires(j.plan) * 1000 > now && (
                   <button
                     disabled={disabled}
                     onClick={() => run(() => speedUp(j))}
                   >
-                    Review speed-up · +25%
+                    Check competition & review speed-up
                   </button>
                 )}
               {j.status === 'armed' && j.id === tail?.id && (
