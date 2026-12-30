@@ -13,6 +13,13 @@ export type Scan = {
   name: string;
   methods: Method[];
   source: string;
+  platform?: string;
+  guaranteed?: boolean;
+  eligible?: boolean;
+  mintedByWallet?: number;
+  wlPrice?: string;
+  wlStart?: number;
+  wlEnd?: number;
   warnings: string[];
   proof?: Hex[];
   root?: Hex;
@@ -37,15 +44,67 @@ export function parseDrop(input: string) {
   }
   return getAddress(v);
 }
-export function gasQuote(base: bigint, suggested: bigint, cap: string) {
+export function gasQuote(
+  base: bigint,
+  suggested: bigint,
+  cap: string,
+  mode: Mode = 'Watcher',
+) {
   const ceiling = parseGwei(cap);
-  const tip =
+  const normal =
     suggested > 1000000n ? 1000000n : suggested > 0n ? suggested : 100000n;
-  const target = base * 2n + tip;
+  const cheap = mode === 'Cheap & Ugly',
+    rush = mode === 'Ugly Rush',
+    full = mode === 'Full Send';
+  const tip = full
+    ? ceiling > base && ceiling - base < 1000000n
+      ? ceiling - base
+      : 1000000n
+    : cheap
+      ? (normal + 1n) / 2n
+      : rush
+        ? normal > 500000n
+          ? 1000000n
+          : normal * 2n
+        : normal;
+  const target = full ? ceiling : base * (cheap ? 1n : rush ? 3n : 2n) + tip;
   if (base + tip > ceiling)
     throw Error('Current gas exceeds your cap. Wait or adjust the cap.');
   return {
     fee: formatGwei(target < ceiling ? target : ceiling),
     tip: formatGwei(tip),
   };
+}
+
+export const modes = [
+  'Cheap & Ugly',
+  'Watcher',
+  'Ugly Rush',
+  'Full Send',
+] as const;
+export type Mode = (typeof modes)[number];
+export function checkpoint(start: number, now = Date.now()) {
+  const next = [86400, 3600, 600, 60, 15]
+    .map((s) => start - s * 1000)
+    .find((t) => t > now);
+  return next ? new Date(next) : null;
+}
+export function bump(plan: import('./agent').Plan) {
+  const cap = parseGwei(plan.fee),
+    tip = plan.tip ? parseGwei(plan.tip) : cap < 100000n ? cap : 100000n;
+  const raise = (v: bigint) => (v * 5n + 3n) / 4n;
+  if (raise(cap) > parseGwei('10') || raise(tip) > 1000000n)
+    throw Error('Replacement would exceed the protocol limits.');
+  return { ...plan, fee: formatGwei(raise(cap)), tip: formatGwei(raise(tip)) };
+}
+export function risk(scan: Scan) {
+  if (scan.remaining === 0 || scan.limit === 0) return 'Blocked';
+  if (
+    scan.warnings.some((w) => w.startsWith('Additional execution')) ||
+    scan.price === undefined
+  )
+    return 'High risk';
+  return scan.source.startsWith('Ugly Labs') && !scan.warnings.length
+    ? 'Low risk'
+    : 'Caution';
 }

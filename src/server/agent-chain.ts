@@ -2,6 +2,7 @@ import 'server-only';
 import {
   createPublicClient,
   http,
+  fallback,
   keccak256,
   parseAbi,
   type Address,
@@ -23,11 +24,15 @@ export function sepoliaClient() {
   return createPublicClient({
     chain: sepolia,
     ccipRead: false,
-    transport: http(
-      key
-        ? 'https://eth-sepolia.g.alchemy.com/v2/' + encodeURIComponent(key)
-        : 'https://ethereum-sepolia-rpc.publicnode.com',
-      { retryCount: 0, timeout: 7500, batch: true },
+    transport: fallback(
+      [
+        ...(key
+          ? ['https://eth-sepolia.g.alchemy.com/v2/' + encodeURIComponent(key)]
+          : []),
+        'https://ethereum-sepolia-rpc.publicnode.com',
+        'https://sepolia.drpc.org',
+      ].map((url) => http(url, { retryCount: 0, timeout: 3200, batch: true })),
+      { retryCount: 0, rank: false },
     ),
     cacheTime: 0,
   });
@@ -110,7 +115,12 @@ export async function inspectDrop(
         new Date(Number(closes) * 1000).toISOString() +
         '.',
     );
-  return { nonce, balance, codeHash, remaining: 24 - Number(minted) };
+  return {
+    nonce,
+    balance,
+    codeHash: codeHash as `0x${string}`,
+    remaining: 24 - Number(minted),
+  };
 }
 // Conservative filter for delegatecall and callcode. Skip PUSH immediate data.
 export function delegates(code: string) {

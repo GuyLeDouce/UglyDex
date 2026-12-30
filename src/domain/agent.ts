@@ -93,12 +93,28 @@ export type Activity = {
   status: string;
   note: string;
   attempts: number;
+  strategy?: string | null;
+  checkpoint?: string | null;
+  watch?: string | null;
+  gasWei?: string | null;
+  priorHash?: string | null;
   releasedAt?: string | null;
 };
 export type Overview = {
   profile: Profile;
   draft: Draft | null;
   activity: Activity[];
+  record?: {
+    wins: number;
+    failed: number;
+    cancelled: number;
+    minted: number;
+    gas: string;
+    missing: number;
+    fastest: number | null;
+    average: number | null;
+    reasons: string[];
+  };
   tokens: number[];
   alerts?: { available: boolean; enabled: boolean; last: string | null };
 };

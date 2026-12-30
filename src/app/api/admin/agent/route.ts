@@ -21,7 +21,10 @@ import {
 import { binding, checkSigned, seal } from '@/server/agent-guard';
 import { sepoliaClient, inspectDrop, RuleError } from '@/server/agent-chain';
 
-import { scout, rehearse } from '@/server/agent-scout';
+import { replacePending } from '@/server/agent-replace';
+import { recordFor } from '@/server/agent-record';
+import { checkpoint, modes } from '@/domain/mission';
+import { scout, rehearse, validateTerms } from '@/server/agent-scout';
 import { sendNotice } from '@/server/agent-channel';
 import { notificationOwner } from '@/server/agent-notices';
 const app = process.env.PRIVY_APP_ID?.trim();
@@ -35,6 +38,15 @@ const keys = app
     )
   : null;
 const schema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('replace'),
+    address: walletField,
+    id: z.uuid(),
+    raw: z
+      .string()
+      .max(4096)
+      .regex(/^0x[0-9a-f]+$/),
+  }),
   z.strictObject({
     action: z.literal('scan'),
     address: walletField,
@@ -64,12 +76,14 @@ const schema = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('preview'),
+    strategy: z.enum(modes).optional(),
     adaptive: z.boolean().optional(),
     address: walletField,
     draft: draftFields,
   }),
   z.strictObject({
     action: z.literal('arm'),
+    strategy: z.enum(modes).optional(),
     address: walletField,
     plan: planFields,
     raw: z
@@ -135,6 +149,11 @@ const selection = {
   note: true,
   attempts: true,
   releasedAt: true,
+  watch: true,
+  checkpoint: true,
+  strategy: true,
+  gasWei: true,
+  priorHash: true,
 };
 async function run(req: Request) {
   const owner = await adminActor();
@@ -169,7 +188,7 @@ async function run(req: Request) {
   const profile = await db().agentProfile.findUnique({ where: { address } });
   if (profile && profile.actor !== actor)
     return fail('Use the original Privy account.', 403);
-  if (!profile || input.action === 'arm') {
+  if (!profile || input.action === 'arm' || input.action === 'replace') {
     const secret = process.env.PRIVY_APP_SECRET?.trim();
     if (!secret) return fail('Privy unavailable', 503);
     const result = await fetch(
@@ -204,6 +223,10 @@ async function run(req: Request) {
     )
       return fail('Select your own embedded wallet.', 403);
   }
+  if (input.action === 'replace')
+    return reply(
+      await replacePending(actor, input.address, input.id, input.raw as Hex),
+    );
   const defaults = {
     name: 'Agent Ugly',
     enabled: false,
@@ -279,6 +302,7 @@ async function run(req: Request) {
     return reply({
       tokens,
       activity,
+      record: await recordFor(address, actor),
       draft: profile?.draft ?? null,
       alerts: {
         available: !!(await notificationOwner()),
@@ -314,7 +338,16 @@ async function run(req: Request) {
       plan.starts * 1000 > Date.now() + 30 * 86400000
     )
       return fail('Pick a future start within 30 days. Leave time to sign.');
-    verified = await inspectDrop(sepoliaClient(), input.address, plan);
+    const client = sepoliaClient();
+    const [info, scan] = await Promise.all([
+      inspectDrop(client, input.address, plan),
+      scout(client, input.address, plan.contract),
+    ]);
+    validateTerms(scan, plan);
+    verified =
+      scan.remaining === undefined
+        ? info
+        : { ...info, remaining: scan.remaining };
     if (input.action === 'preview') {
       const rows = await db().agentJob.findMany({
         where: { address, status: { in: liveStates } },
@@ -328,6 +361,7 @@ async function run(req: Request) {
         nonce,
         verified.codeHash as Hex,
         !!input.adaptive,
+        input.strategy,
       );
       return reply({
         ...result,
@@ -429,6 +463,8 @@ async function run(req: Request) {
         plan,
         starts,
         expires: new Date(expires(plan) * 1000),
+        checkpoint: checkpoint(starts.getTime()),
+        strategy: input.strategy ?? 'Manual',
         nextCheck: new Date(starts.getTime() - 5000),
         status: 'armed',
         note: 'Waiting for the signed window',
