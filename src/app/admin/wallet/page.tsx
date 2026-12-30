@@ -1,10 +1,14 @@
 import { notFound } from 'next/navigation';
-import { adminActor } from '@/server/admin';
+import Unlock from './unlock';
+import { adminActor, adminLoginCandidate } from '@/server/admin';
 import Wallet from './loader';
 import styles from './wallet.module.css';
 
 export default async function Page() {
-  if (!(await adminActor())?.startsWith('collector:')) notFound();
+  if (!(await adminActor())?.startsWith('collector:')) {
+    if (await adminLoginCandidate()) return <Unlock />;
+    notFound();
+  }
   const appId = process.env.PRIVY_APP_ID?.trim();
   return (
     <main className={styles.shell}>

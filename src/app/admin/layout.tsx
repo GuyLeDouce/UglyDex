@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic';
 import { notFound } from 'next/navigation';
-import { adminActor } from '@/server/admin';
+import Unlock from './wallet/unlock';
+import { adminActor, adminLoginCandidate } from '@/server/admin';
 import type { Metadata } from 'next';
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default async function Layout({
@@ -8,6 +9,9 @@ export default async function Layout({
 }: {
   children: React.ReactNode;
 }) {
-  if (!(await adminActor())) notFound();
+  if (!(await adminActor())) {
+    if (await adminLoginCandidate()) return <Unlock />;
+    notFound();
+  }
   return children;
 }
