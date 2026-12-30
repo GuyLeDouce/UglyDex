@@ -1,4 +1,6 @@
 import 'server-only';
+import { formatEther } from 'viem';
+import { planFields, isProof } from '@/domain/agent';
 import { sendNotice } from './agent-channel';
 import { db } from './db';
 import { currentSession, authHash } from './auth';
@@ -56,22 +58,76 @@ export async function missionNotices() {
         },
         orderBy: { updatedAt: 'desc' },
         take: 20,
-        select: { id: true, noticeState: true, status: true, starts: true },
+        select: {
+          plan: true,
+          watch: true,
+          note: true,
+          gasWei: true,
+          strategy: true,
+          releasedAt: true,
+          id: true,
+          noticeState: true,
+          status: true,
+          starts: true,
+        },
       });
       for (const j of jobs) {
-        if (j.noticeState === j.status) continue;
+        const warning =
+          j.status === 'armed'
+            ? /Gas above|Simulation or network/.test(j.note)
+              ? j.note
+              : j.watch &&
+                  /gas above|low supply|insufficient|failed|unavailable|exceeds/i.test(
+                    j.watch,
+                  )
+                ? j.watch
+                : null
+            : null;
+        const event = warning ? 'watch:' + warning : j.status;
+        if (j.noticeState === event) continue;
         // Claim without changing the worker's optimistic updatedAt lock.
         const count = await db()
-          .$executeRaw`UPDATE "AgentJob" SET "noticeState"=${j.status} WHERE "id"=${j.id} AND "status"=${j.status} AND "noticeState" IS DISTINCT FROM ${j.status} AND EXISTS (SELECT 1 FROM "AgentProfile" WHERE "address"=${p.address} AND "alertDiscord"=${id} AND "alertSince"=${p.alertSince})`;
+          .$executeRaw`UPDATE "AgentJob" SET "noticeState"=${event} WHERE "id"=${j.id} AND "status"=${j.status} AND "noticeState" IS DISTINCT FROM ${event} AND EXISTS (SELECT 1 FROM "AgentProfile" WHERE "address"=${p.address} AND "alertDiscord"=${id} AND "alertSince"=${p.alertSince})`;
         if (!count) continue;
         let alertNote;
         try {
+          const plan = planFields.parse(j.plan);
+          const title = warning
+            ? '⚠ Watch alert · ' + warning
+            : j.status === 'armed'
+              ? '👁 ARMED · Eyes on the drop.'
+              : j.status === 'minted'
+                ? '🟢 MINTED · Another one secured.'
+                : j.status.toUpperCase() + ' · ' + j.note;
           const sent = await sendNotice(
             id,
-            j.status.toUpperCase() +
-              ' · Mission start <t:' +
-              Math.floor(j.starts.getTime() / 1000) +
-              ':f>',
+            [
+              title,
+              (isProof(plan.method)
+                ? 'WL'
+                : plan.method === 'public'
+                  ? 'Standard'
+                  : 'Field test') +
+                ' × ' +
+                plan.quantity +
+                ' · ' +
+                plan.price +
+                ' test ETH each · ' +
+                (j.strategy ?? 'Manual'),
+              'Mission start <t:' +
+                Math.floor(j.starts.getTime() / 1000) +
+                ':F>',
+              j.releasedAt
+                ? 'Released after ' +
+                  (j.releasedAt.getTime() - j.starts.getTime()) +
+                  ' ms'
+                : '',
+              j.gasWei
+                ? 'Gas ' + formatEther(BigInt(j.gasWei)) + ' test ETH'
+                : '',
+            ]
+              .filter(Boolean)
+              .join('\n'),
           );
           alertNote = 'Delivered · ' + j.status + ' · ' + sent.link;
         } catch {

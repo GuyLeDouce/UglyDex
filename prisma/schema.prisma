@@ -1590,6 +1590,12 @@ model AgentProfile {
 }
 
 model AgentJob {
+  @@index([checkpoint])
+  gasWei String?
+  priorHash String?
+  checkpoint DateTime?
+  watch String?
+  strategy String?
   noticeState String?
   releasedAt DateTime?
   id String @id

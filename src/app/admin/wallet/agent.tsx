@@ -13,7 +13,14 @@ import {
 } from '@privy-io/react-auth';
 import { usePathname } from 'next/navigation';
 import { Insignia, MissionBoard, Brief } from './missions';
-import { parseDrop, type Scan } from '@/domain/mission';
+import {
+  bump,
+  modes,
+  type Mode,
+  risk,
+  parseDrop,
+  type Scan,
+} from '@/domain/mission';
 import { parseGwei, formatEther, getAddress, keccak256, type Hex } from 'viem';
 import { squigArtwork } from '@/domain/assets';
 import { Artwork } from '@/components/artwork';
@@ -97,7 +104,8 @@ export function Agent({
   const { signTransaction } = useSignTransaction();
   const path = usePathname();
   const [scan, report] = useState<Scan>();
-  const [adaptive, auto] = useState(false);
+  const [adaptive, auto] = useState(true);
+  const [mode, setMode] = useState<Mode>('Watcher');
   const [sim, simulation] = useState<{ key: string; note: string }>();
   const [tab, show] = useState<Tab>(
     path === '/admin/agent' ? 'Missions' : 'Wallet',
@@ -294,7 +302,7 @@ export function Agent({
     const starts = Math.max(
       blank().starts,
       tail ? expires(tail.plan) : 0,
-      result.opens ?? 0,
+      (isProof(method) ? result.wlStart : undefined) ?? result.opens ?? 0,
     );
     fill({
       ...form,
@@ -302,14 +310,20 @@ export function Agent({
       method,
       starts: Math.ceil(starts / 60) * 60,
       proof: isProof(method) ? (result.proof ?? []) : undefined,
-      price: result.price ?? '',
+      price:
+        (isProof(method) ? result.wlPrice : undefined) ?? result.price ?? '',
     });
     return 'Scan complete. Check the suggested terms before signing.';
   }
   async function arm(onlyTest = false) {
     const draft = readForm();
     checkCost(draft, current!.ceiling);
-    const preview = await api('preview', { draft, adaptive });
+    const strategy = adaptive ? mode : undefined;
+    const fresh: Scan = await api('scan', { contract: draft.contract });
+    report(fresh);
+    if (scan?.contract === draft.contract && fresh.codeHash !== scan.codeHash)
+      throw Error('Contract changed. Review the new scan.');
+    const preview = await api('preview', { draft, adaptive, strategy });
     const { remaining, baseNonce, gas, block, shifted } = preview;
     const plan = planFields.parse(preview.plan);
     const { nonce, codeHash } = plan;
@@ -321,9 +335,9 @@ export function Agent({
     )
       throw Error('Order changed during simulation.');
     if (
-      scan?.contract === draft.contract &&
+      fresh.contract === draft.contract &&
       codeHash &&
-      scan.codeHash !== codeHash
+      fresh.codeHash !== codeHash
     )
       throw Error('Bytecode changed. Scan again.');
     checkCost(plan, current!.ceiling);
@@ -342,7 +356,7 @@ export function Agent({
       ' gwei · max ' +
       formatEther(costs(plan).total) +
       ' ETH';
-    simulation({ key: JSON.stringify([form, adaptive]), note });
+    simulation({ key: JSON.stringify([form, adaptive, mode]), note });
     if (onlyTest) return 'Simulation complete. No signature requested.';
     const tx = exactMint(plan, address);
     const { reader } = await connect(wallet);
@@ -360,6 +374,8 @@ export function Agent({
       !window.confirm(
         [
           'Authorize one offline Sepolia mint?',
+          (strategy ?? 'Manual') + ' · ' + risk(fresh),
+          ...fresh.warnings,
           note,
           'Contract: ' + tx.to,
           'To your wallet: ' + address,
@@ -412,7 +428,7 @@ export function Agent({
       },
       { address, uiOptions: { showWalletUIs: true } },
     );
-    await api('arm', { plan, raw: signature });
+    await api('arm', { plan, raw: signature, strategy });
     show('Activity');
     return 'Armed. You can close UglyDex. Avoid sending from this wallet until the order settles.';
   }
@@ -430,6 +446,44 @@ export function Agent({
     fill(asDraft(j.plan));
     show('Schedule');
     return 'Cancelled and removed from the queue. Review changes and sign again to reschedule.';
+  }
+  async function speedUp(j: Activity) {
+    const raised = planFields.parse(bump(j.plan));
+    checkCost(raised, current!.ceiling);
+    const tx = exactMint(raised, address);
+    if (
+      !window.confirm(
+        [
+          'Replace one pending Sepolia mint?',
+          'Same contract ' + tx.to + ' · nonce ' + tx.nonce,
+          methods[raised.method ?? 'field'] + ' × ' + raised.quantity,
+          'To ' + address + ' · ' + formatEther(tx.value) + ' test ETH',
+          '25% fee bump rounded up. New maximum ' +
+            formatEther(costs(raised).total) +
+            ' test ETH including gas.',
+          'Either version may settle. External signatures do not expire on chain.',
+        ].join('\n'),
+      )
+    )
+      return 'No change.';
+    const { signature } = await signTransaction(
+      {
+        to: tx.to,
+        data: tx.data,
+        gasLimit: tx.gas,
+        value: tx.value,
+        chainId: 11155111,
+        type: 2,
+        maxFeePerGas: tx.maxFeePerGas,
+        maxPriorityFeePerGas: tx.maxPriorityFeePerGas,
+        nonce: tx.nonce,
+      },
+      { address, uiOptions: { showWalletUIs: true } },
+    );
+    const result = await api('replace', { id: j.id, raw: signature });
+    return result.ok
+      ? 'Replacement submitted. Watching both hashes.'
+      : 'Submission uncertain. Watching both hashes.';
   }
   async function invalidate(j: Activity) {
     const { reader, writer } = await connect(wallet);
@@ -784,11 +838,15 @@ export function Agent({
                   ...form,
                   method,
                   price:
-                    method === 'field'
-                      ? '0.0001'
-                      : externalMint
-                        ? form.price
-                        : '0',
+                    scan?.contract === form.contract
+                      ? ((isProof(method) ? scan.wlPrice : undefined) ??
+                        scan.price ??
+                        '')
+                      : method === 'field'
+                        ? '0.0001'
+                        : externalMint
+                          ? form.price
+                          : '0',
                   proof: isProof(method)
                     ? (form.proof ??
                       (scan?.contract === form.contract
@@ -977,10 +1035,33 @@ export function Agent({
             />{' '}
             Adaptive gas
           </label>
+          {adaptive && (
+            <label>
+              Execution strategy
+              <select
+                value={mode}
+                onChange={(e) => setMode(e.target.value as Mode)}
+              >
+                {modes.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <p>
-            Quote twice the current base fee plus a network tip up to 0.001
-            gwei, within your cap. Fees lock at signature. The agent waits if
-            gas rises above the signed limit.
+            {adaptive
+              ? {
+                  'Cheap & Ugly':
+                    'Current base fee plus half the suggested tip. May miss a busy drop.',
+                  Watcher: 'Twice the base fee plus the network tip.',
+                  'Ugly Rush':
+                    'Three times the base fee plus double the network tip.',
+                  'Full Send':
+                    'Uses your entire gas price cap with up to 0.001 gwei priority.',
+                }[mode] +
+                ' All quotes respect your cap and the 0.001 gwei tip limit.'
+              : 'Manual fee ceiling.'}{' '}
+            Fees lock at signature. Any speed-up needs separate approval.
           </p>
           <button
             disabled={disabled}
@@ -989,7 +1070,7 @@ export function Agent({
           >
             Simulate mint
           </button>
-          {sim?.key === JSON.stringify([form, adaptive]) && (
+          {sim?.key === JSON.stringify([form, adaptive, mode]) && (
             <p role="status">{sim.note}</p>
           )}
           {!current?.enabled && (
@@ -1066,6 +1147,25 @@ export function Agent({
                   Transaction ↗
                 </a>
               )}
+              {j.priorHash && (
+                <a href={explorer + 'tx/' + j.priorHash}>
+                  Alternate transaction ↗
+                </a>
+              )}
+              {j.gasWei && (
+                <p>Gas paid {formatEther(BigInt(j.gasWei))} test ETH</p>
+              )}
+              {j.status === 'pending' &&
+                !j.priorHash &&
+                current?.enabled &&
+                expires(j.plan) * 1000 > now && (
+                  <button
+                    disabled={disabled}
+                    onClick={() => run(() => speedUp(j))}
+                  >
+                    Review speed-up · +25%
+                  </button>
+                )}
               {j.status === 'armed' && j.id === tail?.id && (
                 <button disabled={busy} onClick={() => run(() => cancel(j))}>
                   Cancel &amp; edit

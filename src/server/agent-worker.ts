@@ -1,4 +1,7 @@
 import 'server-only';
+import { reconcileFees } from './agent-record';
+import { patrol } from './agent-watch';
+import { scout, validateTerms } from './agent-scout';
 import { missionNotices } from './agent-notices';
 import {
   getAddress,
@@ -31,11 +34,13 @@ async function transition(
   status: string,
   note: string,
   delay = 0,
+  settlement?: { gasWei: string; txHash: string; priorHash: string | null },
 ) {
   const active = liveStates.includes(status);
   return db().agentJob.updateMany({
     where: { id: j.id, status: j.status, updatedAt: j.updatedAt },
     data: {
+      ...settlement,
       status,
       note,
       nextCheck: later(delay),
@@ -44,11 +49,21 @@ async function transition(
   });
 }
 async function receipt(j: AgentJob, c: NodeClient) {
-  const r = await c.request({
+  let r = await c.request({
     method: 'eth_getTransactionReceipt',
     params: [j.txHash as Hash],
   });
+  if (!r && j.priorHash)
+    r = await c.request({
+      method: 'eth_getTransactionReceipt',
+      params: [j.priorHash as Hash],
+    });
   if (!r) return false;
+  const settlement = {
+    gasWei: (BigInt(r.gasUsed) * BigInt(r.effectiveGasPrice)).toString(),
+    txHash: r.transactionHash,
+    priorHash: r.transactionHash === j.txHash ? j.priorHash : j.txHash,
+  };
   const p = planFields.parse(j.plan);
   const count = r.logs.filter((l) => {
     if (l.address.toLowerCase() !== p.contract.toLowerCase()) return false;
@@ -69,18 +84,24 @@ async function receipt(j: AgentJob, c: NodeClient) {
       j,
       'reverted',
       'Reverted on Sepolia. Gas may have been charged.',
+      0,
+      settlement,
     );
   else if (count !== p.quantity)
     await transition(
       j,
       'review',
       'Receipt received. Verify the transfer logs.',
+      0,
+      settlement,
     );
   else
     await transition(
       j,
       'minted',
       count + ' minted · block ' + Number(r.blockNumber),
+      0,
+      settlement,
     );
   return true;
 }
@@ -143,13 +164,16 @@ export async function processJob(j: AgentJob, c: NodeClient) {
   }
   try {
     const tx = exactMint(p, address);
-    const [{ nonce }, block, simulated] = await Promise.all([
+    const [{ nonce }, block, simulated, scan] = await Promise.all([
       inspectDrop(c, address, p),
       c.getBlock({ blockTag: 'latest' }),
       external(p)
         ? c.estimateGas({ account: address, ...tx }).catch(() => null)
         : 0n,
+      scout(c, address, p.contract),
     ]);
+    validateTerms(scan, p);
+    if (Number(block.timestamp) < now() - 90) throw Error('Stale node');
     if (nonce !== p.nonce) {
       if (!(await receipt(j, c)))
         await transition(
@@ -321,6 +345,14 @@ export function startAgent() {
     void tick().catch(() => console.error('AGENT_SCHEDULER_UNAVAILABLE'));
   }, 1500);
   g.uglyAgentTimer.unref();
+  setInterval(() => {
+    void reconcileFees().catch(() =>
+      console.error('AGENT_RECEIPTS_UNAVAILABLE'),
+    );
+  }, 120000).unref();
+  setInterval(() => {
+    void patrol().catch(() => console.error('AGENT_WATCH_FAILED'));
+  }, 3000).unref();
   if (process.env.AGENT_DISCORD_BOT_TOKEN)
     setInterval(() => {
       void missionNotices().catch(() => console.error('AGENT_ALERT_FAILED'));

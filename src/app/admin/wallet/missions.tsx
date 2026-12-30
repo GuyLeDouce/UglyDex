@@ -7,7 +7,7 @@ import {
   type Overview,
   type Profile,
 } from '@/domain/agent';
-import { type Scan } from '@/domain/mission';
+import { risk, type Scan } from '@/domain/mission';
 import s from './wallet.module.css';
 
 export function Insignia({ patch }: { patch: Profile['patch'] }) {
@@ -73,6 +73,8 @@ export function MissionBoard({
     ) / timed.length;
   const held = queue.reduce((n, j) => n + costs(j.plan).total, 0n);
   const last = wins[0];
+  const r = state.record;
+  const settled = r ? r.wins + r.failed : 0;
   return (
     <>
       <div className={s.numbers}>
@@ -86,15 +88,25 @@ export function MissionBoard({
         </div>
         <div>
           <small>NFTs minted</small>
-          <strong>{wins.reduce((n, j) => n + j.plan.quantity, 0)}</strong>
+          <strong>
+            {r?.minted ?? wins.reduce((n, j) => n + j.plan.quantity, 0)}
+          </strong>
         </div>
         <div>
           <small>Avg. release</small>
-          <strong>{timed.length ? Math.round(avg) + ' ms' : '—'}</strong>
+          <strong>
+            {r?.average != null
+              ? r.average + ' ms'
+              : timed.length
+                ? Math.round(avg) + ' ms'
+                : '—'}
+          </strong>
         </div>
       </div>
       <p className={s.legend}>
-        Mint and release stats cover the last {recent.length} closed orders.
+        {r
+          ? 'Lifetime figures for this Sepolia wallet.'
+          : 'Recent completed orders.'}
         Reserved ETH is a spending estimate, not a wallet lock.
       </p>
       <section className={s.operation}>
@@ -114,6 +126,11 @@ export function MissionBoard({
               <small>
                 0{i + 1}　/　{j.status.toUpperCase()}
               </small>
+              <p>
+                {j.strategy ?? 'Manual'} · {j.watch ?? 'Monitoring'}{' '}
+                {j.checkpoint &&
+                  ' · Next check ' + new Date(j.checkpoint).toLocaleString()}
+              </p>
               <h3>{methods[j.plan.method ?? 'field']}</h3>
               <strong>
                 {seconds
@@ -145,6 +162,54 @@ export function MissionBoard({
           Mission log →
         </button>
       </section>
+      {r && (
+        <section className={s.operation}>
+          <small>02　/　FLIGHT RECORD · SEPOLIA</small>
+          <h2>
+            {settled
+              ? Math.round((100 * r.wins) / settled) + '% success'
+              : 'No settled missions'}
+          </h2>
+          <div className={s.numbers}>
+            <div>
+              <small>Successful</small>
+              <strong>{r.wins}</strong>
+            </div>
+            <div>
+              <small>Failed</small>
+              <strong>{r.failed}</strong>
+            </div>
+            <div>
+              <small>Fastest release</small>
+              <strong>{r.fastest === null ? '—' : r.fastest + ' ms'}</strong>
+            </div>
+            <div>
+              <small>Recorded gas · ETH</small>
+              <strong>{r.gas}</strong>
+            </div>
+          </div>
+          <p>
+            Excludes {r.cancelled} cancellations and unresolved orders from
+            success rate.{' '}
+            {r.missing > 0 && r.missing + ' submissions without recorded gas.'}
+          </p>
+          <p>
+            {r.wins > 0 ? '★ First catch' : '☆ First catch'}　
+            {r.minted >= 5 ? '★ Five secured' : '☆ Five secured'}　
+            {r.fastest !== null && r.fastest < 250
+              ? '★ Under 250 ms'
+              : '☆ Under 250 ms'}
+          </p>
+          {r.reasons.length > 0 && (
+            <details>
+              <summary>Failures and items to review</summary>
+              {r.reasons.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </details>
+          )}
+        </section>
+      )}
       {last && (
         <article className={s.order}>
           <small>LAST SUCCESS　/　SEPOLIA</small>
@@ -172,6 +237,34 @@ export function Brief({ scan }: { scan: Scan }) {
     <article className={s.order}>
       <small>DROP REPORT　/　{scan.source}</small>
       <h3>{scan.name}</h3>
+      <strong className={risk(scan) === 'Low risk' ? undefined : s.warning}>
+        {risk(scan)} · {scan.platform}
+      </strong>
+      <p>
+        {scan.methods.includes('public') ? 'Public method detected · ' : ''}
+        {scan.root ? 'Allowlist · ' : ''}
+        {scan.guaranteed ? 'Contract reports guaranteed access · ' : ''}
+        {scan.eligible === false
+          ? 'Not listed'
+          : scan.eligible || scan.proof || scan.creator
+            ? 'Wallet check passed'
+            : 'Eligibility unknown'}
+      </p>
+      {scan.mintedByWallet !== undefined && (
+        <p>Minted by wallet {scan.mintedByWallet}</p>
+      )}
+      {scan.root && (
+        <p>
+          WL price {scan.wlPrice ?? 'unreported'} · Opens{' '}
+          {scan.wlStart
+            ? new Date(scan.wlStart * 1000).toLocaleString()
+            : 'unknown'}{' '}
+          · Closes{' '}
+          {scan.wlEnd
+            ? new Date(scan.wlEnd * 1000).toLocaleString()
+            : 'unknown'}
+        </p>
+      )}
       <a
         href={'https://sepolia.etherscan.io/address/' + scan.contract + '#code'}
         target="_blank"

@@ -4,6 +4,7 @@ import {
   encodeAbiParameters,
   concatHex,
   formatEther,
+  parseEther,
   formatGwei,
   keccak256,
   numberToHex,
@@ -23,7 +24,7 @@ import {
   type Draft,
   type Plan,
 } from '@/domain/agent';
-import { gasQuote, type Method, type Scan } from '@/domain/mission';
+import { gasQuote, type Mode, type Method, type Scan } from '@/domain/mission';
 import { delegates, RuleError, type NodeClient } from './agent-chain';
 
 const queueHash =
@@ -79,31 +80,71 @@ export async function scout(
       } catch {}
     }
   }
-  const [nft, name, root, creator, price, start, end, max, used, limit] =
-    await Promise.all([
-      c
-        .readContract({
-          ...target,
-          functionName: 'supportsInterface',
-          args: ['0x80ac58cd'],
-        })
-        .catch(() => false),
-      c.readContract({ ...target, functionName: 'name' }).catch(() => null),
-      choices.some(isProof)
-        ? c
-            .readContract({ ...target, functionName: 'merkleRoot' })
-            .catch(() => undefined)
-        : undefined,
-      field || queue
-        ? c.readContract({ ...target, functionName: 'creator' })
-        : undefined,
-      first(['PRICE', 'mintPrice', 'price', 'cost']),
-      first(['opens', 'saleStart', 'mintStart', 'startTime']),
-      first(['closes', 'saleEnd', 'mintEnd', 'endTime']),
-      first(['SUPPLY', 'MAX_SUPPLY', 'maxSupply']),
-      first(['minted', 'totalMinted', 'totalSupply']),
-      first(['maxPerWallet', 'maxMintPerWallet']),
-    ]);
+  async function walletRead(keys: string[]) {
+    for (const key of keys) {
+      const sig = key + '(address)';
+      if (!has(sig)) continue;
+      try {
+        const { data } = await c.call({
+          to: contract,
+          account: wallet,
+          gas: 180000n,
+          data: concatHex([
+            toFunctionSelector(sig),
+            encodeAbiParameters([{ type: 'address' }], [wallet]),
+          ]),
+        });
+        if (data?.length === 66) return BigInt(data);
+      } catch {}
+    }
+  }
+  const [
+    nft,
+    name,
+    root,
+    creator,
+    price,
+    start,
+    end,
+    max,
+    used,
+    limit,
+    guaranteed,
+    eligible,
+    walletUsed,
+    wlPrice,
+    wlStart,
+    wlEnd,
+  ] = await Promise.all([
+    c
+      .readContract({
+        ...target,
+        functionName: 'supportsInterface',
+        args: ['0x80ac58cd'],
+      })
+      .catch(() => false),
+    c.readContract({ ...target, functionName: 'name' }).catch(() => null),
+    choices.some(isProof)
+      ? c
+          .readContract({ ...target, functionName: 'merkleRoot' })
+          .catch(() => undefined)
+      : undefined,
+    field || queue
+      ? c.readContract({ ...target, functionName: 'creator' })
+      : undefined,
+    first(['PRICE', 'mintPrice', 'price', 'cost']),
+    first(['opens', 'saleStart', 'mintStart', 'startTime']),
+    first(['closes', 'saleEnd', 'mintEnd', 'endTime']),
+    first(['SUPPLY', 'MAX_SUPPLY', 'maxSupply']),
+    first(['minted', 'totalMinted', 'totalSupply']),
+    first(['maxPerWallet', 'maxMintPerWallet', 'walletLimit']),
+    walletRead(['isGuaranteed', 'hasGuaranteedMint']),
+    walletRead(['isAllowlisted', 'isWhitelisted']),
+    walletRead(['mintedBy', 'numberMinted', 'walletMints']),
+    first(['allowlistPrice', 'whitelistPrice', 'presalePrice']),
+    first(['allowlistStart', 'presaleStart']),
+    first(['allowlistEnd', 'presaleEnd']),
+  ]);
   if (!nft) throw new RuleError('ERC-721 support could not be verified.');
   const supported = choices.filter((k) => !isProof(k) || root);
   if (!supported.length)
@@ -154,6 +195,22 @@ export async function scout(
         .trim()
         .slice(0, 52) || 'Unnamed drop',
     methods: supported,
+    platform: field
+      ? 'Ugly Labs Field Test'
+      : queue
+        ? 'Ugly Labs Queue Test'
+        : has('getAllowedSeaDrop()')
+          ? 'SeaDrop selector · direct methods only'
+          : has('explicitOwnershipOf(uint256)')
+            ? 'ERC721A-like · unverified'
+            : 'Direct ERC-721',
+    guaranteed:
+      guaranteed === 1n ? true : guaranteed === 0n ? false : undefined,
+    eligible: eligible === 1n ? true : eligible === 0n ? false : undefined,
+    mintedByWallet: safe(walletUsed),
+    wlPrice: wlPrice === undefined ? undefined : formatEther(wlPrice),
+    wlStart: stamp(wlStart),
+    wlEnd: stamp(wlEnd),
     warnings,
     root,
     price: queue ? '0' : price !== undefined ? formatEther(price) : undefined,
@@ -204,6 +261,8 @@ export async function rehearse(
   nonce: number,
   codeHash: Hex,
   adaptive: boolean,
+  mode: Mode = 'Watcher',
+  armed?: Plan,
 ) {
   const [block, tip] = await Promise.all([
     c.getBlock(),
@@ -213,12 +272,12 @@ export async function rehearse(
   let quote;
   try {
     quote = adaptive
-      ? gasQuote(base, tip, draft.fee)
+      ? gasQuote(base, tip, draft.fee, mode)
       : { fee: draft.fee, tip: undefined };
   } catch {
     throw new RuleError('Gas exceeds the selected cap. Wait or adjust it.');
   }
-  const plan: Plan = {
+  const plan: Plan = armed ?? {
     ...draft,
     ...quote,
     id: crypto.randomUUID(),
@@ -276,4 +335,23 @@ export async function rehearse(
       'Simulation failed. Check sale opening, price, proof, wallet limits and supply. Nothing was signed.',
     );
   }
+}
+
+export function validateTerms(s: Scan, p: Draft) {
+  const wl = isProof(p.method);
+  const price = wl ? (s.wlPrice ?? s.price) : s.price;
+  const start = wl ? (s.wlStart ?? s.opens) : s.opens;
+  const end = wl ? (s.wlEnd ?? s.closes) : s.closes;
+  if (price !== undefined && parseEther(price) !== parseEther(p.price))
+    throw new RuleError(
+      'Mint price changed or mismatched. Scan and sign again.',
+    );
+  if (s.remaining !== undefined && s.remaining < p.quantity)
+    throw new RuleError('Sold out or insufficient remaining supply.');
+  if (s.limit !== undefined && (s.mintedByWallet ?? 0) + p.quantity > s.limit)
+    throw new RuleError('Wallet limit exceeded.');
+  if (wl && s.eligible === false)
+    throw new RuleError('Allowlist eligibility changed.');
+  if ((start && p.starts < start) || (end && p.starts + p.minutes * 60 > end))
+    throw new RuleError('Sale window mismatch. Review and sign again.');
 }
