@@ -5,17 +5,13 @@ import {
   useWallets,
   type ConnectedWallet,
 } from '@privy-io/react-auth';
-import { useEffect, useState, useRef } from 'react';
-import {
-  createPublicClient,
-  createWalletClient,
-  custom,
-  formatEther,
-  getAddress,
-  stringToHex,
-} from 'viem';
+import { Agent } from './agent';
+import { connect } from './connection';
+import styles from './wallet.module.css';
+import { useCallback, useEffect, useState, useRef } from 'react';
+import { formatEther, getAddress, stringToHex } from 'viem';
 import { sepolia } from 'viem/chains';
-import { checkBudget, testDeployment, testWallet } from './sepolia-check';
+
 import { transfer, type NFT } from './transfer';
 
 export default function Panel({ appId }: { appId: string }) {
@@ -71,8 +67,8 @@ function Account() {
     );
   return (
     <>
-      <section>
-        {user?.email?.address}{' '}
+      <section className={styles.session}>
+        <span>{user?.email?.address}</span>{' '}
         <button onClick={() => logout()}>Lock Privy</button>
         {wallet ? (
           <button
@@ -159,14 +155,6 @@ function Account() {
     </>
   );
 }
-async function connect(wallet: ConnectedWallet) {
-  await wallet.switchChain(sepolia.id);
-  const provider = await wallet.getEthereumProvider();
-  const config = { chain: sepolia, transport: custom(provider) };
-  const reader = createPublicClient(config);
-  if ((await reader.getChainId()) !== sepolia.id) throw Error('Wrong network.');
-  return { reader, writer: createWalletClient(config) };
-}
 function Dashboard({ wallet }: { wallet: ConnectedWallet }) {
   const address = getAddress(wallet.address);
   const [balance, setBalance] = useState('…'),
@@ -218,10 +206,11 @@ function Dashboard({ wallet }: { wallet: ConnectedWallet }) {
       active = false;
     };
   }, [address, page, refresh]);
-  function reload() {
+  const [reserved, setReserved] = useState(false);
+  const reload = useCallback(() => {
     setPage('');
     setRefresh((v) => v + 1);
-  }
+  }, []);
   function choose(token?: NFT) {
     setNft(token);
     setAmount(token ? '1' : '');
@@ -304,85 +293,17 @@ function Dashboard({ wallet }: { wallet: ConnectedWallet }) {
       setBusy(false);
     }
   }
-  const [minted, setMinted] = useState(false);
-  async function mintCheck() {
-    if (lock.current || minted) return;
-    lock.current = true;
-    setBusy(true);
-    setStatus('Estimating Sepolia deployment gas…');
-    try {
-      await check();
-      const { reader, writer } = await connect(wallet);
-      const tx = testDeployment(
-        address,
-        await reader.getChainId(),
-        await reader.getTransactionCount({ address, blockTag: 'pending' }),
-      );
-      const gas = await reader.estimateGas({ ...tx, account: address });
-      const fees = await reader.estimateFeesPerGas();
-      const { limit, maximum } = checkBudget(
-        gas,
-        fees.maxFeePerGas,
-        await reader.getBalance({ address }),
-      );
-      if (
-        !window.confirm(
-          [
-            'Ethereum Sepolia · Deploy test NFTs',
-            'Mint to ' + address,
-            '1 ERC-721 and 3 copies of ERC-1155 #1',
-            'Value: 0 ETH. No token approvals.',
-            'Maximum gas cost: ' + formatEther(maximum) + ' Sepolia ETH',
-            'Continue to Privy for signing?',
-          ].join('\n'),
-        )
-      ) {
-        setStatus('Test cancelled.');
-        return;
-      }
-      await check();
-      testDeployment(
-        address,
-        await reader.getChainId(),
-        await reader.getTransactionCount({ address, blockTag: 'pending' }),
-      );
-      setStatus('Review the deployment in Privy…');
-      const hash = await writer.sendTransaction({
-        ...tx,
-        account: address,
-        chain: sepolia,
-        gas: limit,
-        ...fees,
-      });
-      setHash(hash);
-      setMinted(true);
-      setStatus('Submitted. Waiting for Sepolia…');
-      const receipt = await reader.waitForTransactionReceipt({
-        hash,
-        timeout: 120000,
-      });
-      setStatus(
-        receipt.status === 'success'
-          ? 'Test NFTs minted. Refresh once indexing completes.'
-          : 'Deployment reverted. Check history.',
-      );
-      reload();
-    } catch (e) {
-      setStatus(
-        e instanceof Error && e.constructor === Error
-          ? e.message
-          : 'Deployment unconfirmed. Check history before retrying.',
-      );
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
-  }
   const explorer = 'https://sepolia.etherscan.io/';
   return (
-    <>
-      <section>
-        <small>AVAILABLE ON SEPOLIA</small>
+    <Agent
+      wallet={wallet}
+      balance={balance}
+      refresh={reload}
+      manualBusy={busy}
+      blockSend={setReserved}
+    >
+      <section className={styles.receive}>
+        <small>RECEIVE · SEPOLIA</small>
         <h2>{balance}</h2>
         <p>Receive test ETH and NFTs at this address</p>
         <code>{address}</code>
@@ -435,23 +356,15 @@ function Dashboard({ wallet }: { wallet: ConnectedWallet }) {
             />
           </label>
         )}
-        <button disabled={busy || !to || !amount} onClick={send}>
+        <button disabled={reserved || busy || !to || !amount} onClick={send}>
           Review transfer
         </button>
-        {testWallet(address) &&
-          !minted &&
-          window.location.hash === '#sepolia-test' && (
-            <aside>
-              <h2>Sepolia NFT check</h2>
-              <p>
-                Deploy two test contracts. Mint one original and three editions
-                to this wallet. Gas only.
-              </p>
-              <button disabled={busy} onClick={mintCheck}>
-                Review test mint
-              </button>
-            </aside>
-          )}
+        {reserved && (
+          <p>
+            Manual transfers are paused while the agent is busy or has an active
+            order.
+          </p>
+        )}
         <p role="status">{status}</p>
         {hash && (
           <a target="_blank" rel="noreferrer" href={explorer + 'tx/' + hash}>
@@ -460,11 +373,18 @@ function Dashboard({ wallet }: { wallet: ConnectedWallet }) {
         )}
       </section>
       <section>
-        <h2>NFTs</h2>
+        <small>COLLECTION　/　SEPOLIA</small>
+        <h2>My NFTs</h2>
         <p>{gallery}</p>
-        <div>
+        <div className={styles.inventory}>
           {items.map((item) => (
             <article key={item.contract + ':' + item.id}>
+              {!item.image && (
+                <div className={styles.fallback}>
+                  {item.type === 'ERC721' ? '1/1' : '×' + item.balance}
+                  <small>{item.type}</small>
+                </div>
+              )}
               {item.image && (
                 <figure
                   style={{
@@ -496,6 +416,6 @@ function Dashboard({ wallet }: { wallet: ConnectedWallet }) {
         </div>
         {next && <button onClick={() => setPage(next)}>Load more</button>}
       </section>
-    </>
+    </Agent>
   );
 }

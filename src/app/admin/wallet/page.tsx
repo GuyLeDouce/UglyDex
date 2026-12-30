@@ -11,10 +11,12 @@ export default async function Page() {
   }
   const appId = process.env.PRIVY_APP_ID?.trim();
   return (
-    <main className={styles.shell}>
-      <small>UGLY LABS　/　OWNER PREVIEW</small>
-      <h1>Ugly Wallet</h1>
-      <p>Ethereum Sepolia · Test assets only · Manual signing</p>
+    <div className={styles.shell}>
+      <small>UGLY LABS　/　OWNER ONLY　·　SEPOLIA</small>
+      <h1>
+        Ugly <span>Agent</span>
+      </h1>
+      <p>Ugly Wallet　/　Test assets only</p>
       {appId && !process.env.PRIVY_APP_SECRET && (
         <p>Wallet creation locked. Server configuration pending.</p>
       )}
@@ -33,6 +35,6 @@ export default async function Page() {
       {!process.env.WALLET_ALCHEMY_KEY && (
         <p>Gallery offline. Set WALLET_ALCHEMY_KEY to load Sepolia NFTs.</p>
       )}
-    </main>
+    </div>
   );
 }

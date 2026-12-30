@@ -16,6 +16,9 @@ export async function register() {
       process.env.NODE_ENV === 'production' &&
       process.env.APP_ENV === 'production'
     ) {
+      void import('./server/agent-worker')
+        .then(({ startAgent }) => startAgent())
+        .catch(() => console.error('AGENT_START_FAILED'));
       // Keep optional snapshot work off the readiness path.
       void import('./server/recognition-snapshot')
         .then(({ scheduleRecognitionSnapshot }) =>
