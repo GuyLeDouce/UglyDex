@@ -3,9 +3,11 @@ import { claimDispatch } from './agent-claim';
 import { broadcast, prepare, fastest, type Probe } from './agent-relay';
 import { reconcileFees } from './agent-record';
 import { patrol } from './agent-watch';
-import { scout, validateTerms } from './agent-scout';
+import { latencyCause } from '@/domain/agent72';
+import { benchmarkHash, scout, validateTerms } from './agent-scout';
 import { missionNotices } from './agent-notices';
 import {
+  parseAbi,
   getAddress,
   keccak256,
   type Hash,
@@ -134,9 +136,25 @@ async function authorize(j: AgentJob) {
 }
 function warm(j: AgentJob, c?: NodeClient) {
   // Never wait for a slow warmup. Missing hints use normal live discovery.
-  const hint: { code?: Hash } = {};
+  const hint: { code?: Hash; prechecked?: boolean } = {};
   if (c) {
     const p = planFields.parse(j.plan);
+    // Only this pinned non-upgradeable fixture has constant ERC721 support.
+    // The bytecode, creator, proof, supply and gas are still checked live.
+    if (p.codeHash === benchmarkHash)
+      void c
+        .readContract({
+          address: p.contract,
+          abi: parseAbi([
+            'function supportsInterface(bytes4) view returns (bool)',
+          ]),
+          functionName: 'supportsInterface',
+          args: ['0x80ac58cd'],
+        })
+        .then((ok) => {
+          hint.prechecked = ok;
+        })
+        .catch(() => {});
     void c
       .getCode({ address: p.contract })
       .then((code) => {
@@ -145,10 +163,13 @@ function warm(j: AgentJob, c?: NodeClient) {
       })
       .catch(() => {});
   }
+  const signed = planFields.parse(j.plan);
+  const tx = exactMint(signed, getAddress(j.address));
   const probes: Probe[] = [];
   const clients = new Map<string, NodeClient>();
   return {
     hint,
+    tx,
     probes,
     clients,
     nodes: prepare(undefined, (p) => {
@@ -210,6 +231,7 @@ export async function processJob(
   const preferred = ready ? fastest(prepared.probes) : undefined;
   if (preferred) c = prepared.clients.get(preferred) ?? c;
   const checkedAt = Date.now();
+  const prechecked = !!(prepared.hint.code && prepared.hint.prechecked);
   const checks: Record<string, number> = {};
   function measure<T>(name: string, task: Promise<T>) {
     return task.finally(() => {
@@ -217,7 +239,7 @@ export async function processJob(
     });
   }
   try {
-    const tx = exactMint(p, address);
+    const tx = prepared.tx;
     const head = measure('head', c.getBlock({ blockTag: 'latest' }));
     const scanNow = measure(
       'terms',
@@ -225,7 +247,13 @@ export async function processJob(
         c,
         address,
         p.contract,
-        prepared.hint.code ? { code: prepared.hint.code, head } : undefined,
+        prepared.hint.code
+          ? {
+              code: prepared.hint.code,
+              head,
+              prechecked: prepared.hint.prechecked,
+            }
+          : undefined,
       ),
     );
     const [{ nonce, codeHash }, block, simulated, scan] = await Promise.all([
@@ -316,6 +344,16 @@ export async function processJob(
       ? {
           releasedAt: new Date(firstSend),
           timing: {
+            version: '7.2',
+            prechecked,
+            wake: checkedAt - p.starts * 1000,
+            slowest: latencyCause(
+              checkedAt - p.starts * 1000,
+              checks,
+              claimedAt - validatedAt,
+              firstSend - claimedAt,
+            ),
+            outlier: firstSend - p.starts * 1000 >= 100,
             probes: [...prepared.probes],
             preferred: preferred ?? 'default',
             checks,

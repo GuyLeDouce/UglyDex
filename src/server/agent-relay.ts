@@ -3,11 +3,32 @@ import { createPublicClient, http, keccak256, type Hex } from 'viem';
 import { sepolia } from 'viem/chains';
 import { rpcUrls } from './agent-chain';
 
-export type Probe = { host: string; ms: number; block: number; ok: boolean };
+export type Probe = {
+  host: string;
+  ms: number;
+  block: number;
+  score?: number;
+  ok: boolean;
+};
+// Process-local, bounded by configured hosts. Current health and height
+// always take precedence over historical latency.
+const history = new Map<string, { ms: number; at: number }>();
+export function sample(p: Probe, now = Date.now()) {
+  const old = history.get(p.host);
+  const value = p.ok ? p.ms : 4200;
+  const ms =
+    old && now - old.at < 1800000 ? old.ms * 0.65 + value * 0.35 : value;
+  history.set(p.host, { ms, at: now });
+  return { ...p, score: Math.round(ms) };
+}
 export function fastest(probes: Probe[]) {
   return probes
     .filter((p) => p.ok)
-    .sort((a, b) => b.block - a.block || a.ms - b.ms)[0]?.host;
+    .sort(
+      (a, b) =>
+        b.block - a.block ||
+        (a.score ?? a.ms) + a.ms - (b.score ?? b.ms) - b.ms,
+    )[0]?.host;
 }
 export type Relay = {
   host?: string;
@@ -65,12 +86,14 @@ export function prepare(nodes = relays(), report?: (p: Probe) => void) {
       return null;
     } finally {
       if (node.host)
-        report?.({
-          host: node.host,
-          ms: Math.round(performance.now() - start),
-          block: node.height?.() ?? 0,
-          ok,
-        });
+        report?.(
+          sample({
+            host: node.host,
+            ms: Math.round(performance.now() - start),
+            block: node.height?.() ?? 0,
+            ok,
+          }),
+        );
     }
   });
 }

@@ -92,7 +92,18 @@ export type Draft = z.infer<typeof draftFields>;
 export type Plan = z.infer<typeof planFields>;
 export type Profile = z.infer<typeof profileFields>;
 export type Timing = {
-  probes: { host: string; ms: number; block: number; ok: boolean }[];
+  version?: string;
+  prechecked?: boolean;
+  slowest?: string;
+  wake?: number;
+  outlier?: boolean;
+  probes: {
+    score?: number;
+    host: string;
+    ms: number;
+    block: number;
+    ok: boolean;
+  }[];
   preferred: string;
   checks: Record<string, number>;
   validation: number;
@@ -128,6 +139,16 @@ export type Overview = {
   profile: Profile;
   draft: Draft | null;
   activity: Activity[];
+  trial?: {
+    count: number;
+    samples: number;
+    confirmed: number;
+    preflight: number;
+    outliers: number;
+    notified: number | null;
+    median: number | null;
+    p95: number | null;
+  };
   benchmark?: {
     count: number;
     confirmed: number;

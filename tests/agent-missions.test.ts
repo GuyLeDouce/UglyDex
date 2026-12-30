@@ -1,3 +1,4 @@
+import benchmark from '../contracts/agent/benchmark.json';
 import { describe, it, expect, vi } from 'vitest';
 import { getAddress, keccak256, numberToHex, parseGwei, type Hex } from 'viem';
 import { gasQuote, parseDrop } from '@/domain/mission';
@@ -5,6 +6,8 @@ import { asDraft, exactMint, planFields, draftFields } from '@/domain/agent';
 import { scout, rehearse } from '@/server/agent-scout';
 import type { NodeClient } from '@/server/agent-chain';
 import queue from '../contracts/agent/queue.json';
+// Keep the mock quote independent of live Sepolia congestion.
+vi.mock('@/server/agent-market', () => ({ feeMarket: async () => null }));
 const wallet = getAddress('0x1111111111111111111111111111111111111111');
 const contract = getAddress('0x2222222222222222222222222222222222222222');
 const proof = numberToHex(1, { size: 32 });
@@ -143,4 +146,25 @@ it('starts live wallet and supply reads before the launch block returns and reje
   await expect(inspectDrop(c, wallet, draft, scan)).rejects.toThrow(
     /changed contract code/i,
   );
+});
+it('reuses only pinned Benchmark interface checks and refreshes creator, proof and supply', async () => {
+  for (const [runtime, prechecked, live] of [
+    [benchmark.runtime, true, false],
+    [benchmark.runtime, false, true],
+    [queue.runtime, true, true],
+  ] as const) {
+    const c = client();
+    const result = await scout(c, wallet, contract, {
+      code: runtime as Hex,
+      prechecked,
+      head: c.getBlock(),
+    });
+    const calls = vi
+      .mocked(c.readContract)
+      .mock.calls.map(([params]) => params.functionName);
+    expect(calls.includes('supportsInterface')).toBe(live);
+    expect(calls).toContain('creator');
+    expect(calls).toContain('merkleRoot');
+    expect(result.remaining).toBe(runtime === benchmark.runtime ? 62 : 22);
+  }
 });

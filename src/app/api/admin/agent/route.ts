@@ -21,6 +21,7 @@ import {
   type Draft,
 } from '@/domain/agent';
 import { binding, checkSigned, seal } from '@/server/agent-guard';
+import { settling } from '@/domain/agent72';
 import { sepoliaClient, inspectDrop, RuleError } from '@/server/agent-chain';
 
 import { replacePending } from '@/server/agent-replace';
@@ -138,8 +139,7 @@ function slot(
   draft: Draft,
   info: Awaited<ReturnType<typeof inspectDrop>>,
 ) {
-  if (rows.some((r) => r.status !== 'armed'))
-    throw new RuleError('Wait for the current submission to settle.');
+  if (rows.some((r) => r.status !== 'armed')) throw new RuleError(settling);
   const plans = rows.map((r) => planFields.parse(r.plan));
   if (
     info.remaining !== null &&
@@ -346,6 +346,10 @@ async function run(req: Request) {
       canSee = !!recipient && profile?.alertDiscord === recipient;
     const activity = rows.map((row) => ({
       ...row,
+      timing:
+        row.timing && typeof row.timing === 'object' && 'checks' in row.timing
+          ? row.timing
+          : null,
       deliveries: canSee ? row.deliveries : [],
     }));
     const { name, token, enabled, ceiling } = profile ?? defaults;
@@ -353,6 +357,24 @@ async function run(req: Request) {
       tokens,
       activity,
       record: await recordFor(address, actor),
+      trial: (
+        (await db().$queryRaw`
+WITH trial AS (
+ SELECT status, watch, deliveries, extract(epoch FROM ("releasedAt"-starts))*1000 AS ms
+ FROM "AgentJob" WHERE address=${address} AND actor=${actor}
+ AND plan->>'codeHash'=${benchmarkHash} AND timing->>'version'='7.2'
+ AND strategy='Ugly Rush' AND status NOT IN ('armed','broadcasting','pending','cancelled')
+ ORDER BY starts DESC LIMIT 20
+)
+SELECT count(*)::int AS count,count(ms)::int AS samples,
+ (count(*) FILTER (WHERE status='minted'))::int AS confirmed,
+ (count(*) FILTER (WHERE watch LIKE 'Simulation passed%'))::int AS preflight,
+ (count(*) FILTER (WHERE ms>=100))::int AS outliers,
+ (count(*) FILTER (WHERE deliveries @> '[{"event":"armed","status":"delivered"},{"event":"minted","status":"delivered"}]'::jsonb))::int AS notified,
+ (percentile_cont(0.5) WITHIN GROUP (ORDER BY ms))::float8 AS median,
+ (percentile_disc(0.95) WITHIN GROUP (ORDER BY ms))::int AS p95 FROM trial
+`) as Record<string, unknown>[]
+      ).map((row) => ({ ...row, notified: canSee ? row.notified : null }))[0],
       benchmark: (
         (await db().$queryRaw`
 WITH recent AS (
@@ -535,6 +557,7 @@ SELECT count(*)::int AS count,count(ms)::int AS samples,
         nextCheck: new Date(starts.getTime() - 5000),
         status: 'armed',
         note: 'Waiting for the signed window',
+        timing: { version: '7.2' },
         sealed: seal(input.raw as Hex, binding(plan)),
         txHash,
       },

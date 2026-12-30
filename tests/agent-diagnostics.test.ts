@@ -114,6 +114,31 @@ INSERT INTO "AgentJob"(id,address,actor,plan,"txHash",status,note,starts,expires
       under50: 48,
       replacements: 0,
     });
+    // The new window excludes legacy, cancelled, non-Rush and open jobs.
+    const trial = readFileSync(
+      'src/app/api/admin/agent/route.ts',
+      'utf8',
+    ).match(/WITH trial AS[^`]+/)![0];
+    param = 0;
+    const statement = trial.replace(/\$\{[^}]+\}/g, () => '$' + ++param);
+    const read = async () =>
+      (await pg.query(statement, ['a', 'owner', benchmarkHash])).rows[0];
+    expect(await read()).toMatchObject({ count: 0, median: null });
+    await pg.exec(`UPDATE "AgentJob" SET timing='{"version":"7.2"}',strategy='Ugly Rush',watch='Simulation passed',deliveries='[{"event":"armed","status":"delivered"},{"event":"minted","status":"delivered"}]' WHERE id LIKE 'b%';
+    UPDATE "AgentJob" SET status='cancelled' WHERE id='b51';
+    UPDATE "AgentJob" SET strategy='Watcher' WHERE id='b50';
+    UPDATE "AgentJob" SET status='armed' WHERE id='b49';
+    UPDATE "AgentJob" SET status='blocked',watch=NULL,deliveries='[]',"releasedAt"=NULL WHERE id='b48';`);
+    expect(await read()).toEqual({
+      count: 20,
+      samples: 19,
+      confirmed: 19,
+      preflight: 19,
+      notified: 19,
+      median: 38,
+      p95: 47,
+      outliers: 0,
+    });
   } finally {
     await pg.close();
   }

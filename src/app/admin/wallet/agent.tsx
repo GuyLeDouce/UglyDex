@@ -1,4 +1,5 @@
 'use client';
+import { reserveSigned } from '@/domain/agent72';
 import {
   useCallback,
   useEffect,
@@ -119,6 +120,13 @@ export function Agent({
   const [busy, wait] = useState(false);
   const [deployHash, setDeploy] = useState('');
   const [query, search] = useState('');
+  const epoch = useRef(0);
+  useEffect(
+    () => () => {
+      epoch.current++;
+    },
+    [address],
+  );
   const loaded = useRef(false),
     running = useRef(false);
   const [now, clock] = useState(() => Date.now());
@@ -327,6 +335,7 @@ export function Agent({
     return 'Scan complete. Check the suggested terms before signing.';
   }
   async function arm(onlyTest = false) {
+    const generation = epoch.current;
     simulation(undefined);
     const draft = readForm();
     checkCost(draft, current!.ceiling);
@@ -478,16 +487,26 @@ export function Agent({
       },
       { address, uiOptions: { showWalletUIs: true } },
     );
-    await api('arm', {
-      draftCeiling: draft.fee,
-      plan,
-      raw: signature,
-      strategy,
-    });
+    await reserveSigned(
+      () =>
+        api('arm', {
+          draftCeiling: draft.fee,
+          plan,
+          raw: signature,
+          strategy,
+        }),
+      plan.starts,
+      () => epoch.current === generation,
+      () =>
+        tell(
+          'Previous mint settling. Keep this tab open. Retrying the same signed order for up to 90 seconds.',
+        ),
+    );
     show('Activity');
     return 'Armed. You can close UglyDex. Avoid sending from this wallet until the order settles.';
   }
   async function stop() {
+    epoch.current++;
     await api('stop');
     edit((v) => ({ ...v, enabled: false }));
     await load();
@@ -504,7 +523,7 @@ export function Agent({
   }
   function marketText(m: Market) {
     return (
-      'Phase 7 · ' +
+      'Phase 7.2 · ' +
       m.providers.join(' + ') +
       ' · ' +
       m.fill +
@@ -1007,7 +1026,7 @@ export function Agent({
               Review test deployment
             </button>
             <p>
-              Phase 7.1 · 64 free standard and allowlist mints for the deploying
+              Phase 7.2 · 64 free standard and allowlist mints for the deploying
               wallet. The test proof loads automatically.
             </p>
             <button
@@ -1281,9 +1300,23 @@ export function Agent({
               {j.timing && (
                 <details>
                   <summary>
-                    Phase 7.1 · Validation {j.timing.validation} ms
+                    Phase {j.timing.version ?? '7.1'} · Validation{' '}
+                    {j.timing.validation} ms
                   </summary>
                   <p>
+                    {j.timing.slowest && (
+                      <>
+                        {' '}
+                        {j.timing.outlier
+                          ? 'Over target'
+                          : 'Longest stage'} · {j.timing.slowest} · Wake{' '}
+                        {j.timing.wake} ms ·{' '}
+                        {j.timing.prechecked
+                          ? 'Benchmark interface prechecked'
+                          : 'Live interface check'}
+                        <br />
+                      </>
+                    )}
                     Preferred RPC · {j.timing.preferred} · Database{' '}
                     {j.timing.claim} ms · Relay wait {j.timing.relayWait} ms
                   </p>
@@ -1296,7 +1329,8 @@ export function Agent({
                   {j.timing.probes.map((p) => (
                     <p key={p.host}>
                       {p.host} · {p.ok ? 'block ' + p.block : 'unavailable'} ·{' '}
-                      {p.ms} ms
+                      {p.ms} ms{' '}
+                      {p.score != null && <>· Smoothed {p.score} ms</>}
                     </p>
                   ))}
                 </details>
