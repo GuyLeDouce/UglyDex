@@ -8,6 +8,32 @@ import { artworkUrl } from '@/domain/artwork-delivery';
 import './store.css';
 import './stall.css';
 type Item = MarketSnapshot['items'][number];
+type Offer = Item | NonNullable<MarketSnapshot['custom']>;
+function Examples() {
+  return (
+    <div className="custom-art">
+      {[
+        [
+          'Samurai Panduh',
+          'bafybeidaza62gccnyufqixwiu5yztinkqunwkdkixbonzaic2m7uqrwzvm',
+        ],
+        [
+          'Mysterious Bun',
+          'bafybeiaiit342kje56ufzwcobbvv745fuzqzvghdfzh7moihpwqzywznja',
+        ],
+      ].map(([name, cid]) => (
+        <Image
+          unoptimized
+          width={200}
+          height={200}
+          key={name}
+          src={'https://gateway.pinata.cloud/ipfs/' + cid}
+          alt={name}
+        />
+      ))}
+    </div>
+  );
+}
 const endpoint = '/api/admin/marketplace';
 const fmt = (n: number) => n.toLocaleString('en-CA');
 const link = (s: string | null) => (s?.startsWith('https://') ? s : undefined);
@@ -108,7 +134,7 @@ export default function Store() {
   const [busy, wait] = useState(false);
   const [loading, spin] = useState(true);
   const [selection, choose] = useState<{
-    item: Item;
+    item: Offer;
     wallet: string;
     requestId: string;
   }>();
@@ -189,7 +215,15 @@ export default function Store() {
     items?.sort((a, b) =>
       sort === 'low' ? a.price - b.price : b.price - a.price,
     );
-  function available(item: Item) {
+  const custom = data?.custom;
+  function current(item: Offer) {
+    return item.key === 'custom'
+      ? custom?.remaining && custom.price === item.price
+      : data?.items.some(
+          (i) => i.key === item.key && i.price === item.price && i.remaining,
+        );
+  }
+  function available(item: Offer) {
     return (
       !error &&
       !busy &&
@@ -197,26 +231,20 @@ export default function Store() {
       balance !== null &&
       item.remaining > 0 &&
       balance >= item.price &&
-      data.items.some(
-        (i) => i.key === item.key && i.price === item.price && i.remaining,
-      )
+      !!current(item)
     );
   }
-  function review(item: Item) {
+  function review(item: Offer) {
     if (!available(item)) return;
     viewer.current?.close();
     choose({ item, wallet: data!.wallets[0], requestId: crypto.randomUUID() });
     modal.current?.showModal();
   }
-  function action(item: Item) {
-    if (
-      !data?.items.some((i) => i.key === item.key && i.price === item.price) ||
-      !item.remaining
-    )
-      return 'Unavailable';
+  function action(item: Offer) {
+    if (!current(item) || !item.remaining) return 'Unavailable';
     if (balance === null) return 'Balance unavailable';
     if (item.price > balance) return fmt(item.price - balance) + ' short';
-    if (!data.wallets.length) return 'Link wallet first';
+    if (!data?.wallets.length) return 'Link wallet first';
     return 'Review purchase';
   }
   return (
@@ -355,6 +383,42 @@ export default function Store() {
           </article>
         ))}
       </section>
+      {custom &&
+        (!affordable ||
+          (custom.remaining > 0 && custom.price <= (balance ?? -1))) &&
+        group === 'All' && (
+          <section className="custom-studio">
+            <Examples />
+            <div>
+              <small>UGLY LABS ✦ 1/1 COMMISSION</small>
+              <h2>Custom Squig</h2>
+              <p>
+                Design your own 1/1 with Ugly Labs. Samurai Panduh and
+                Mysterious Bun are past commissions.
+              </p>
+              <div className="stall-price">
+                <Coin />
+                1,000,000 <span>$CHARM</span>
+              </div>
+              <p>
+                {custom.remaining} of {custom.cap} left this month across
+                UglyDex and Discord
+              </p>
+              <button
+                className="stall-buy"
+                disabled={!available(custom)}
+                onClick={() => review(custom)}
+              >
+                {custom.remaining ? action(custom) : 'Sold out this month'}
+              </button>
+            </div>
+          </section>
+        )}
+      {data && !custom && (
+        <p className="stall-note">
+          Custom Squig stock unavailable. Refresh to retry.
+        </p>
+      )}
       <p className="stall-note">
         The team delivers your NFT manually. Track it in your private Discord
         thread.
@@ -455,7 +519,11 @@ export default function Store() {
           <>
             <div className="stall-receipt">
               <div>
-                <Portrait item={selection.item} />
+                {'contract' in selection.item ? (
+                  <Portrait item={selection.item} />
+                ) : (
+                  <Examples />
+                )}
               </div>
               <div>
                 <small>LIVE PURCHASE</small>
@@ -466,7 +534,15 @@ export default function Store() {
                 </div>
               </div>
             </div>
-            <code>{selection.item.contract}</code>
+            {'contract' in selection.item ? (
+              <code>{selection.item.contract}</code>
+            ) : (
+              <p>
+                You’re commissioning one new custom Squig. Both pictured Squigs
+                are examples. Discuss your design in your private Discord
+                thread.
+              </p>
+            )}
             <p>
               This spends real $CHARM and opens a private Discord thread.
               Confirming delivery in Discord posts the normal announcement.
@@ -501,12 +577,7 @@ export default function Store() {
                   balance === null ||
                   balance < selection.item.price ||
                   !data?.wallets.includes(selection.wallet) ||
-                  !data.items.some(
-                    (i) =>
-                      i.key === selection.item.key &&
-                      i.remaining &&
-                      i.price === selection.item.price,
-                  )
+                  !current(selection.item)
                 }
                 onClick={() => void buy()}
               >

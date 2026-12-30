@@ -159,6 +159,7 @@ async function callClaimPortal(
     | 'status'
     | 'miracle'
     | 'miracleStatus'
+    | 'store'
     | 'shelf'
     | 'inventory'
     | 'buy',
@@ -323,16 +324,15 @@ export async function walletInventory(
       ),
     })
     .parse(await callClaimPortal(actor, 'inventory', command));
-  const { model } = await import('@/app/admin/marketplace/values/model');
+  const { valuation } = await import('@/app/admin/marketplace/values/model');
   const { SQUIGS_CONTRACT } = await import('@/domain/validation');
-  const values = new Map(
-    model(process.env.ADMIN_TRAIT_MODEL_B ?? '').rows.map((row) => [
-      String(row.id),
-      row,
-    ]),
+  const { rows, source } = await valuation(
+    process.env.ADMIN_TRAIT_MODEL_B ?? '',
   );
+  const values = new Map(rows.map((row) => [String(row.id), row]));
   return {
     ...snapshot,
+    source,
     items: snapshot.items.map((item) => {
       const row =
         item.contract === SQUIGS_CONTRACT ? values.get(item.token) : undefined;
@@ -350,12 +350,13 @@ export async function walletInventory(
 export type InventorySnapshot = Awaited<ReturnType<typeof walletInventory>>;
 export const marketInput = z
   .object({
-    item: listingKey,
+    item: z.union([listingKey, z.literal('custom')]),
     wallet: z.string().regex(/^0x[a-f0-9]{40}$/),
     price: z.number().int().positive(),
     requestId: z.string().uuid(),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.item !== 'custom' || v.price === 1000000);
 type MarketPurchase = z.infer<typeof marketInput>;
 
 export async function marketRequest(
@@ -384,6 +385,10 @@ export async function marketRequest(
       .object({ message: z.string() })
       .parse(await callClaimPortal(actor, 'buy', purchase));
   }
+  const [shelf, stock] = await Promise.all([
+    callClaimPortal(actor, 'shelf'),
+    callClaimPortal(actor, 'store').catch(() => null),
+  ]);
   const snapshot = z
     .object({
       items: z.array(
@@ -414,7 +419,7 @@ export async function marketRequest(
         }),
       ),
     })
-    .parse(await callClaimPortal(actor, 'shelf'));
+    .parse(shelf);
   const { default: catalog } = await import('../../data/squigs.json');
   const { SQUIGS_CONTRACT } = await import('@/domain/validation');
   const tokens = new Map(catalog.records.map((t) => [String(t.tokenId), t]));
@@ -430,7 +435,23 @@ export async function marketRequest(
       : [];
     return { ...item, traits };
   });
-  return { ...snapshot, items, wallets };
+  const slot = z.object({
+    key: z.literal('custom'),
+    price: z.literal(1000000),
+    remaining: z.number().int().nonnegative(),
+    cap: z.number().int().positive(),
+  });
+  const parsed = z.object({ items: z.array(z.unknown()) }).safeParse(stock);
+  const custom = parsed.success
+    ? parsed.data.items.map((i) => slot.safeParse(i)).find((i) => i.success)
+        ?.data
+    : undefined;
+  return {
+    ...snapshot,
+    items,
+    wallets,
+    custom: custom ? { ...custom, name: 'Custom Squig' } : null,
+  };
 }
 export type MarketSnapshot = Extract<
   Awaited<ReturnType<typeof marketRequest>>,

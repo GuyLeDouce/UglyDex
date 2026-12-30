@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { adminActor } from '@/server/admin';
-import { model } from './model';
+import { valuation } from './model';
 import './values.css';
 export const dynamic = 'force-dynamic';
 const f = (x: number) => x.toLocaleString('en-CA');
@@ -13,16 +13,8 @@ export default async function Values({
   if (!(await adminActor())?.startsWith('collector:')) notFound();
   const settings = process.env.ADMIN_TRAIT_MODEL_B;
   if (!settings) notFound();
-  const {
-    rows,
-    entries,
-    benchmarks,
-    names,
-    exponent,
-    floors,
-    threshold,
-    pair,
-  } = model(settings);
+  const { rows, entries, benchmarks, names, source, threshold, pair } =
+    await valuation(settings);
   const params = await searchParams;
   const id = Number(params.id ?? 1);
   const row = rows.find((r) => r.id === id);
@@ -38,12 +30,12 @@ export default async function Values({
       <Link href="/admin/marketplace" prefetch={false}>
         ← Marketplace
       </Link>
-      <p>OWNER PREVIEW · MODEL B · $CHARM</p>
+      <p>OWNER PREVIEW · MODEL C · $CHARM</p>
       <h1>What’s my Squig worth?</h1>
       <p>
-        Each pair of traits with {threshold} copies or fewer adds {f(pair)}{' '}
-        $CHARM. Legends receive one flat value. Maw rank and marketplace tiers
-        have no effect.
+        {source} · 30,000–500,000 $CHARM before Legends. Each pair of traits
+        with {threshold} copies or fewer adds {f(pair)} $CHARM. Legends receive
+        one flat value. Maw rank and marketplace tiers have no effect.
       </p>
       <section>
         <form>
@@ -84,7 +76,10 @@ export default async function Values({
                         <strong title="Qualifies for stacking"> ★</strong>
                       )}
                     </td>
-                    <td>{f(p.count)}</td>
+                    <td>
+                      {f(p.count)} ·{' '}
+                      {((100 * p.count) / rows.length).toFixed(2)}%
+                    </td>
                     <td>{f(p.price)}</td>
                   </tr>
                 ))}
@@ -147,37 +142,18 @@ export default async function Values({
       <details>
         <summary>How the values work</summary>
         <p>
-          Counts use the original catalog, excluding Legends from regular
-          categories. We round the category calculation to the nearest 100 and
-          take the higher of that amount and the scarcity minimum below.
+          We use trait supply from Squigs Reloaded on OpenSea. When unavailable,
+          we label the backup source above. Rarity is measured within each
+          category on a logarithmic curve with scarcity floors. Amphibian and
+          Robot types, Crystal, Crystal Elf and Gold skins, and Crown receive
+          extra weight.
         </p>
-        <code>
-          minimum + (maximum − minimum) × [log(most common count / trait count)
-          ÷ log(most common count / rarest count)] ^ {exponent}
-        </code>
         <p>
-          An absent Special adds zero. Two qualifying traits earn {f(pair)}{' '}
-          $CHARM and three earn {f(pair * 3)} $CHARM. Legends receive no bonus.
+          We scale the trait values across the collection to reach the price
+          range after stacking. OG status adds 120,000 over Reloaded. Each pair
+          of qualifying traits adds {f(pair)} $CHARM. An absent Special adds
+          zero. Legends have a fixed price.
         </p>
-        <table>
-          <thead>
-            <tr>
-              <th>Trait supply</th>
-              <th>Minimum $CHARM</th>
-            </tr>
-          </thead>
-          <tbody>
-            {floors.map(([limit, value], index) => (
-              <tr key={limit}>
-                <td>
-                  {index ? f(floors[index - 1][0] + 1) + '–' : ''}
-                  {f(limit)}
-                </td>
-                <td>{f(value)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
         <p>★ marks traits that qualify for the stacking bonus.</p>
       </details>
       <h2>Trait directory</h2>
@@ -220,7 +196,9 @@ export default async function Values({
                     <strong title="Qualifies for stacking"> ★</strong>
                   )}
                 </td>
-                <td>{f(p.count)}</td>
+                <td>
+                  {f(p.count)} · {((100 * p.count) / rows.length).toFixed(2)}%
+                </td>
                 <td>{f(p.price)}</td>
               </tr>
             ))}

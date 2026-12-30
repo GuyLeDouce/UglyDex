@@ -535,3 +535,57 @@ html:has(.stall dialog[open]) {
     padding: 7px 2px;
   }
 }
+.mm.stall .custom-studio {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  align-items: center;
+  gap: 24px;
+  margin: 26px 0 12px;
+  padding: clamp(18px, 3vw, 36px);
+  border-radius: 24px;
+  border: 2px solid #ffcf67;
+  background:
+    radial-gradient(circle at 20% 30%, #8a477e, transparent 52%), #281b42;
+  box-shadow: 0 6px #110d21;
+}
+.custom-studio small {
+  color: #ffdd89;
+  letter-spacing: 0.12em;
+  font-weight: 900;
+}
+.mm.stall .custom-studio h2 {
+  font-size: clamp(32px, 4vw, 54px);
+  margin: 6px 0;
+}
+.custom-studio p {
+  line-height: 1.45;
+  font-size: 14px;
+}
+.custom-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5% 0;
+}
+.mm.stall .custom-art img {
+  width: 49%;
+  height: auto;
+  border: 3px solid #fff1bd;
+  border-radius: 12%;
+  transform: rotate(-8deg);
+  box-shadow: 0 6px 0 #110d21;
+}
+.mm.stall .custom-art img + img {
+  transform: rotate(8deg);
+  margin-left: -5%;
+}
+@media (max-width: 640px) {
+  .mm.stall .custom-studio {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .custom-studio .custom-art {
+    max-width: 280px;
+    margin: auto;
+  }
+}

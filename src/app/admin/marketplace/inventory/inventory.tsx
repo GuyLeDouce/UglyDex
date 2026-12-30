@@ -129,7 +129,7 @@ export default function Inventory() {
               {items.length - priced.length} without trait values
             </aside>
             <aside>
-              Model B · {priced.length} Squigs
+              {data.source} · Model C · {priced.length} Squigs
               <b>
                 {fmt(priced.reduce((s, i) => s + (i.value ?? 0), 0))} $CHARM
               </b>
@@ -226,7 +226,7 @@ function Card({
       </a>
       {i.value !== null ? (
         <details>
-          <summary>Model B · {fmt(i.value)} $CHARM</summary>
+          <summary>Model C · {fmt(i.value)} $CHARM</summary>
           {i.parts.map((p) => (
             <div key={p.name}>
               {p.name} · {p.value}
@@ -270,7 +270,7 @@ function Card({
                 disabled={busy}
                 onClick={() => setPrice(String(i.value))}
               >
-                Use Model B · {fmt(i.value)}
+                Use Model C · {fmt(i.value)}
               </button>
             )}
             {active && <small>Listed at {fmt(i.price!)} $CHARM</small>}

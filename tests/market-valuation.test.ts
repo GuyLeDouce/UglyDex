@@ -17,7 +17,7 @@ it('uses inclusive supply floors, counts distinct pairs and exempts Legends', ()
     entries.find((e) => e.name === 'Special' && e.value === 'None'),
   ).toMatchObject({ price: 0, qualifies: false });
   expect(entries.find((e) => e.count === 40)).toMatchObject({
-    price: 600,
+    rawPrice: 600,
     qualifies: true,
   });
   expect(rows.find((r) => r.tier === 'legendary')).toMatchObject({
@@ -41,4 +41,26 @@ it('rejects an incomplete floor schedule', () => {
   expect(() =>
     model(JSON.stringify({ ...settings, floors: [[100, 100]] })),
   ).toThrow();
+});
+it('calibrates all prices including stacking and accepts complete OpenSea counts only', () => {
+  const config = JSON.stringify({ ...settings, pair: 5000 });
+  const { entries, rows } = model(config);
+  const regular = rows.filter((r) => r.tier !== 'legendary');
+  const prices = regular.map((r) => r.total);
+  expect(Math.min(...prices)).toBe(30000);
+  expect(Math.max(...prices)).toBe(500000);
+  expect(
+    regular.every((r) => r.parts[0].value !== 'OG' || r.total >= 150000),
+  ).toBe(true);
+  expect(
+    rows.every(
+      (r) => r.total === r.bonus + r.parts.reduce((s, p) => s + p.price, 0),
+    ),
+  ).toBe(true);
+  const counts: Record<string, Record<string, number>> = {};
+  for (const p of entries)
+    (counts[p.name.toLowerCase()] ??= {})[p.value.toLowerCase()] = p.count;
+  expect(model(config, counts).source).toBe('OpenSea');
+  delete counts.head.crown;
+  expect(() => model(config, counts)).toThrow();
 });
