@@ -68,6 +68,7 @@ export async function missionNotices() {
           releasedAt: true,
           id: true,
           noticeState: true,
+          updatedAt: true,
           status: true,
           starts: true,
         },
@@ -86,11 +87,16 @@ export async function missionNotices() {
             : null;
         const event = warning ? 'watch:' + warning : j.status;
         if (j.noticeState === event) continue;
+        const key = crypto.randomUUID();
+        const entry = JSON.stringify([
+          { key, event, at: new Date().toISOString(), status: 'unconfirmed' },
+        ]);
         // Claim without changing the worker's optimistic updatedAt lock.
         const count = await db()
-          .$executeRaw`UPDATE "AgentJob" SET "noticeState"=${event} WHERE "id"=${j.id} AND "status"=${j.status} AND "noticeState" IS DISTINCT FROM ${event} AND EXISTS (SELECT 1 FROM "AgentProfile" WHERE "address"=${p.address} AND "alertDiscord"=${id} AND "alertSince"=${p.alertSince})`;
+          .$executeRaw`UPDATE "AgentJob" SET "noticeState"=${event}, "deliveries"="deliveries" || ${entry}::jsonb WHERE "id"=${j.id} AND "status"=${j.status} AND "noticeState" IS NOT DISTINCT FROM ${j.noticeState} AND "updatedAt"=${j.updatedAt}::timestamp AND EXISTS (SELECT 1 FROM "AgentProfile" WHERE "address"=${p.address} AND "alertDiscord"=${id} AND "alertSince"=${p.alertSince})`;
         if (!count) continue;
         let alertNote;
+        let link: string | undefined;
         try {
           const plan = planFields.parse(j.plan);
           const title = warning
@@ -135,6 +141,7 @@ export async function missionNotices() {
               .filter(Boolean)
               .join('\n'),
           );
+          link = sent.link;
           alertNote =
             'Delivered · ' +
             (warning ? 'warning · ' + warning : j.status) +
@@ -143,6 +150,15 @@ export async function missionNotices() {
         } catch {
           alertNote =
             'Channel alert unconfirmed · check privacy and Ugly Bot permissions.';
+        }
+        if (link) {
+          const result = JSON.stringify({
+            status: 'delivered',
+            link,
+            deliveredAt: new Date().toISOString(),
+          });
+          await db()
+            .$executeRaw`UPDATE "AgentJob" SET "deliveries"=(SELECT jsonb_agg(CASE WHEN item->>'key'=${key} THEN item || ${result}::jsonb ELSE item END ORDER BY idx) FROM jsonb_array_elements("deliveries") WITH ORDINALITY AS t(item,idx)) WHERE id=${j.id}`;
         }
         await db().agentProfile.updateMany({
           where: { address: p.address, alertDiscord: id },

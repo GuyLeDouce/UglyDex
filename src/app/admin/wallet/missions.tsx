@@ -75,7 +75,8 @@ export function MissionBoard({
     ) / timed.length;
   const held = queue.reduce((n, j) => n + costs(j.plan).total, 0n);
   const last = wins[0];
-  const r = state.record;
+  const r = state.record,
+    b = state.benchmark;
   const phase = phaseSevenSummary(state.activity);
   const settled = r ? r.wins + r.failed : 0;
   return (
@@ -165,6 +166,42 @@ export function MissionBoard({
           Mission log →
         </button>
       </section>
+      {b && (
+        <section className={s.operation}>
+          <small>PHASE 7.1　/　SEPOLIA</small>
+          <h2>Benchmark · {b.count} / 50</h2>
+          <p>
+            Latest 50 closed Benchmark orders, excluding cancellations. Each
+            order needs its own signature. Queue up to five at a time.
+          </p>
+          <div className={s.numbers}>
+            <div>
+              <small>Minted</small>
+              <strong>
+                {b.confirmed} / {b.count}
+              </strong>
+            </div>
+            <div>
+              <small>First send under 50 ms</small>
+              <strong>
+                {b.under50} / {b.samples}
+              </strong>
+            </div>
+            <div>
+              <small>Median · target &lt;50 ms</small>
+              <strong>{b.median == null ? '—' : b.median + ' ms'}</strong>
+            </div>
+            <div>
+              <small>P95 · target &lt;100 ms</small>
+              <strong>{b.p95 == null ? '—' : b.p95 + ' ms'}</strong>
+            </div>
+          </div>
+          <p>
+            {b.replacements} replacement attempts · Provider timings and Discord
+            receipts appear in the mission log.
+          </p>
+        </section>
+      )}
       {r && (
         <section className={s.operation}>
           <small>02　/　FLIGHT RECORD · SEPOLIA</small>
@@ -221,7 +258,7 @@ export function MissionBoard({
           </p>
           <h3>Phase 7 · First send</h3>
           <p>
-            Phase 7 orders in the latest 15 closed missions · {phase.samples}{' '}
+            Phase 7 orders in the latest 50 closed missions · {phase.samples}{' '}
             timed. Receipt detection includes polling.
           </p>
           <div className={s.numbers}>

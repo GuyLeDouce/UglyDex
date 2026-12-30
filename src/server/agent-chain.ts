@@ -29,12 +29,17 @@ export function rpcUrls() {
     'https://sepolia.drpc.org',
   ];
 }
-export function sepoliaClient() {
+export function sepoliaClient(preferred?: string) {
+  const urls = rpcUrls().sort(
+    (a, b) =>
+      Number(new URL(b).hostname === preferred) -
+      Number(new URL(a).hostname === preferred),
+  );
   return createPublicClient({
     chain: sepolia,
     ccipRead: false,
     transport: fallback(
-      rpcUrls().map((url) =>
+      urls.map((url) =>
         http(url, { retryCount: 0, timeout: 3200, batch: { wait: 0 } }),
       ),
       { retryCount: 0, rank: false },

@@ -188,5 +188,10 @@
     "source": "25db85fd60d5bfe8e7283efc9a4a189768245ea5b1ef272452da24cfb0135530",
     "production": "25db85fd60d5bfe8e7283efc9a4a189768245ea5b1ef272452da24cfb0135530",
     "staging": "25db85fd60d5bfe8e7283efc9a4a189768245ea5b1ef272452da24cfb0135530"
+  },
+  "202612300005_agent_diagnostics": {
+    "source": "9869002ffceed83d7a41529b23132a31b8f37ced1174dac7e1e6f4d3cbc08627",
+    "production": "9869002ffceed83d7a41529b23132a31b8f37ced1174dac7e1e6f4d3cbc08627",
+    "staging": "9869002ffceed83d7a41529b23132a31b8f37ced1174dac7e1e6f4d3cbc08627"
   }
 }

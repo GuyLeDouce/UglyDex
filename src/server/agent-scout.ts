@@ -29,6 +29,8 @@ import {
 import { gasQuote, type Mode, type Method, type Scan } from '@/domain/mission';
 import { delegates, RuleError, type NodeClient } from './agent-chain';
 
+export const benchmarkHash =
+  '0x184d8bb7c8991625664b15e8bd5288a79de5174b5333f06b413bcf8ead473299';
 const queueHash =
   '0x0c03f47c3ed402369cc66191adc7b5178b50841e67829dd16719498b4875c653';
 const abi = parseAbi([
@@ -37,6 +39,16 @@ const abi = parseAbi([
   'function merkleRoot() view returns (bytes32)',
   'function creator() view returns (address)',
 ]);
+// Only fixed method names from this module are passed here. Avoid repeated
+// selector hashing in the release path without caching any chain state.
+const selectors = new Map<string, Hex>();
+function selector(signature: string) {
+  const known = selectors.get(signature);
+  if (known) return known;
+  const value = toFunctionSelector(signature);
+  selectors.set(signature, value);
+  return value;
+}
 export async function scout(
   c: NodeClient,
   wallet: Address,
@@ -56,12 +68,13 @@ export async function scout(
     throw new RuleError('No contract found on Sepolia.');
   const codeHash = keccak256(code);
   const field = codeHash === dropHash,
-    queue = codeHash === queueHash;
+    benchmark = codeHash === benchmarkHash,
+    queue = benchmark || codeHash === queueHash;
   if (!field && delegates(code))
     throw new RuleError(
       'Proxy or delegated execution detected. This contract is unsupported.',
     );
-  const has = (sig: string) => code.includes(toFunctionSelector(sig).slice(2));
+  const has = (sig: string) => code.includes(selector(sig).slice(2));
   const choices: Method[] = field
     ? ['field']
     : (['public', 'allowlist', 'proof'] as const).filter((k) =>
@@ -80,7 +93,7 @@ export async function scout(
         const { data } = await c.call({
           to: contract,
           account: wallet,
-          data: toFunctionSelector(sig),
+          data: selector(sig),
           gas: 180000n,
         });
         if (data?.length === 66) return BigInt(data);
@@ -97,7 +110,7 @@ export async function scout(
           account: wallet,
           gas: 180000n,
           data: concatHex([
-            toFunctionSelector(sig),
+            selector(sig),
             encodeAbiParameters([{ type: 'address' }], [wallet]),
           ]),
         });
@@ -216,7 +229,9 @@ export async function scout(
     n !== undefined && n <= BigInt(Number.MAX_SAFE_INTEGER)
       ? Number(n)
       : undefined;
-  const supply = queue ? 24n : max;
+  const supply = benchmark ? 64n : queue ? 24n : max;
+  if (queue && (used === undefined || used > BigInt(benchmark ? 64 : 24)))
+    throw Error('Unable to confirm test supply');
   const scan: Scan = {
     contract,
     codeHash,
@@ -231,7 +246,9 @@ export async function scout(
     platform: field
       ? 'Ugly Labs Field Test'
       : queue
-        ? 'Ugly Labs Queue Test'
+        ? benchmark
+          ? 'Ugly Labs Benchmark'
+          : 'Ugly Labs Queue Test'
         : has('getAllowedSeaDrop()')
           ? 'SeaDrop selector · direct methods only'
           : has('explicitOwnershipOf(uint256)')
@@ -264,7 +281,7 @@ export async function scout(
       if (!has(method + '(address)')) continue;
       try {
         const data = concatHex([
-          toFunctionSelector(method + '(address)'),
+          selector(method + '(address)'),
           encodeAbiParameters([{ type: 'address' }], [wallet]),
         ]);
         const result = await c.call({

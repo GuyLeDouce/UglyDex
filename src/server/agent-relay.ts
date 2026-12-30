@@ -3,7 +3,15 @@ import { createPublicClient, http, keccak256, type Hex } from 'viem';
 import { sepolia } from 'viem/chains';
 import { rpcUrls } from './agent-chain';
 
+export type Probe = { host: string; ms: number; block: number; ok: boolean };
+export function fastest(probes: Probe[]) {
+  return probes
+    .filter((p) => p.ok)
+    .sort((a, b) => b.block - a.block || a.ms - b.ms)[0]?.host;
+}
 export type Relay = {
+  host?: string;
+  height?: () => number;
   getChainId: () => Promise<number>;
   healthy?: () => Promise<boolean>;
   send: (raw: Hex) => Promise<Hex>;
@@ -23,10 +31,14 @@ export function relays(): Relay[] {
       cacheTime: 0,
       transport: http(url, { batch: true, timeout: 4200, retryCount: 0 }),
     });
+    let height = 0;
     return {
+      host: new URL(url).hostname,
+      height: () => height,
       getChainId: () => probe.getChainId(),
       healthy: async () => {
         const block = await probe.getBlock({ blockTag: 'latest' });
+        height = Number(block.number);
         const age = Date.now() / 1000 - Number(block.timestamp);
         return age <= 90 && age >= -15 && block.baseFeePerGas != null;
       },
@@ -38,16 +50,27 @@ export function relays(): Relay[] {
     };
   });
 }
-export function prepare(nodes = relays()) {
+export function prepare(nodes = relays(), report?: (p: Probe) => void) {
   return nodes.map(async (node) => {
+    const start = performance.now();
+    let ok = false;
     try {
       const [chain, healthy] = await Promise.all([
         node.getChainId(),
         node.healthy?.() ?? true,
       ]);
-      return chain === sepolia.id && healthy ? node : null;
+      ok = chain === sepolia.id && healthy;
+      return ok ? node : null;
     } catch {
       return null;
+    } finally {
+      if (node.host)
+        report?.({
+          host: node.host,
+          ms: Math.round(performance.now() - start),
+          block: node.height?.() ?? 0,
+          ok,
+        });
     }
   });
 }

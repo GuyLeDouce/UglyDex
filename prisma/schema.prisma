@@ -1590,6 +1590,8 @@ model AgentProfile {
 }
 
 model AgentJob {
+  deliveries Json @default("[]")
+  timing Json?
   @@index([checkpoint])
   gasWei String?
   priorHash String?
