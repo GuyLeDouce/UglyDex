@@ -22,8 +22,14 @@ it('rejects public and non-admin access and wrong destinations', () => {
   ])
     expect(() => privateChannel(item, roles, guild, owner, bot)).toThrow();
   expect(() =>
-    privateChannel(ch, [{ id: role, permissions: '0' }], guild, owner, bot),
-  ).toThrow();
+    privateChannel(
+      ch,
+      [{ id: role, name: 'Testers', permissions: '0' }],
+      guild,
+      owner,
+      bot,
+    ),
+  ).toThrow('Testers (' + role + ')');
   expect(privateChannel(ch, roles, guild, owner, bot)).toBe('missions');
 });
 afterEach(() => {

@@ -23,6 +23,7 @@ const channel = z.object({
 const roles = z.array(
   z.object({
     id,
+    name: z.string().optional(),
     permissions: bits,
     tags: z.object({ bot_id: id.optional() }).optional(),
   }),
@@ -46,6 +47,7 @@ export function privateChannel(
   );
   if (!everyone || !(everyone.deny & VIEW) || everyone.allow & VIEW)
     throw Error('Channel must deny View Channel to @everyone.');
+  const viewers: string[] = [];
   for (const rule of ch.permission_overwrites) {
     if (!(rule.allow & VIEW)) continue;
     if (rule.type === 1) {
@@ -54,9 +56,15 @@ export function privateChannel(
     } else {
       const r = group.find((v) => v.id === rule.id);
       if (!r || (!(r.permissions & ADMIN) && r.tags?.bot_id !== bot))
-        throw Error('Channel allows a role without Administrator permission.');
+        viewers.push(r?.name ? r.name + ' (' + rule.id + ')' : rule.id);
     }
   }
+  if (viewers.length)
+    throw Error(
+      'Channel allows View Channel for non-admin roles. Remove the explicit allow for ' +
+        viewers.join(', ') +
+        '.',
+    );
   return ch.name;
 }
 async function discord(path: string, body?: object) {
