@@ -1,4 +1,5 @@
 import 'server-only';
+import { adminLoginStatement, adminWallets } from './admin-wallets';
 import {
   createHmac,
   randomBytes,
@@ -96,12 +97,17 @@ export async function walletChallenge(address: string, origin: string) {
     expirationTime: expiresAt,
     statement: session
       ? 'Link this wallet to your UglyDex collector. If wallet sharing is enabled, this wallet will be publicly associated with your collector profile. This does not authorize a transaction.'
-      : 'Sign in to UglyDex. This does not authorize a transaction.',
+      : adminWallets().includes(wallet)
+        ? adminLoginStatement
+        : 'Sign in to UglyDex. This does not authorize a transaction.',
   });
   await db().authChallenge.create({
     data: {
       id: authHash(token),
-      kind: 'wallet',
+      kind:
+        !session && adminWallets().includes(wallet)
+          ? 'admin-wallet-login'
+          : 'wallet',
       subject: wallet,
       message,
       collectorId: session?.collectorId,
@@ -114,7 +120,11 @@ export async function walletChallenge(address: string, origin: string) {
 export async function installSession(
   collectorId: string,
   walletAddress?: string,
-  proof?: { method: 'WALLET_SIWE' | 'DISCORD_OAUTH'; credential: string },
+  proof?: {
+    method: 'WALLET_SIWE' | 'DISCORD_OAUTH';
+    credential: string;
+    adminLogin?: boolean;
+  },
 ) {
   const jar = await cookies(),
     old = jar.get(sessionCookie)?.value,
@@ -130,6 +140,22 @@ export async function installSession(
       throw new Error('INVALID_CHALLENGE');
     if (old)
       await tx.authSession.deleteMany({ where: { tokenHash: authHash(old) } });
+    if (
+      proof?.method === 'WALLET_SIWE' &&
+      proof.adminLogin &&
+      walletAddress === proof.credential &&
+      adminWallets().includes(walletAddress)
+    ) {
+      await tx.authChallenge.create({
+        data: {
+          id: authHash('wallet-admin:' + authHash(token)),
+          kind: 'wallet-admin-grant',
+          subject: walletAddress,
+          collectorId,
+          expiresAt: new Date(Date.now() + 7 * 86400000),
+        },
+      });
+    }
     await tx.authSession.create({
       data: {
         tokenHash: authHash(token),
@@ -168,7 +194,7 @@ export async function verifyWallet(signature: Hex, origin: string) {
     session = await currentSession();
   if (
     !challenge ||
-    challenge.kind !== 'wallet' ||
+    (challenge.kind !== 'wallet' && challenge.kind !== 'admin-wallet-login') ||
     !challenge.message ||
     !challenge.message.startsWith(
       new URL(origin).host +
@@ -389,6 +415,7 @@ export async function verifyWallet(signature: Hex, origin: string) {
   await installSession(result, challenge.subject, {
     method: 'WALLET_SIWE',
     credential: challenge.subject,
+    adminLogin: !session && challenge.kind === 'admin-wallet-login',
   });
   // A fresh proof may arrive after this wallet's ownership was indexed. Reconcile
   // current indexed holdings now; historical attribution still uses proof dates.

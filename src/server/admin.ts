@@ -1,4 +1,5 @@
 import 'server-only';
+import { adminWallets } from './admin-wallets';
 import { currentSession, authHash } from './auth';
 import { configuredAdminOwner } from '@/domain/admin-profiles';
 import { db } from './db';
@@ -11,6 +12,38 @@ export async function adminActor() {
   );
   if (!owner) return null;
   const s = await currentSession();
+  if (s?.authMethod === 'WALLET_SIWE') {
+    const wallet = adminWallets().find(
+      (address) =>
+        s.credentialFingerprint === authHash('WALLET_SIWE:' + address),
+    );
+    if (!wallet) return null;
+    // Only a fresh, explicit admin sign-in receives a session-bound grant.
+    const grant = await db().authChallenge.findFirst({
+      where: {
+        id: authHash('wallet-admin:' + s.tokenHash),
+        kind: 'wallet-admin-grant',
+        subject: wallet,
+        collectorId: s.collectorId,
+        consumedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      select: { id: true },
+    });
+    if (!grant) return null;
+    const active = await db().collectorWallet.findFirst({
+      where: {
+        collectorId: s.collectorId,
+        chainId: 1,
+        walletAddress: wallet,
+        status: 'ACTIVE',
+        revokedAt: null,
+        collector: { mergedIntoCollectorId: null },
+      },
+      select: { id: true },
+    });
+    return active ? 'collector:' + s.collectorId : null;
+  }
   if (s?.authMethod === 'WORK_ADMIN') {
     const issuer = await db().externalIdentity.findUnique({
       where: {
