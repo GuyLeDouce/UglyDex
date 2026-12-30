@@ -275,7 +275,11 @@ export async function rehearse(
       ? gasQuote(base, tip, draft.fee, mode)
       : { fee: draft.fee, tip: undefined };
   } catch {
-    throw new RuleError('Gas exceeds the selected cap. Wait or adjust it.');
+    throw new RuleError(
+      'Gas cap too low. Current base fee is ' +
+        formatGwei(base) +
+        ' gwei before the tip. Review the ceiling and simulate again.',
+    );
   }
   const plan: Plan = armed ?? {
     ...draft,
@@ -286,7 +290,11 @@ export async function rehearse(
   };
   const tx = exactMint(plan, address);
   if (base + tx.maxPriorityFeePerGas > tx.maxFeePerGas)
-    throw new RuleError('Current gas exceeds the cap.');
+    throw new RuleError(
+      'Gas cap too low. Base plus tip requires ' +
+        formatGwei(base + tx.maxPriorityFeePerGas) +
+        ' gwei. Review and simulate again.',
+    );
   // Only the pinned test drop can be rehearsed at a shifted start.
   const shifted = !external(plan) && BigInt(draft.starts) > block.timestamp;
   const data = shifted

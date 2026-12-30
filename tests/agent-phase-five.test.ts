@@ -8,7 +8,7 @@ import {
   risk,
   type Scan,
 } from '@/domain/mission';
-import { planFields, exactMint, checkCost } from '@/domain/agent';
+import { asDraft, planFields, exactMint, checkCost } from '@/domain/agent';
 import { validateTerms } from '@/server/agent-scout';
 import { sepoliaClient } from '@/server/agent-chain';
 import queue from '../contracts/agent/queue.json';
@@ -35,6 +35,17 @@ const s: Scan = {
   warnings: [],
   codeHash: p.codeHash!,
 };
+it('keeps the selected ceiling across a cheap quote and a later Rush spike', () => {
+  const signed = { ...p, fee: '0.00005041', tip: '0.00001' };
+  const saved = asDraft(signed, '0.1');
+  expect(saved.fee).toBe('0.1');
+  expect(saved).not.toHaveProperty('tip');
+  expect(asDraft(signed).fee).toBe(signed.fee);
+  expect(() => gasQuote(173353n, 5000n, signed.fee, 'Ugly Rush')).toThrow();
+  expect(gasQuote(173353n, 5000n, saved.fee, 'Ugly Rush').fee).toBe(
+    '0.000530059',
+  );
+});
 it('schedules every remaining preflight once', () => {
   const start = p.starts * 1000;
   let now = start - 90000000;

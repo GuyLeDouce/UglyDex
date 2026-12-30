@@ -232,10 +232,10 @@ export function nextOrder(
   return nonce;
 }
 
-export function asDraft(p: Plan): Draft {
+export function asDraft(p: Plan, ceiling = p.fee): Draft {
   return draftFields.parse(
     Object.fromEntries(
-      Object.entries(p).filter(
+      Object.entries({ ...p, fee: ceiling }).filter(
         ([k]) => !['id', 'nonce', 'codeHash', 'tip'].includes(k),
       ),
     ),
