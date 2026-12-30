@@ -37,6 +37,7 @@ export function privateChannel(
   guild: string,
   owner: string,
   bot: string,
+  members = new Map<string, { admin: boolean; username: string }>(),
 ) {
   const ch = channel.parse(raw);
   const group = roles.parse(rawRoles);
@@ -51,8 +52,11 @@ export function privateChannel(
   for (const rule of ch.permission_overwrites) {
     if (!(rule.allow & VIEW)) continue;
     if (rule.type === 1) {
-      if (rule.id !== owner && rule.id !== bot)
-        viewers.push('member ' + rule.id);
+      const member = members.get(rule.id);
+      if (rule.id !== owner && rule.id !== bot && !member?.admin)
+        viewers.push(
+          'member ' + rule.id + (member ? ' (@' + member.username + ')' : ''),
+        );
     } else {
       const r = group.find((v) => v.id === rule.id);
       if (!r || (!(r.permissions & ADMIN) && r.tags?.bot_id !== bot))
@@ -98,7 +102,38 @@ export async function sendNotice(owner: string, message: string) {
   ]);
   const bot = id.parse(me.id);
   if (!me.bot) throw Error('Bot identity unavailable.');
-  const name = privateChannel(ch, group, guild, owner, bot);
+  const target = channel.parse(ch);
+  if (target.guild_id !== guild || target.id !== destination)
+    throw Error('Wrong server or destination.');
+  const admins = new Set(
+    roles
+      .parse(group)
+      .filter((r) => r.permissions & ADMIN)
+      .map((r) => r.id),
+  );
+  const members = new Map<string, { admin: boolean; username: string }>();
+  const extra = target.permission_overwrites.filter(
+    (r) => r.type === 1 && r.allow & VIEW && r.id !== bot && r.id !== owner,
+  );
+  // Bound Discord requests. Any unresolved member still blocks delivery.
+  for (const rule of extra.slice(0, 5)) {
+    try {
+      const m = z
+        .object({
+          user: z.object({ id, username: z.string() }),
+          roles: z.array(id),
+        })
+        .parse(await discord('guilds/' + guild + '/members/' + rule.id));
+      if (m.user.id === rule.id)
+        members.set(rule.id, {
+          admin: m.roles.some((r) => admins.has(r)),
+          username: m.user.username,
+        });
+    } catch {
+      break;
+    }
+  }
+  const name = privateChannel(ch, group, guild, owner, bot, members);
   const receipt = await discord('channels/' + destination + '/messages', {
     allowed_mentions: { parse: [] },
     content:

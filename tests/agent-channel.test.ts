@@ -80,3 +80,38 @@ it('rechecks permissions on every send and verifies the receipt', async () => {
     request.mock.calls.filter(([, o]) => o.method === 'POST'),
   ).toHaveLength(1);
 });
+it('checks individual administrator grants again before each delivery', async () => {
+  vi.stubEnv('AGENT_DISCORD_BOT_TOKEN', 'fake');
+  vi.stubEnv('AGENT_DISCORD_GUILD_ID', guild);
+  const viewer = '555555555555555555';
+  let member = { user: { id: viewer, username: 'tester' }, roles: [role] };
+  let sent = 0;
+  vi.stubGlobal('fetch', async (url: string, opts: RequestInit) => {
+    if (opts.method === 'POST') {
+      sent++;
+      return Response.json({
+        channel_id: destination,
+        id: role,
+        author: { id: bot },
+      });
+    }
+    if (url.endsWith('/members/' + viewer)) return Response.json(member);
+    return Response.json(
+      url.endsWith('roles')
+        ? roles
+        : url.endsWith('@me')
+          ? { bot: true, id: bot }
+          : {
+              ...ch,
+              permission_overwrites: [deny, { ...grant, type: 1, id: viewer }],
+            },
+    );
+  });
+  await sendNotice(owner, 'test');
+  member.roles = [];
+  await expect(sendNotice(owner, 'test')).rejects.toThrow('@tester');
+  member.roles = [role];
+  member.user.id = owner;
+  await expect(sendNotice(owner, 'test')).rejects.toThrow('member ' + viewer);
+  expect(sent).toBe(1);
+});
