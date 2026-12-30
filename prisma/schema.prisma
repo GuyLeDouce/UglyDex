@@ -1574,6 +1574,11 @@ model CityPresence {
 }
 
 model AgentProfile {
+  patch String @default("Radar")
+  alertCollector String?
+  alertDiscord String?
+  alertSince DateTime?
+  alertNote String?
   address String @id
   actor String
   name String
@@ -1585,6 +1590,7 @@ model AgentProfile {
 }
 
 model AgentJob {
+  noticeState String?
   releasedAt DateTime?
   id String @id
   actor String

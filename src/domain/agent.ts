@@ -31,7 +31,9 @@ export const ceilingField = z
   .string()
   .regex(/^0(\.\d{1,18})?$/)
   .refine((v) => parseEther(v) > 0n && parseEther(v) <= parseEther('0.02'));
+export const patches = ['Radar', 'Bolt', 'Orbit'] as const;
 export const profileFields = z.strictObject({
+  patch: z.enum(patches).optional(),
   name: z.string().trim().min(1).max(28),
   token: z.number().int().min(1).max(4444).nullable(),
   ceiling: ceilingField,
@@ -67,11 +69,20 @@ export const draftFields = baseFields.refine(valid);
 export const planFields = baseFields
   .extend({
     codeHash: hashField.optional(),
+    tip: z
+      .string()
+      .regex(/^0\.\d{1,9}$/)
+      .refine((v) => parseGwei(v) > 0n && parseGwei(v) <= 1000000n)
+      .optional(),
     nonce: z.number().int().min(0).max(2147483647),
     id: z.uuid(),
   })
   .refine(valid)
-  .refine((p) => external(p) === !!p.codeHash);
+  .refine(
+    (p) =>
+      external(p) === !!p.codeHash &&
+      (!p.tip || parseGwei(p.tip) <= parseGwei(p.fee)),
+  );
 export type Draft = z.infer<typeof draftFields>;
 export type Plan = z.infer<typeof planFields>;
 export type Profile = z.infer<typeof profileFields>;
@@ -89,6 +100,7 @@ export type Overview = {
   draft: Draft | null;
   activity: Activity[];
   tokens: number[];
+  alerts?: { available: boolean; enabled: boolean; last: string | null };
 };
 export const liveStates = ['armed', 'broadcasting', 'pending'];
 export const expires = (p: Draft) => p.starts + 60 * p.minutes;
@@ -124,7 +136,11 @@ export function exactMint(p: Plan, address: Address) {
     value,
     gas,
     maxFeePerGas,
-    maxPriorityFeePerGas: maxFeePerGas < 100000n ? maxFeePerGas : 100000n,
+    maxPriorityFeePerGas: p.tip
+      ? parseGwei(p.tip)
+      : maxFeePerGas < 100000n
+        ? maxFeePerGas
+        : 100000n,
     nonce: p.nonce,
     chainId: 11155111,
     type: 'eip1559',
@@ -198,4 +214,14 @@ export function nextOrder(
   if (total > balance || total > parseEther('0.02'))
     throw Error('Queue exceeds wallet balance or the 0.02 ETH queue limit.');
   return nonce;
+}
+
+export function asDraft(p: Plan): Draft {
+  return draftFields.parse(
+    Object.fromEntries(
+      Object.entries(p).filter(
+        ([k]) => !['id', 'nonce', 'codeHash', 'tip'].includes(k),
+      ),
+    ),
+  );
 }

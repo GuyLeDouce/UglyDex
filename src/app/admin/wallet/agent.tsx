@@ -11,10 +11,16 @@ import {
   useSignTransaction,
   type ConnectedWallet,
 } from '@privy-io/react-auth';
-import { formatEther, getAddress, keccak256, type Hex } from 'viem';
+import { usePathname } from 'next/navigation';
+import { Insignia, MissionBoard, Brief } from './missions';
+import { parseDrop, type Scan } from '@/domain/mission';
+import { parseGwei, formatEther, getAddress, keccak256, type Hex } from 'viem';
 import { squigArtwork } from '@/domain/assets';
 import { Artwork } from '@/components/artwork';
 import {
+  asDraft,
+  patches,
+  planFields,
   costs,
   methods,
   external,
@@ -69,7 +75,7 @@ const defaultProfile = {
   enabled: false,
   ceiling: '0.005',
 };
-const tabs = ['Wallet', 'Agent', 'Schedule', 'Activity'] as const;
+const tabs = ['Missions', 'Wallet', 'Schedule', 'Agent', 'Activity'] as const;
 type Tab = (typeof tabs)[number];
 export function Agent({
   wallet,
@@ -89,7 +95,13 @@ export function Agent({
   const address = getAddress(wallet.address);
   const { getAccessToken } = usePrivy();
   const { signTransaction } = useSignTransaction();
-  const [tab, show] = useState<Tab>('Wallet');
+  const path = usePathname();
+  const [scan, report] = useState<Scan>();
+  const [adaptive, auto] = useState(false);
+  const [sim, simulation] = useState<{ key: string; note: string }>();
+  const [tab, show] = useState<Tab>(
+    path === '/admin/agent' ? 'Missions' : 'Wallet',
+  );
   const [state, setState] = useState<Overview>();
   const [profile, edit] = useState<Profile>(defaultProfile);
   const [form, fill] = useState(blank);
@@ -181,6 +193,7 @@ export function Agent({
       tell(await task());
       await load();
     } catch (e) {
+      simulation(undefined);
       tell(
         e instanceof Error && e.constructor === Error && e.message.length < 200
           ? e.message
@@ -263,14 +276,74 @@ export function Agent({
       );
     return p.data;
   }
-  async function arm() {
+  async function discover() {
+    let contract;
+    try {
+      contract = parseDrop(form.contract);
+    } catch {
+      throw Error(
+        'Paste a Sepolia address or Sepolia Etherscan contract link.',
+      );
+    }
+    const result: Scan = await api('scan', { contract });
+    report(result);
+    setProof(undefined);
+    const method = result.proof
+      ? (result.methods.find(isProof) ?? result.methods[0])
+      : result.methods[0];
+    const starts = Math.max(
+      blank().starts,
+      tail ? expires(tail.plan) : 0,
+      result.opens ?? 0,
+    );
+    fill({
+      ...form,
+      contract,
+      method,
+      starts: Math.ceil(starts / 60) * 60,
+      proof: isProof(method) ? (result.proof ?? []) : undefined,
+      price: result.price ?? '',
+    });
+    return 'Scan complete. Check the suggested terms before signing.';
+  }
+  async function arm(onlyTest = false) {
     const draft = readForm();
     checkCost(draft, current!.ceiling);
-    const { nonce, remaining, codeHash, baseNonce } = await api('preview', {
-      draft,
-    });
-    const plan = { ...draft, id: crypto.randomUUID(), nonce, codeHash };
-    if (!!codeHash !== external(draft)) throw Error('Check contract type.');
+    const preview = await api('preview', { draft, adaptive });
+    const { remaining, baseNonce, gas, block, shifted } = preview;
+    const plan = planFields.parse(preview.plan);
+    const { nonce, codeHash } = plan;
+    if (
+      JSON.stringify(asDraft(plan)) !==
+        JSON.stringify({ ...draft, fee: plan.fee }) ||
+      parseGwei(plan.fee) > parseGwei(draft.fee) ||
+      (!adaptive && plan.fee !== draft.fee)
+    )
+      throw Error('Order changed during simulation.');
+    if (
+      scan?.contract === draft.contract &&
+      codeHash &&
+      scan.codeHash !== codeHash
+    )
+      throw Error('Bytecode changed. Scan again.');
+    checkCost(plan, current!.ceiling);
+    const note =
+      (preview.projected
+        ? 'Projected start time · gas limit only'
+        : shifted
+          ? 'Test rehearsal using current block time'
+          : 'Simulation passed') +
+      ' · block ' +
+      block +
+      ' · ' +
+      gas +
+      ' gas · fee cap ' +
+      plan.fee +
+      ' gwei · max ' +
+      formatEther(costs(plan).total) +
+      ' ETH';
+    simulation({ key: JSON.stringify([form, adaptive]), note });
+    if (onlyTest) return 'Simulation complete. No signature requested.';
     const tx = exactMint(plan, address);
     const { reader } = await connect(wallet);
     if (
@@ -287,6 +360,7 @@ export function Agent({
       !window.confirm(
         [
           'Authorize one offline Sepolia mint?',
+          note,
           'Contract: ' + tx.to,
           'To your wallet: ' + address,
           methods[plan.method ?? 'field'],
@@ -307,6 +381,12 @@ export function Agent({
             plan.fee +
             ' gwei',
           'Maximum total: ' + formatEther(costs(plan).total) + ' test ETH',
+          'Priority fee up to ' +
+            (plan.tip ??
+              (tx.maxPriorityFeePerGas === tx.maxFeePerGas
+                ? plan.fee
+                : '0.0001')) +
+            ' gwei',
           'Nonce ' +
             nonce +
             ' · up to ' +
@@ -347,15 +427,7 @@ export function Agent({
   async function cancel(j: Activity) {
     await api('cancel', { id: j.id });
     setProof(undefined);
-    fill(
-      draftFields.parse(
-        Object.fromEntries(
-          Object.entries(j.plan).filter(
-            ([k]) => !['id', 'nonce', 'codeHash'].includes(k),
-          ),
-        ),
-      ),
-    );
+    fill(asDraft(j.plan));
     show('Schedule');
     return 'Cancelled and removed from the queue. Review changes and sign again to reschedule.';
   }
@@ -399,7 +471,10 @@ export function Agent({
   }
   const p = draftFields.safeParse(form);
   const tokens = state?.tokens.filter((id) => String(id).includes(query)) ?? [];
-  const avatar = profile.token;
+  const avatar =
+    profile.token && state?.tokens.includes(profile.token)
+      ? profile.token
+      : state?.tokens[0];
   const remaining = live
     ? Math.max(0, Math.ceil(live.plan.starts - now / 1000))
     : 0;
@@ -409,17 +484,18 @@ export function Agent({
   };
   return (
     <>
-      <div className={s.hero}>
+      <div className={s.hero} data-patch={profile.patch || 'Radar'}>
         <div className={s.heroCopy}>
-          <small>SEPOLIA　/　TEST ETH</small>
-          <h2 title={balance}>
+          <small>
+            SEPOLIA　/　{(profile.patch || 'Radar').toUpperCase()}　·　
+            {avatar ? '#' + avatar : 'UNASSIGNED'}
+          </small>
+          <h2>{profile.name || 'Agent Ugly'}</h2>
+          <strong className={s.funds} title={balance}>
             {balance.endsWith(' ETH')
-              ? Number(balance.split(' ')[0]).toLocaleString('en-US', {
-                  maximumFractionDigits: 6,
-                })
-              : balance}{' '}
-            <em>ETH</em>
-          </h2>
+              ? Number(balance.split(' ')[0]).toFixed(6) + ' test ETH'
+              : balance}
+          </strong>
           <button
             className={s.address}
             onClick={() =>
@@ -459,7 +535,8 @@ export function Agent({
           ) : (
             <b>?</b>
           )}
-          <span>{profile.name || 'Agent Ugly'}</span>
+          <Insignia patch={profile.patch} />
+          <span>{avatar ? 'SQUIG #' + avatar : 'PICK AVATAR'}</span>
         </button>
       </div>
       <div className={s.bar}>
@@ -516,10 +593,31 @@ export function Agent({
           </button>
         </section>
       )}
+      {tab === 'Missions' && state && (
+        <MissionBoard
+          now={now}
+          state={state}
+          queue={queue}
+          launch={() => switchTo('Schedule')}
+          history={() => switchTo('Activity')}
+        />
+      )}
       {tab === 'Agent' && state && (
         <section>
           <small>01　/　PERSONALIZE</small>
-          <h2>Meet your agent</h2>
+          <h2>Agent ID</h2>
+          <div className={s.patches}>
+            {patches.map((k) => (
+              <button
+                key={k}
+                aria-pressed={(profile.patch ?? 'Radar') === k}
+                onClick={() => edit({ ...profile, patch: k })}
+              >
+                <Insignia patch={k} />
+                {k}
+              </button>
+            ))}
+          </div>
           <div className={s.grid}>
             <label>
               Agent name
@@ -593,12 +691,62 @@ export function Agent({
           <button className={s.secondary} onClick={() => switchTo('Schedule')}>
             Open schedule →
           </button>
+          <article>
+            <small>DISCORD　/　PRIVATE ALERTS</small>
+            <p>
+              {state.alerts?.enabled
+                ? 'Private alerts enabled'
+                : state.alerts?.available
+                  ? 'Opt in to DMs for scheduled, cancelled, completed and failed missions.'
+                  : 'Offline · Requires Discord owner sign-in and a configured bot.'}
+            </p>
+            {state.alerts?.last && <p>{state.alerts.last}</p>}
+            {(state.alerts?.available || state.alerts?.enabled) && (
+              <button
+                className={s.secondary}
+                disabled={disabled}
+                onClick={() =>
+                  run(async () => {
+                    await api('alerts', { enabled: !state.alerts?.enabled });
+                    return 'Alert settings updated.';
+                  })
+                }
+              >
+                {state.alerts?.enabled
+                  ? 'Turn off alerts'
+                  : 'Enable private alerts'}
+              </button>
+            )}
+          </article>
         </section>
       )}
       {tab === 'Schedule' && state && (
         <section>
           <small>02　/　SEPOLIA ONLY</small>
-          <h2>Schedule a mint</h2>
+          <h2>Plan a mission</h2>
+          <label>
+            Drop contract
+            <input
+              value={form.contract}
+              placeholder="0x… or Sepolia Etherscan link"
+              onChange={(e) => {
+                report(undefined);
+                setProof(undefined);
+                fill({
+                  ...form,
+                  contract: e.target.value.trim(),
+                  proof: undefined,
+                });
+              }}
+            />
+          </label>
+          <button
+            disabled={disabled || !form.contract}
+            onClick={() => run(discover)}
+          >
+            Scan drop →
+          </button>
+          {scan && scan.contract === form.contract && <Brief scan={scan} />}
           <div className={s.cost}>
             <small>
               QUEUE · {queue.length} / {queueSize}
@@ -641,7 +789,13 @@ export function Agent({
                       : externalMint
                         ? form.price
                         : '0',
-                  proof: isProof(method) ? (form.proof ?? []) : undefined,
+                  proof: isProof(method)
+                    ? (form.proof ??
+                      (scan?.contract === form.contract
+                        ? scan.proof
+                        : undefined) ??
+                      [])
+                    : undefined,
                 });
               }}
             >
@@ -723,16 +877,6 @@ export function Agent({
               </a>
             )}
           </details>
-          <label>
-            Drop contract
-            <input
-              value={form.contract}
-              placeholder="0x… or deploy above"
-              onChange={(e) =>
-                fill({ ...form, contract: e.target.value.trim() })
-              }
-            />
-          </label>
           <div className={s.grid}>
             <label>
               Start · {Intl.DateTimeFormat().resolvedOptions().timeZone}
@@ -825,6 +969,29 @@ export function Agent({
             pass simulation at dispatch. An unused earlier nonce blocks later
             orders. Cancel from the end or stop all.
           </p>
+          <label className={s.toggle}>
+            <input
+              type="checkbox"
+              checked={adaptive}
+              onChange={(e) => auto(e.target.checked)}
+            />{' '}
+            Adaptive gas
+          </label>
+          <p>
+            Quote twice the current base fee plus a network tip up to 0.001
+            gwei, within your cap. Fees lock at signature. The agent waits if
+            gas rises above the signed limit.
+          </p>
+          <button
+            disabled={disabled}
+            className={s.secondary}
+            onClick={() => run(() => arm(true))}
+          >
+            Simulate mint
+          </button>
+          {sim?.key === JSON.stringify([form, adaptive]) && (
+            <p role="status">{sim.note}</p>
+          )}
           {!current?.enabled && (
             <p>Enable your agent in the Agent tab to arm a mint.</p>
           )}
@@ -847,7 +1014,7 @@ export function Agent({
               queue.some((j) => j.status !== 'armed') ||
               !current?.enabled
             }
-            onClick={() => run(arm)}
+            onClick={() => run(() => arm())}
           >
             Review &amp; sign mint
           </button>

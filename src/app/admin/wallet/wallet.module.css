@@ -459,3 +459,170 @@
     font-size: 13px;
   }
 }
+
+/* Mission Control */
+.shell .bar {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.shell .hero {
+  --signal: #63ffe1;
+  background:
+    radial-gradient(circle at 84% 34%, #69327f, transparent 43%),
+    linear-gradient(125deg, #191f39, #332162);
+}
+.shell .hero[data-patch='Bolt'] {
+  --signal: #ffe24e;
+  background: linear-gradient(120deg, #271936, #662c45);
+}
+.shell .hero[data-patch='Orbit'] {
+  --signal: #d7aeff;
+  background: linear-gradient(120deg, #121836, #392677);
+}
+.hero::after {
+  content: '';
+  position: absolute;
+  right: -8%;
+  top: 50%;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  z-index: -1;
+  background: repeating-radial-gradient(
+    circle,
+    transparent 0 29px,
+    var(--signal) 30px 31px,
+    transparent 32px 40px
+  );
+  opacity: 0.23;
+}
+.shell .heroCopy h2 {
+  font-size: clamp(32px, 5.6vw, 68px);
+  text-shadow: 0 4px #0e0f21;
+  overflow-wrap: anywhere;
+}
+.shell .heroCopy small {
+  color: var(--signal);
+}
+.shell .funds {
+  display: block;
+  font: 700 15px monospace;
+  margin: 10px 0;
+  color: #ffedac;
+}
+.shell .portrait {
+  border-color: var(--signal);
+  overflow: visible;
+}
+.shell .portrait .pin {
+  position: absolute;
+  right: -12%;
+  top: -13%;
+  width: 40%;
+  height: auto;
+  transform: rotate(9deg);
+  filter: drop-shadow(1px 3px #14122f);
+}
+.shell .numbers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 24px 0 12px;
+}
+.numbers div {
+  padding: clamp(12px, 2vw, 21px);
+  background: linear-gradient(135deg, #282340, #1b182b);
+  border: 1px solid #504361;
+  border-radius: 17px;
+  min-width: 0;
+}
+.shell .numbers small {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: #d7c6f7;
+}
+.numbers strong {
+  display: block;
+  font: 400 clamp(22px, 3.3vw, 35px) var(--font-uglydex-display);
+  color: var(--mint);
+  margin-top: 6px;
+}
+.numbers div:nth-child(3) strong,
+.numbers div:nth-child(4) strong {
+  color: var(--gold);
+}
+.shell .legend {
+  font-size: 12px;
+  color: #bcb5d1;
+}
+.shell .operation {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(112deg, #2c224b 15%, #1f1934);
+}
+.operation::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: repeating-linear-gradient(
+    -57deg,
+    transparent 0 11px,
+    #e392fa22 11px 17px
+  );
+  mask-image: linear-gradient(90deg, transparent 45%, #000);
+}
+.shell .order {
+  border-left: 4px solid var(--mint);
+  padding: 16px;
+  background: #141127;
+  border-radius: 4px 17px 17px 4px;
+  margin: 14px 0;
+}
+.shell .order strong {
+  color: var(--gold);
+  font: 700 20px monospace;
+}
+.shell .warning {
+  color: #ffde86;
+}
+.shell .patches {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.shell .patches button {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  background: #151125;
+  color: #fff7df;
+  border: 2px solid #51475e;
+}
+.shell .patches svg {
+  display: block;
+  margin: auto;
+}
+.shell .patches button[aria-pressed='true'] {
+  border-color: var(--mint);
+  color: var(--mint);
+  background: #2a3445;
+}
+@media (max-width: 680px) {
+  .shell .numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shell .bar button {
+    font-size: clamp(10px, 2.6vw, 13px);
+    padding: 9px 1px;
+    letter-spacing: -0.02em;
+  }
+  .shell .funds {
+    font-size: 12px;
+  }
+  .shell .heroCopy small {
+    font-size: 9px;
+  }
+}

@@ -22,6 +22,7 @@ export function sepoliaClient() {
   const key = process.env.WALLET_ALCHEMY_KEY?.trim();
   return createPublicClient({
     chain: sepolia,
+    ccipRead: false,
     transport: http(
       key
         ? 'https://eth-sepolia.g.alchemy.com/v2/' + encodeURIComponent(key)
@@ -112,7 +113,7 @@ export async function inspectDrop(
   return { nonce, balance, codeHash, remaining: 24 - Number(minted) };
 }
 // Conservative filter for delegatecall and callcode. Skip PUSH immediate data.
-function delegates(code: string) {
+export function delegates(code: string) {
   for (let i = 2; i < code.length; i += 2) {
     const op = parseInt(code.slice(i, i + 2), 16);
     if (op === 244 || op === 242) return true;

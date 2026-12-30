@@ -12,11 +12,11 @@ export default async function Page() {
   const appId = process.env.PRIVY_APP_ID?.trim();
   return (
     <div className={styles.shell}>
-      <small>UGLY LABS　/　OWNER ONLY　·　SEPOLIA</small>
+      <small>UGLY LABS　/　ADMIN ONLY　·　SEPOLIA</small>
       <h1>
         Ugly <span>Agent</span>
       </h1>
-      <p>Ugly Wallet　/　Test assets only</p>
+      <p>Mission Control　/　Test assets only</p>
       {appId && !process.env.PRIVY_APP_SECRET && (
         <p>Wallet creation locked. Server configuration pending.</p>
       )}
