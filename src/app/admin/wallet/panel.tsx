@@ -15,6 +15,7 @@ import {
   stringToHex,
 } from 'viem';
 import { sepolia } from 'viem/chains';
+import { checkBudget, testDeployment, testWallet } from './sepolia-check';
 import { transfer, type NFT } from './transfer';
 
 export default function Panel({ appId }: { appId: string }) {
@@ -303,6 +304,80 @@ function Dashboard({ wallet }: { wallet: ConnectedWallet }) {
       setBusy(false);
     }
   }
+  const [minted, setMinted] = useState(false);
+  async function mintCheck() {
+    if (lock.current || minted) return;
+    lock.current = true;
+    setBusy(true);
+    setStatus('Estimating Sepolia deployment gas…');
+    try {
+      await check();
+      const { reader, writer } = await connect(wallet);
+      const tx = testDeployment(
+        address,
+        await reader.getChainId(),
+        await reader.getTransactionCount({ address, blockTag: 'pending' }),
+      );
+      const gas = await reader.estimateGas({ ...tx, account: address });
+      const fees = await reader.estimateFeesPerGas();
+      const { limit, maximum } = checkBudget(
+        gas,
+        fees.maxFeePerGas,
+        await reader.getBalance({ address }),
+      );
+      if (
+        !window.confirm(
+          [
+            'Ethereum Sepolia · Deploy test NFTs',
+            'Mint to ' + address,
+            '1 ERC-721 and 3 copies of ERC-1155 #1',
+            'Value: 0 ETH. No token approvals.',
+            'Maximum gas cost: ' + formatEther(maximum) + ' Sepolia ETH',
+            'Continue to Privy for signing?',
+          ].join('\n'),
+        )
+      ) {
+        setStatus('Test cancelled.');
+        return;
+      }
+      await check();
+      testDeployment(
+        address,
+        await reader.getChainId(),
+        await reader.getTransactionCount({ address, blockTag: 'pending' }),
+      );
+      setStatus('Review the deployment in Privy…');
+      const hash = await writer.sendTransaction({
+        ...tx,
+        account: address,
+        chain: sepolia,
+        gas: limit,
+        ...fees,
+      });
+      setHash(hash);
+      setMinted(true);
+      setStatus('Submitted. Waiting for Sepolia…');
+      const receipt = await reader.waitForTransactionReceipt({
+        hash,
+        timeout: 120000,
+      });
+      setStatus(
+        receipt.status === 'success'
+          ? 'Test NFTs minted. Refresh once indexing completes.'
+          : 'Deployment reverted. Check history.',
+      );
+      reload();
+    } catch (e) {
+      setStatus(
+        e instanceof Error && e.constructor === Error
+          ? e.message
+          : 'Deployment unconfirmed. Check history before retrying.',
+      );
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
   const explorer = 'https://sepolia.etherscan.io/';
   return (
     <>
@@ -363,6 +438,20 @@ function Dashboard({ wallet }: { wallet: ConnectedWallet }) {
         <button disabled={busy || !to || !amount} onClick={send}>
           Review transfer
         </button>
+        {testWallet(address) &&
+          !minted &&
+          window.location.hash === '#sepolia-test' && (
+            <aside>
+              <h2>Sepolia NFT check</h2>
+              <p>
+                Deploy two test contracts. Mint one original and three editions
+                to this wallet. Gas only.
+              </p>
+              <button disabled={busy} onClick={mintCheck}>
+                Review test mint
+              </button>
+            </aside>
+          )}
         <p role="status">{status}</p>
         {hash && (
           <a target="_blank" rel="noreferrer" href={explorer + 'tx/' + hash}>
