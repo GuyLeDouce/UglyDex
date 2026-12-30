@@ -16,11 +16,13 @@ function NavigationLinks({
   slug,
   isPublic,
   arcade,
+  shop,
   claimPortal,
 }: {
   slug: string | null;
   isPublic: boolean;
   arcade: boolean;
+  shop: boolean;
   claimPortal: boolean;
 }) {
   return (
@@ -51,6 +53,7 @@ function NavigationLinks({
       <Link href="/squigs">Explore Squigs</Link>
       <Link href="/editions">Customs</Link>
       <Link href="/collectors">Top Collectors</Link>
+      {shop && <Link href="/marketplace">Malformed Marketplace</Link>}
       {claimPortal && (
         <Link href="/claim" prefetch={false}>
           Claim $CHARM
@@ -84,11 +87,13 @@ export function SiteHeader({
   slug,
   isPublic,
   arcade = false,
+  shop = false,
   claimPortal = false,
 }: {
   slug: string | null;
   isPublic: boolean;
   arcade?: boolean;
+  shop?: boolean;
   claimPortal?: boolean;
 }) {
   return (
@@ -129,6 +134,7 @@ export function SiteHeader({
           slug={slug}
           isPublic={isPublic}
           arcade={arcade}
+          shop={shop}
           claimPortal={claimPortal}
         />
       </nav>
@@ -160,6 +166,7 @@ export function SiteHeader({
             slug={slug}
             isPublic={isPublic}
             arcade={arcade}
+            shop={shop}
             claimPortal={claimPortal}
           />
           {!slug && (

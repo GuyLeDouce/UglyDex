@@ -1,3 +1,4 @@
+import { marketOpen } from '@/domain/market-launch';
 import { AdminShortcuts } from '../admin-shortcuts';
 import { CityShell } from './shell';
 import { collectorAvatar } from '@/server/collector-avatar';
@@ -21,6 +22,7 @@ export async function CityLayout({
   if (!session)
     return (
       <CityShell
+        shop={marketOpen()}
         signedIn={false}
         admin={false}
         avatar={null}
@@ -46,6 +48,7 @@ export async function CityLayout({
   ]);
   return (
     <CityShell
+      shop={marketOpen()}
       signedIn
       admin={Boolean(admin)}
       shortcuts={

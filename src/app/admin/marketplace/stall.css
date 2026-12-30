@@ -589,3 +589,16 @@ html:has(.stall dialog[open]) {
     margin: auto;
   }
 }
+
+.mm.stall .stall-connect {
+  background: #271a40;
+  border: 1px solid #8260aa;
+  padding: 20px;
+  border-radius: 16px;
+  margin-top: 16px;
+}
+.mm.stall .stall-connect a {
+  display: inline-block;
+  color: #7ffbe4;
+  margin-top: 14px;
+}

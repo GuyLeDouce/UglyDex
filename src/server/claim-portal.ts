@@ -1,3 +1,4 @@
+import { marketOpen } from '@/domain/market-launch';
 import 'server-only';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { cache } from 'react';
@@ -7,7 +8,7 @@ import { authHash, currentSession } from './auth';
 import { currentSquigHolder } from './holder-access';
 import { db } from './db';
 
-export const claimPortalViewer = cache(async () => {
+const viewerFor = cache(async (shopping: boolean) => {
   if (process.env.CHARM_CLAIM_PORTAL_ENABLED !== '1') return null;
   const session = await currentSession();
   if (!session) return null;
@@ -15,6 +16,7 @@ export const claimPortalViewer = cache(async () => {
     session.authMethod === 'DISCORD_OAUTH' &&
     (await adminActor()) === `collector:${session.collectorId}`;
   if (
+    !shopping &&
     !admin &&
     (process.env.CHARM_CLAIM_HOLDERS_ENABLED !== '1' ||
       (await currentSquigHolder())?.collectorId !== session.collectorId)
@@ -48,6 +50,14 @@ export const claimPortalViewer = cache(async () => {
   return admin && !discord ? null : { ...viewer, admin, discord };
 });
 
+export const claimPortalViewer = () => viewerFor(false);
+export async function shopper() {
+  if (!marketOpen()) return null;
+  const viewer = await viewerFor(true);
+  return viewer?.discord && viewer.discordTrackingConsent
+    ? { ...viewer, discord: viewer.discord }
+    : null;
+}
 export const claimPortalActor = cache(async () => {
   const viewer = await claimPortalViewer();
   return viewer?.discord ? { ...viewer, discord: viewer.discord } : null;
@@ -152,7 +162,7 @@ const operationSchema = z
   .nullable();
 
 async function callClaimPortal(
-  actor: NonNullable<Awaited<ReturnType<typeof claimPortalActor>>>,
+  actor: NonNullable<Awaited<ReturnType<typeof claimPortalActor>>> | null,
   action:
     | 'quote'
     | 'execute'
@@ -160,6 +170,7 @@ async function callClaimPortal(
     | 'miracle'
     | 'miracleStatus'
     | 'store'
+    | 'browse'
     | 'shelf'
     | 'inventory'
     | 'buy',
@@ -183,9 +194,10 @@ async function callClaimPortal(
   )
     throw new Error('CLAIM_PORTAL_UNAVAILABLE');
 
+  if (!actor && action !== 'browse') throw Error('Unavailable');
   const path = `/internal/claims/${action}`;
   const body = JSON.stringify({
-    discordId: actor.discord.externalId,
+    discordId: actor?.discord.externalId ?? 'guest',
     ...options,
   });
   const timestamp = String(Date.now());
@@ -363,7 +375,7 @@ export async function marketRequest(
   actor: NonNullable<Awaited<ReturnType<typeof claimPortalActor>>>,
   purchase?: MarketPurchase,
 ) {
-  if (!actor.admin || !actor.discordTrackingConsent)
+  if ((!actor.admin && !marketOpen()) || !actor.discordTrackingConsent)
     throw new Error('Unavailable');
   const links = await db().collectorWallet.findMany({
     where: {
@@ -385,10 +397,24 @@ export async function marketRequest(
       .object({ message: z.string() })
       .parse(await callClaimPortal(actor, 'buy', purchase));
   }
-  const [shelf, stock] = await Promise.all([
-    callClaimPortal(actor, 'shelf'),
-    callClaimPortal(actor, 'store').catch(() => null),
-  ]);
+  return parseShelf(await callClaimPortal(actor, 'shelf'), wallets, false);
+}
+let guestStock:
+  { until: number; pending: ReturnType<typeof parseShelf> } | undefined;
+export async function browse() {
+  if (!marketOpen()) throw Error('Unavailable');
+  if (!guestStock || Date.now() >= guestStock.until) {
+    const pending = callClaimPortal(null, 'browse').then((stock) =>
+      parseShelf(stock, [], true),
+    );
+    guestStock = { until: Date.now() + 5000, pending };
+    pending.catch(() => {
+      if (guestStock?.pending === pending) guestStock = undefined;
+    });
+  }
+  return guestStock.pending;
+}
+async function parseShelf(shelf: unknown, wallets: string[], guest: boolean) {
   const snapshot = z
     .object({
       items: z.array(
@@ -404,20 +430,23 @@ export async function marketRequest(
           image: z.string().nullable(),
         }),
       ),
-      balance: z.number().nullable(),
-      orders: z.array(
-        z.object({
-          id: z.string(),
-          name: z.string(),
-          price: z.number(),
-          wallet: z.string(),
-          status: z.string(),
-          date: z.string(),
-          thread: z.string().nullable(),
-          reward: z.string().nullable(),
-          image: z.string().nullable(),
-        }),
-      ),
+      custom: z.unknown(),
+      balance: z.number().nullable().default(null),
+      orders: z
+        .array(
+          z.object({
+            id: z.string(),
+            name: z.string(),
+            price: z.number(),
+            wallet: z.string(),
+            status: z.string(),
+            date: z.string(),
+            thread: z.string().nullable(),
+            reward: z.string().nullable(),
+            image: z.string().nullable(),
+          }),
+        )
+        .default([]),
     })
     .parse(shelf);
   const { default: catalog } = await import('../../data/squigs.json');
@@ -441,13 +470,11 @@ export async function marketRequest(
     remaining: z.number().int().nonnegative(),
     cap: z.number().int().positive(),
   });
-  const parsed = z.object({ items: z.array(z.unknown()) }).safeParse(stock);
-  const custom = parsed.success
-    ? parsed.data.items.map((i) => slot.safeParse(i)).find((i) => i.success)
-        ?.data
-    : undefined;
+  const custom = slot.safeParse(snapshot.custom).data;
   return {
-    ...snapshot,
+    guest,
+    orders: guest ? [] : snapshot.orders,
+    balance: guest ? null : snapshot.balance,
     items,
     wallets,
     custom: custom ? { ...custom, name: 'Custom Squig' } : null,

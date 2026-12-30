@@ -34,7 +34,7 @@ function Examples() {
     </div>
   );
 }
-const endpoint = '/api/admin/marketplace';
+
 const fmt = (n: number) => n.toLocaleString('en-CA');
 const link = (s: string | null) => (s?.startsWith('https://') ? s : undefined);
 const statuses: Record<string, string> = {
@@ -122,7 +122,10 @@ function Stamp({ item }: { item: Item }) {
     </span>
   );
 }
-export default function Store() {
+export default function Store({
+  storefront = false,
+}: { storefront?: boolean } = {}) {
+  const endpoint = storefront ? '/api/marketplace' : '/api/admin/marketplace';
   const [data, set] = useState<MarketSnapshot>();
   const [sort, order] = useState('default');
   const [inspected, inspect] = useState<Item>();
@@ -149,6 +152,7 @@ export default function Store() {
       if (!res.ok) throw Error();
       const next = (await res.json()) as MarketSnapshot;
       if (seq.current === id) {
+        if (next.guest) limit(false);
         set(next);
         warn('');
       }
@@ -158,7 +162,7 @@ export default function Store() {
     } finally {
       if (seq.current === id) spin(false);
     }
-  }, []);
+  }, [endpoint]);
   useEffect(() => {
     const initial = setTimeout(refresh, 0);
     const t = setInterval(() => {
@@ -242,6 +246,7 @@ export default function Store() {
   }
   function action(item: Offer) {
     if (!current(item) || !item.remaining) return 'Unavailable';
+    if (data?.guest) return 'Sign in to buy';
     if (balance === null) return 'Balance unavailable';
     if (item.price > balance) return fmt(item.price - balance) + ' short';
     if (!data?.wallets.length) return 'Link wallet first';
@@ -260,16 +265,31 @@ export default function Store() {
           </h1>
         </div>
       </div>
-      <div className="stall-wallet">
-        <Coin />
-        <div>
-          <span>Your balance</span>
-          <b>
-            {balance === null ? '—' : fmt(balance)} <i>$CHARM</i>
-          </b>
+      {data?.guest ? (
+        <section className="stall-connect">
+          <h2>Found your Ugly?</h2>
+          <p>
+            Sign in with Discord to spend $CHARM. You’ll need Discord tracking
+            enabled and a verified Ethereum delivery wallet.
+          </p>
+          <form method="post" action="/api/auth/discord">
+            <input type="hidden" name="destination" value="marketplace" />
+            <button className="stall-buy">Sign in with Discord</button>
+          </form>
+          <a href="/settings/wallets">Manage wallets and Discord tracking ↗</a>
+        </section>
+      ) : (
+        <div className="stall-wallet">
+          <Coin />
+          <div>
+            <span>Your balance</span>
+            <b>
+              {balance === null ? '—' : fmt(balance)} <i>$CHARM</i>
+            </b>
+          </div>
+          <a href="#orders">My orders ↓</a>
         </div>
-        <a href="#orders">My orders ↓</a>
-      </div>
+      )}
       <div className="stall-bar">
         <h2>
           On the shelf <span>{items?.length ?? '…'}</span>
@@ -309,6 +329,7 @@ export default function Store() {
         <label>
           <input
             type="checkbox"
+            disabled={!!data?.guest}
             checked={affordable}
             onChange={(e) => limit(e.target.checked)}
           />
@@ -317,10 +338,14 @@ export default function Store() {
       </div>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
-      {data && !data.wallets.length && (
-        <p>Link a verified Ethereum wallet to check out.</p>
+      {data && !data.guest && !data.wallets.length && (
+        <p>
+          <a href="/settings/wallets">
+            Link a verified Ethereum wallet to check out.
+          </a>
+        </p>
       )}
-      {data && balance === null && (
+      {data && !data.guest && balance === null && (
         <p>DRIP balance unavailable. Checkout paused.</p>
       )}
       {loading && !data && (
@@ -474,9 +499,13 @@ export default function Store() {
           </>
         )}
       </dialog>
-      <h2 id="orders">My orders</h2>
-      <p>Latest 100 purchases and attempts across Discord and UglyDex</p>
-      {data && !data.orders.length && <p>No orders yet.</p>}
+      {!data?.guest && (
+        <>
+          <h2 id="orders">My orders</h2>
+          <p>Latest 100 purchases and attempts across Discord and UglyDex</p>
+        </>
+      )}
+      {data && !data.guest && !data.orders.length && <p>No orders yet.</p>}
       {data?.orders.map((o) => (
         <article className="mm-order" key={o.id}>
           <div>

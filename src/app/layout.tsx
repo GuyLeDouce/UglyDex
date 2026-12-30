@@ -1,3 +1,4 @@
+import { marketOpen } from '@/domain/market-launch';
 import { AdminShortcuts } from '@/components/admin-shortcuts';
 import { adminActor } from '@/server/admin';
 import { cityEnabled } from '@/server/city';
@@ -107,6 +108,7 @@ export default async function RootLayout({
         ) : (
           <>
             <SiteHeader
+              shop={marketOpen()}
               slug={slug}
               isPublic={isPublic}
               arcade={arcade}

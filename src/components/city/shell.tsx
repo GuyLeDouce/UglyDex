@@ -27,6 +27,7 @@ const districts = [
   ['/squigs', 'Catalogue', 'vault'],
   ['/squig/', 'Passport', 'passport'],
   ['/thread', 'Downtown', 'street'],
+  ['/marketplace', 'Malformed Marketplace', 'market'],
   ['/claim', 'Treasury', 'treasury'],
   ['/charm', 'Treasury', 'treasury'],
   ['/settings', 'Studio', 'studio'],
@@ -37,6 +38,7 @@ const districts = [
 ];
 type Item = [string, string];
 export function CityShell({
+  shop,
   shortcuts,
   signedIn,
   admin,
@@ -47,6 +49,7 @@ export function CityShell({
   arcade,
   claim,
 }: {
+  shop: boolean;
   shortcuts?: ReactNode;
   signedIn: boolean;
   admin: boolean;
@@ -190,6 +193,9 @@ export function CityShell({
           )}
           {group('Explore', [
             ['/squigs', 'All Squigs'],
+            ...(shop
+              ? [['/marketplace', 'Malformed Marketplace'] as Item]
+              : []),
             ['/squigs/listings', 'Listed Squigs'],
             ['/editions', 'Customs'],
             ...(admin ? [['/admin/portal', 'Portal Exchange'] as Item] : []),

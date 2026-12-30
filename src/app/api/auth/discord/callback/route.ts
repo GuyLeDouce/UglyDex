@@ -154,9 +154,11 @@ export async function GET(request: Request) {
         new Date(challenge.expiresAt.getTime() - 5 * 60_000),
       );
     const next =
-      binding.arcade === true
-        ? '/arcade'
-        : await nextAfterAuthentication(signedIn!.collectorId);
+      binding.marketplace === true
+        ? '/marketplace'
+        : binding.arcade === true
+          ? '/arcade'
+          : await nextAfterAuthentication(signedIn!.collectorId);
     return Response.redirect(`${origin}${next}`, 303);
   } catch (error) {
     if (error instanceof Error && error.message === 'WALLET_REQUIRED')

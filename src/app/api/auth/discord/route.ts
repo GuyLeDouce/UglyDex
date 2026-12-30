@@ -38,6 +38,7 @@ export async function POST(request: Request) {
         message: JSON.stringify({
           origin,
           trackingConsent,
+          marketplace: form.get('destination') === 'marketplace',
           arcade: form.get('destination') === 'arcade',
         }),
         subject: verifier,
