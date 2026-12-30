@@ -1,0 +1,769 @@
+'use client';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  usePrivy,
+  useSignTransaction,
+  type ConnectedWallet,
+} from '@privy-io/react-auth';
+import { formatEther, getAddress, keccak256, type Hex } from 'viem';
+import { squigArtwork } from '@/domain/assets';
+import { Artwork } from '@/components/artwork';
+import {
+  costs,
+  draftFields,
+  liveStates,
+  exactMint,
+  checkCost,
+  expires,
+  type Draft,
+  type Profile,
+  type Overview,
+  type Activity,
+} from '@/domain/agent';
+import artifact from '../../../../contracts/agent/drop.json';
+import { connect } from './connection';
+import { checkBudget } from './sepolia-check';
+import s from './wallet.module.css';
+
+const explorer = 'https://sepolia.etherscan.io/';
+const blank = () => ({
+  contract: '',
+  quantity: 1,
+  price: '0.0001',
+  minutes: 10,
+  fee: '0.1',
+  budget: '0.002',
+  retries: 2,
+  starts: Math.ceil(Date.now() / 60000) * 60 + 600,
+});
+const localTime = (seconds: number) =>
+  new Date(
+    seconds * 1000 - new Date(seconds * 1000).getTimezoneOffset() * 60000,
+  )
+    .toISOString()
+    .slice(0, 16);
+const when = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  });
+const short = (v: string) => v.slice(0, 7) + '…' + v.slice(-5);
+const defaultProfile = {
+  name: 'Agent Ugly',
+  token: null,
+  enabled: false,
+  ceiling: '0.005',
+};
+const tabs = ['Wallet', 'Agent', 'Schedule', 'Activity'] as const;
+type Tab = (typeof tabs)[number];
+export function Agent({
+  wallet,
+  children,
+  balance,
+  refresh,
+  manualBusy,
+  blockSend,
+}: {
+  wallet: ConnectedWallet;
+  children: ReactNode;
+  balance: string;
+  refresh: () => void;
+  manualBusy: boolean;
+  blockSend: (v: boolean) => void;
+}) {
+  const address = getAddress(wallet.address);
+  const { getAccessToken } = usePrivy();
+  const { signTransaction } = useSignTransaction();
+  const [tab, show] = useState<Tab>('Wallet');
+  const [state, setState] = useState<Overview>();
+  const [profile, edit] = useState<Profile>(defaultProfile);
+  const [form, fill] = useState(blank);
+  const [notice, tell] = useState('');
+  const [busy, wait] = useState(false);
+  const [deployHash, setDeploy] = useState('');
+  const [query, search] = useState('');
+  const loaded = useRef(false),
+    running = useRef(false);
+  const [now, clock] = useState(() => Date.now());
+  const last = useRef('');
+  const live = state?.activity.find((j) => liveStates.includes(j.status));
+  const current = state?.profile;
+  const disabled = busy || manualBusy;
+  const api = useCallback(
+    async (action: string, extra: object = {}) => {
+      const token = await getAccessToken();
+      if (!token) throw Error('Unlock Privy to manage your agent.');
+      const res = await fetch('/api/admin/agent', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ address, action, ...extra }),
+        cache: 'no-store',
+        redirect: 'error',
+      });
+      const data = await res.json();
+      if (!res.ok) throw Error(data.error || 'Check your admin session.');
+      return data;
+    },
+    [getAccessToken, address],
+  );
+  const load = useCallback(async () => {
+    const data: Overview = await api('read');
+    setState(data);
+    if (!loaded.current) {
+      edit({
+        ...data.profile,
+        token: data.profile.token ?? data.tokens[0] ?? null,
+      });
+      if (data.draft) fill(data.draft);
+      else if (localStorage.getItem('agent-drop:' + address))
+        fill((v) => ({
+          ...v,
+          contract: localStorage.getItem('agent-drop:' + address) || '',
+        }));
+      loaded.current = true;
+    }
+  }, [address, api]);
+  const isLive = !!live;
+  useEffect(() => {
+    const check = () => {
+      if (!running.current)
+        void load().catch(() => tell('Agent offline. Refresh to reconnect.'));
+    };
+    const first = setTimeout(check, 0);
+    const poll = setInterval(check, isLive ? 6500 : 45000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(poll);
+    };
+  }, [load, isLive]);
+  useEffect(() => {
+    if (!live) return;
+    const t = setInterval(() => clock(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [live]);
+  useEffect(() => {
+    blockSend(Boolean(live) || busy);
+    const id = state?.activity[0]?.txHash;
+    if (id && state?.activity[0]?.status === 'minted' && last.current !== id) {
+      last.current = id;
+      refresh();
+    }
+  }, [state, live, busy, refresh, blockSend]);
+  async function run(task: () => Promise<string>) {
+    if (running.current) return;
+    running.current = true;
+    wait(true);
+    tell('Checking…');
+    try {
+      tell(await task());
+      await load();
+    } catch (e) {
+      tell(
+        e instanceof Error && e.constructor === Error && e.message.length < 200
+          ? e.message
+          : 'Action unconfirmed. Check Activity and wallet history before retrying.',
+      );
+    } finally {
+      running.current = false;
+      wait(false);
+    }
+  }
+  async function deploy() {
+    const data = artifact.data as Hex;
+    const { reader, writer } = await connect(wallet);
+    if (
+      keccak256(data) !==
+      '0xf5764c34e696fbdb4d01e2eada3b995479f2ed089c9356609e69f56c989f457f'
+    )
+      throw Error('Unexpected deployment.');
+    await api('read');
+    const gas = await reader.estimateGas({ account: address, data });
+    const fees = await reader.estimateFeesPerGas();
+    const { limit, maximum } = checkBudget(
+      gas,
+      fees.maxFeePerGas,
+      await reader.getBalance({ address }),
+    );
+    if (
+      !window.confirm(
+        [
+          'Deploy Ugly Agent Field Test on Ethereum Sepolia?',
+          'Only ' + address + ' can mint.',
+          '24 NFTs · opens in 60 seconds · closes after 30 days.',
+          'Value: 0 ETH. No allowances.',
+          'Maximum gas: ' + formatEther(maximum) + ' Sepolia ETH',
+          'No scheduled mint will be signed.',
+        ].join('\n'),
+      )
+    )
+      return 'Deployment cancelled.';
+    const hash = await writer.sendTransaction({
+      account: address,
+      data,
+      gas: limit,
+      ...fees,
+    });
+    setDeploy(hash);
+    tell('Deploying on Sepolia…');
+    const receipt = await reader.waitForTransactionReceipt({
+      hash,
+      timeout: 120000,
+    });
+    if (!receipt.contractAddress || receipt.status !== 'success')
+      throw Error('Deployment failed. Check history.');
+    localStorage.setItem('agent-drop:' + address, receipt.contractAddress);
+    const next = { ...blank(), contract: receipt.contractAddress };
+    fill(next);
+    refresh();
+    await api('draft', { draft: next });
+    return 'Test drop ready. Set the start time and sign a separate mint order.';
+  }
+  function readForm(): Draft {
+    const p = draftFields.safeParse(form);
+    if (!p.success)
+      throw Error(
+        'Check contract, local time, quantity (1–3), window (1–60 min), fee (up to 10 gwei), budget and retries (0–5).',
+      );
+    return p.data;
+  }
+  async function arm() {
+    const draft = readForm();
+    checkCost(draft, current!.ceiling);
+    const { nonce, remaining } = await api('preview', { draft });
+    const plan = { ...draft, id: crypto.randomUUID(), nonce };
+    const tx = exactMint(plan, address);
+    const { reader } = await connect(wallet);
+    if (
+      (await reader.getTransactionCount({ address, blockTag: 'pending' })) !==
+      nonce
+    )
+      throw Error('Wallet is busy. Refresh and try again.');
+    if (
+      !window.confirm(
+        [
+          'Authorize one offline Sepolia mint?',
+          'Contract: ' + tx.to,
+          'To your wallet: ' + address,
+          'Quantity: ' + plan.quantity + ' of ' + remaining + ' remaining',
+          when(plan.starts) + ' – ' + when(expires(plan)),
+          'Price: ' +
+            formatEther(tx.value) +
+            ' ETH · gas cap ' +
+            plan.fee +
+            ' gwei',
+          'Maximum total: ' + formatEther(costs(plan).total) + ' test ETH',
+          'Nonce ' +
+            nonce +
+            ' · up to ' +
+            plan.retries +
+            ' retries of this exact transaction.',
+          'UglyDex stores the signed transaction until submission or cancellation. Stop cannot recall a submission.',
+        ].join('\n'),
+      )
+    )
+      return 'Nothing signed.';
+    tell('Review the one-time transaction in Privy.');
+    const { signature } = await signTransaction(
+      {
+        to: tx.to,
+        data: tx.data,
+        gasLimit: tx.gas,
+        value: tx.value,
+        chainId: 11155111,
+        type: 2,
+        maxFeePerGas: tx.maxFeePerGas,
+        maxPriorityFeePerGas: tx.maxPriorityFeePerGas,
+        nonce,
+      },
+      { address, uiOptions: { showWalletUIs: true } },
+    );
+    await api('arm', { plan, raw: signature });
+    show('Activity');
+    return 'Armed. You can close UglyDex. Avoid sending from this wallet until the order settles.';
+  }
+  async function stop() {
+    await api('stop');
+    edit((v) => ({ ...v, enabled: false }));
+    await load();
+    tell(
+      'Agent off. Unsent jobs cancelled. Submitted transactions can still settle.',
+    );
+  }
+  async function cancel(j: Activity) {
+    await api('cancel', { id: j.id });
+    fill(
+      draftFields.parse(
+        Object.fromEntries(
+          Object.entries(j.plan).filter(([k]) => k !== 'id' && k !== 'nonce'),
+        ),
+      ),
+    );
+    show('Schedule');
+    return 'Cancelled and removed from the queue. Review changes and sign again to reschedule.';
+  }
+  async function invalidate(j: Activity) {
+    const { reader, writer } = await connect(wallet);
+    const nonce = await reader.getTransactionCount({
+      address,
+      blockTag: 'pending',
+    });
+    if (nonce !== j.plan.nonce)
+      throw Error('This nonce is already spent or pending.');
+    const fees = await reader.estimateFeesPerGas();
+    const { limit, maximum } = checkBudget(
+      await reader.estimateGas({ account: address, to: address, value: 0n }),
+      fees.maxFeePerGas,
+      await reader.getBalance({ address }),
+    );
+    if (
+      !window.confirm(
+        'Invalidate every signed transaction using nonce ' +
+          nonce +
+          '? Send 0 Sepolia ETH to yourself. Maximum gas ' +
+          formatEther(maximum) +
+          ' ETH.',
+      )
+    )
+      return 'No change.';
+    const hash = await writer.sendTransaction({
+      account: address,
+      to: address,
+      nonce,
+      value: 0n,
+      gas: limit,
+      ...fees,
+    });
+    const r = await reader.waitForTransactionReceipt({ hash });
+    refresh();
+    return r.status === 'success'
+      ? 'Nonce spent. Previous signature cannot execute.'
+      : 'Check wallet history.';
+  }
+  const p = draftFields.safeParse(form);
+  const tokens = state?.tokens.filter((id) => String(id).includes(query)) ?? [];
+  const avatar = profile.token;
+  const remaining = live
+    ? Math.max(0, Math.ceil(live.plan.starts - now / 1000))
+    : 0;
+  const switchTo = (v: Tab) => {
+    show(v);
+    tell('');
+  };
+  return (
+    <>
+      <div className={s.hero}>
+        <div className={s.heroCopy}>
+          <small>SEPOLIA　/　TEST ETH</small>
+          <h2 title={balance}>
+            {balance.endsWith(' ETH')
+              ? Number(balance.split(' ')[0]).toLocaleString('en-US', {
+                  maximumFractionDigits: 6,
+                })
+              : balance}{' '}
+            <em>ETH</em>
+          </h2>
+          <button
+            className={s.address}
+            onClick={() =>
+              navigator.clipboard.writeText(address).then(
+                () => tell('Wallet address copied.'),
+                () => tell(address),
+              )
+            }
+          >
+            {short(address)}　⧉
+          </button>
+          <p>
+            {live
+              ? live.status === 'armed'
+                ? remaining
+                  ? 'Mint in ' + remaining + 's'
+                  : 'Checking for an eligible block…'
+                : 'Checking Sepolia receipt…'
+              : current?.enabled
+                ? 'On duty · no scheduled mint'
+                : state
+                  ? 'Off duty · manual signing'
+                  : 'Checking agent…'}
+          </p>
+        </div>
+        <button
+          className={s.portrait}
+          onClick={() => switchTo('Agent')}
+          aria-label="Choose agent Squig"
+        >
+          {avatar ? (
+            <Artwork
+              src={squigArtwork(avatar)}
+              alt={'Squig #' + avatar}
+              sizes="200px"
+            />
+          ) : (
+            <b>?</b>
+          )}
+          <span>{profile.name || 'Agent Ugly'}</span>
+        </button>
+      </div>
+      <div className={s.bar}>
+        {tabs.map((t) => (
+          <button key={t} aria-pressed={tab === t} onClick={() => switchTo(t)}>
+            {t}
+          </button>
+        ))}
+      </div>
+      {current?.enabled || live ? (
+        <div className={s.alert}>
+          <span>
+            {live
+              ? live.status.toUpperCase() + ' · ' + when(live.plan.starts)
+              : 'Agent enabled'}{' '}
+            · Locking Privy won’t stop a job.
+          </span>
+          <button
+            className={s.stop}
+            onClick={() =>
+              stop().catch(() =>
+                tell('Stop not confirmed. Check Activity immediately.'),
+              )
+            }
+          >
+            Emergency stop
+          </button>
+        </div>
+      ) : null}
+      {notice && (
+        <div className={s.notice} role="status">
+          {notice}
+        </div>
+      )}
+      <div hidden={tab !== 'Wallet'}>{children}</div>
+      {tab !== 'Wallet' && !state && (
+        <section>
+          <h2>Connecting to your agent</h2>
+          <button
+            onClick={() =>
+              run(async () => {
+                await load();
+                return 'Connected.';
+              })
+            }
+          >
+            Retry
+          </button>
+        </section>
+      )}
+      {tab === 'Agent' && state && (
+        <section>
+          <small>01　/　PERSONALIZE</small>
+          <h2>Meet your agent</h2>
+          <div className={s.grid}>
+            <label>
+              Agent name
+              <input
+                value={profile.name}
+                maxLength={28}
+                onChange={(e) => edit({ ...profile, name: e.target.value })}
+              />
+            </label>
+            <label>
+              Maximum per mint, including gas · ETH
+              <input
+                disabled={!!live}
+                inputMode="decimal"
+                value={profile.ceiling}
+                onChange={(e) => edit({ ...profile, ceiling: e.target.value })}
+              />
+            </label>
+          </div>
+          <label>
+            Pick an owned Squig · {state.tokens.length} available
+            <input
+              type="search"
+              value={query}
+              placeholder="Find by token number"
+              onChange={(e) => search(e.target.value.replace(/\D/g, ''))}
+            />
+          </label>
+          <div className={s.picker}>
+            {tokens.map((t) => (
+              <button
+                key={t}
+                aria-pressed={avatar === t}
+                onClick={() => edit({ ...profile, token: t })}
+              >
+                <Artwork
+                  src={squigArtwork(t)}
+                  alt={'Squig #' + t}
+                  sizes="88px"
+                />
+                #{t}
+              </button>
+            ))}
+          </div>
+          {!tokens.length && (
+            <p>No matching Squigs on this collector profile.</p>
+          )}
+          <label className={s.toggle}>
+            <input
+              type="checkbox"
+              checked={profile.enabled}
+              onChange={(e) => edit({ ...profile, enabled: e.target.checked })}
+            />{' '}
+            Enable scheduled mints
+          </label>
+          <p>
+            Hard limit 0.02 test ETH per order. Every mint needs a separate
+            signature. Switching off cancels unsent jobs.
+          </p>
+          <button
+            disabled={disabled}
+            onClick={() =>
+              run(async () => {
+                await api('save', { profile });
+                return 'Agent settings saved.';
+              })
+            }
+          >
+            Save agent
+          </button>
+          <button className={s.secondary} onClick={() => switchTo('Schedule')}>
+            Open schedule →
+          </button>
+        </section>
+      )}
+      {tab === 'Schedule' && state && (
+        <section>
+          <small>02　/　SEPOLIA ONLY</small>
+          <h2>Schedule a mint</h2>
+          <p>
+            Only the verified Ugly Agent Field Test is supported. The deploying
+            wallet is on the allowlist. The contract returns the test mint price
+            immediately. Gas is spent.
+          </p>
+          <details open={!form.contract}>
+            <summary>Set up a test drop</summary>
+            <p>
+              One deployment, 24 originals, 1–3 per order. Opens 60 seconds
+              after deployment and lasts 30 days.
+            </p>
+            <button
+              disabled={disabled || !!live || !!deployHash}
+              onClick={() => run(deploy)}
+            >
+              Review test deployment
+            </button>
+            {deployHash && (
+              <a
+                href={explorer + 'tx/' + deployHash}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View deployment ↗
+              </a>
+            )}
+          </details>
+          <label>
+            Drop contract
+            <input
+              value={form.contract}
+              placeholder="0x… or deploy above"
+              onChange={(e) =>
+                fill({ ...form, contract: e.target.value.trim() })
+              }
+            />
+          </label>
+          <div className={s.grid}>
+            <label>
+              Start · {Intl.DateTimeFormat().resolvedOptions().timeZone}
+              <input
+                type="datetime-local"
+                value={form.starts ? localTime(form.starts) : ''}
+                onChange={(e) =>
+                  fill({
+                    ...form,
+                    starts: Date.parse(e.target.value) / 1000 || 0,
+                  })
+                }
+              />
+            </label>
+            <label>
+              Mint window · minutes
+              <input
+                type="number"
+                min="1"
+                max="60"
+                value={form.minutes || ''}
+                onChange={(e) =>
+                  fill({ ...form, minutes: Number(e.target.value) })
+                }
+              />
+            </label>
+            <label>
+              Price per NFT · ETH
+              <input readOnly value={form.price} />
+            </label>
+            <label>
+              Quantity
+              <input
+                type="number"
+                min="1"
+                max="3"
+                value={form.quantity || ''}
+                onChange={(e) =>
+                  fill({ ...form, quantity: Number(e.target.value) })
+                }
+              />
+            </label>
+            <label>
+              Maximum gas price · gwei
+              <input
+                inputMode="decimal"
+                value={form.fee}
+                onChange={(e) => fill({ ...form, fee: e.target.value })}
+              />
+            </label>
+            <label>
+              Order budget · ETH
+              <input
+                inputMode="decimal"
+                value={form.budget}
+                onChange={(e) => fill({ ...form, budget: e.target.value })}
+              />
+            </label>
+            <label>
+              Retries after uncertain submission
+              <select
+                value={form.retries}
+                onChange={(e) =>
+                  fill({ ...form, retries: Number(e.target.value) })
+                }
+              >
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <option key={i}>{i}</option>
+                ))}
+              </select>
+            </label>
+            <div className={s.cost}>
+              <small>WORST-CASE TOTAL</small>
+              <strong>
+                {p.success
+                  ? formatEther(costs(p.data).total) + ' ETH'
+                  : 'Check inputs'}
+              </strong>
+              1,500,000 gas limit
+            </div>
+          </div>
+          <p>
+            One active order. Your agent waits for the opening block, checks
+            supply and gas, then broadcasts the exact signed transaction. Timing
+            is not guaranteed.
+          </p>
+          {!current?.enabled && (
+            <p>Enable your agent in the Agent tab to arm a mint.</p>
+          )}
+          <button
+            disabled={disabled}
+            className={s.secondary}
+            onClick={() =>
+              run(async () => {
+                await api('draft', { draft: readForm() });
+                return 'Draft saved. This does not change a signed order.';
+              })
+            }
+          >
+            Save draft
+          </button>
+          <button
+            disabled={disabled || !!live || !current?.enabled}
+            onClick={() => run(arm)}
+          >
+            Review &amp; sign mint
+          </button>
+        </section>
+      )}
+      {tab === 'Activity' && state && (
+        <section>
+          <small>03　/　LAST 15 ORDERS</small>
+          <h2>Mint activity</h2>
+          {!state.activity.length && (
+            <p>
+              No signed orders yet. Scheduled mints and receipts will appear
+              here.
+            </p>
+          )}
+          {state.activity.map((j) => (
+            <article key={j.id}>
+              <small>
+                {j.status.toUpperCase()}　/　{j.plan.quantity} NFT ·{' '}
+                {j.attempts} submissions
+              </small>
+              <h3>
+                {when(j.plan.starts)} – {when(expires(j.plan))}
+              </h3>
+              <p>{j.note}</p>
+              <code>{j.plan.contract}</code>
+              <p>
+                Maximum {formatEther(costs(j.plan).total)} ETH · {j.plan.fee}{' '}
+                gwei · nonce {j.plan.nonce}
+              </p>
+              {j.attempts > 0 && (
+                <a
+                  target="_blank"
+                  rel="noreferrer"
+                  href={explorer + 'tx/' + j.txHash}
+                >
+                  Transaction ↗
+                </a>
+              )}
+              {j.status === 'armed' && (
+                <button disabled={busy} onClick={() => run(() => cancel(j))}>
+                  Cancel &amp; edit
+                </button>
+              )}
+              {j.status === 'cancelled' && !live && (
+                <details>
+                  <summary>Invalidate the signed nonce</summary>
+                  <p>
+                    Cancellation deletes the queued transaction. To make any
+                    copy unusable, spend its nonce with a zero-value
+                    self-transfer. This costs test gas.
+                  </p>
+                  <button
+                    disabled={disabled}
+                    onClick={() => run(() => invalidate(j))}
+                  >
+                    Review invalidation
+                  </button>
+                </details>
+              )}
+            </article>
+          ))}
+          <button
+            className={s.secondary}
+            disabled={disabled}
+            onClick={() =>
+              run(async () => {
+                refresh();
+                return 'Activity refreshed.';
+              })
+            }
+          >
+            Refresh activity
+          </button>
+        </section>
+      )}
+    </>
+  );
+}

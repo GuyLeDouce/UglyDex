@@ -1,0 +1,109 @@
+import { z } from 'zod';
+import {
+  encodeFunctionData,
+  parseAbi,
+  parseEther,
+  parseGwei,
+  getAddress,
+  isAddress,
+  keccak256,
+  stringToHex,
+  formatEther,
+  type Address,
+} from 'viem';
+export const dropAbi = parseAbi([
+  'function creator() view returns (address)',
+  'function opens() view returns (uint256)',
+  'function closes() view returns (uint256)',
+  'function minted() view returns (uint256)',
+  'function mint(uint256 quantity,uint256 starts,uint256 expires,bytes32 order) payable',
+]);
+export const dropHash =
+  '0x6379cfb51ba669ac97712a7fc731ebae869ab39466b0963c581079a8b3e0e269';
+export const walletField = z
+  .string()
+  .refine((v) => isAddress(v))
+  .transform((v) => getAddress(v));
+export const ceilingField = z
+  .string()
+  .regex(/^0(\.\d{1,18})?$/)
+  .refine((v) => parseEther(v) > 0n && parseEther(v) <= parseEther('0.02'));
+export const profileFields = z.strictObject({
+  name: z.string().trim().min(1).max(28),
+  token: z.number().int().min(1).max(4444).nullable(),
+  ceiling: ceilingField,
+  enabled: z.boolean(),
+});
+export const draftFields = z.strictObject({
+  contract: walletField,
+  quantity: z.number().int().min(1).max(3),
+  price: z.literal('0.0001'),
+  starts: z.number().int().min(1).max(4102444800),
+  minutes: z.number().int().min(1).max(60),
+  fee: z
+    .string()
+    .regex(/^(0|[1-9]\d?)(\.\d{1,9})?$/)
+    .refine((v) => parseGwei(v) > 0n && parseGwei(v) <= parseGwei('10')),
+  budget: ceilingField,
+  retries: z.number().int().min(0).max(5),
+});
+export const planFields = draftFields.extend({
+  nonce: z.number().int().min(0).max(2147483647),
+  id: z.uuid(),
+});
+export type Draft = z.infer<typeof draftFields>;
+export type Plan = z.infer<typeof planFields>;
+export type Profile = z.infer<typeof profileFields>;
+export type Activity = {
+  id: string;
+  plan: Plan;
+  txHash: string;
+  status: string;
+  note: string;
+  attempts: number;
+};
+export type Overview = {
+  profile: Profile;
+  draft: Draft | null;
+  activity: Activity[];
+  tokens: number[];
+};
+export const liveStates = ['armed', 'broadcasting', 'pending'];
+export const expires = (p: Draft) => p.starts + 60 * p.minutes;
+export function costs(p: Draft) {
+  const gas = 1500000n;
+  const maxFeePerGas = parseGwei(p.fee);
+  const value = BigInt(p.quantity) * parseEther(p.price);
+  return { gas, maxFeePerGas, value, total: value + gas * maxFeePerGas };
+}
+export function checkCost(p: Draft, cap: string) {
+  const { total } = costs(p);
+  if (total > parseEther(p.budget) || total > parseEther(cap))
+    throw Error(
+      'Worst-case cost is ' + formatEther(total) + ' ETH. Check both limits.',
+    );
+}
+export function exactMint(p: Plan, address: Address) {
+  const { gas, maxFeePerGas, value } = costs(p);
+  const order = keccak256(
+    stringToHex(
+      JSON.stringify([p.id, address.toLowerCase(), p.retries, p.budget]),
+    ),
+  );
+  const data = encodeFunctionData({
+    abi: dropAbi,
+    functionName: 'mint',
+    args: [BigInt(p.quantity), BigInt(p.starts), BigInt(expires(p)), order],
+  });
+  return {
+    to: p.contract,
+    value,
+    gas,
+    maxFeePerGas,
+    maxPriorityFeePerGas: maxFeePerGas < 100000n ? maxFeePerGas : 100000n,
+    nonce: p.nonce,
+    chainId: 11155111,
+    type: 'eip1559',
+    data,
+  } as const;
+}

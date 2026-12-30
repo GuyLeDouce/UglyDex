@@ -1572,3 +1572,33 @@ model CityPresence {
   position Json
   @@index([seen])
 }
+
+model AgentProfile {
+  address String @id
+  actor String
+  name String
+  token Int?
+  enabled Boolean @default(false)
+  ceiling String
+  draft Json?
+  updatedAt DateTime @updatedAt
+}
+
+model AgentJob {
+  id String @id
+  actor String
+  address String
+  plan Json
+  sealed String?
+  txHash String @unique
+  status String
+  note String
+  starts DateTime
+  expires DateTime
+  nextCheck DateTime
+  attempts Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status,nextCheck])
+  @@index([address,createdAt])
+}
