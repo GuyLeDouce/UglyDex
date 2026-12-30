@@ -1,8 +1,13 @@
 // Compile from this directory with solc 0.8.30 and @openzeppelin/contracts 5.4.0.
 import fs from 'node:fs';
 import solc from 'solc';
+const benchmark = process.argv.includes('--benchmark');
 const queue = process.argv.includes('--queue');
-const name = queue ? 'QueueTest' : 'UglyAgentDrop';
+const name = benchmark
+  ? 'BenchmarkTest'
+  : queue
+    ? 'QueueTest'
+    : 'UglyAgentDrop';
 const file = name + '.sol';
 const build = JSON.parse(
   solc.compile(
@@ -27,7 +32,7 @@ const build = JSON.parse(
 if (!build.contracts) throw Error(JSON.stringify(build.errors));
 const { bytecode, deployedBytecode } = build.contracts[file][name].evm;
 fs.writeFileSync(
-  queue ? 'queue.json' : 'drop.json',
+  benchmark ? 'benchmark.json' : queue ? 'queue.json' : 'drop.json',
   JSON.stringify(
     { data: '0x' + bytecode.object, runtime: '0x' + deployedBytecode.object },
     null,

@@ -26,7 +26,12 @@ import { sepoliaClient, inspectDrop, RuleError } from '@/server/agent-chain';
 import { replacePending } from '@/server/agent-replace';
 import { recordFor } from '@/server/agent-record';
 import { checkpoint, modes } from '@/domain/mission';
-import { scout, rehearse, validateTerms } from '@/server/agent-scout';
+import {
+  benchmarkHash,
+  scout,
+  rehearse,
+  validateTerms,
+} from '@/server/agent-scout';
 import { sendNotice } from '@/server/agent-channel';
 import { notificationOwner } from '@/server/agent-notices';
 const app = process.env.PRIVY_APP_ID?.trim();
@@ -157,6 +162,8 @@ const selection = {
   note: true,
   attempts: true,
   releasedAt: true,
+  timing: true,
+  deliveries: true,
   updatedAt: true,
   watch: true,
   checkpoint: true,
@@ -325,7 +332,7 @@ async function run(req: Request) {
             where: { address, actor, status: { notIn: liveStates } },
             select: selection,
             orderBy: { createdAt: 'desc' },
-            take: 15,
+            take: 50,
           });
           return [
             ...current,
@@ -335,17 +342,38 @@ async function run(req: Request) {
         { isolationLevel: 'RepeatableRead' },
       ),
     ]);
-    const activity = rows;
+    const recipient = await notificationOwner(),
+      canSee = !!recipient && profile?.alertDiscord === recipient;
+    const activity = rows.map((row) => ({
+      ...row,
+      deliveries: canSee ? row.deliveries : [],
+    }));
     const { name, token, enabled, ceiling } = profile ?? defaults;
     return reply({
       tokens,
       activity,
       record: await recordFor(address, actor),
+      benchmark: (
+        (await db().$queryRaw`
+WITH recent AS (
+ SELECT status, "priorHash",extract(epoch FROM ("releasedAt"-starts))*1000 AS ms
+ FROM "AgentJob" WHERE address=${address} AND actor=${actor}
+ AND plan->>'codeHash'=${benchmarkHash} AND status NOT IN ('armed','broadcasting','pending','cancelled')
+ ORDER BY starts DESC LIMIT 50
+)
+SELECT count(*)::int AS count,count(ms)::int AS samples,
+ (count(*) FILTER (WHERE status='minted'))::int AS confirmed,
+ (count(*) FILTER (WHERE ms<50))::int AS "under50",
+ count("priorHash")::int AS replacements,
+ (percentile_cont(0.5) WITHIN GROUP (ORDER BY ms))::float8 AS median,
+ (percentile_disc(0.95) WITHIN GROUP (ORDER BY ms))::int AS p95 FROM recent
+`) as unknown[]
+      )[0],
       draft: profile?.draft ?? null,
       alerts: {
-        available: !!(await notificationOwner()),
+        available: !!recipient,
         enabled: !!profile?.alertDiscord,
-        last: profile?.alertNote ?? null,
+        last: canSee ? (profile?.alertNote ?? null) : null,
       },
       profile: {
         patch: profile?.patch ?? 'Radar',

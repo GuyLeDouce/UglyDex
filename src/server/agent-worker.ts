@@ -1,6 +1,6 @@
 import 'server-only';
 import { claimDispatch } from './agent-claim';
-import { broadcast, prepare } from './agent-relay';
+import { broadcast, prepare, fastest, type Probe } from './agent-relay';
 import { reconcileFees } from './agent-record';
 import { patrol } from './agent-watch';
 import { scout, validateTerms } from './agent-scout';
@@ -40,7 +40,7 @@ async function transition(
   delay = 0,
   settlement?:
     | { gasWei: string; txHash: string; priorHash: string | null }
-    | { releasedAt: Date },
+    | { releasedAt: Date; timing?: import('@/domain/agent').Timing },
 ) {
   const active = liveStates.includes(status);
   return db().agentJob.updateMany({
@@ -145,7 +145,18 @@ function warm(j: AgentJob, c?: NodeClient) {
       })
       .catch(() => {});
   }
-  return { hint, nodes: prepare(), auth: authorize(j).catch(() => null) };
+  const probes: Probe[] = [];
+  const clients = new Map<string, NodeClient>();
+  return {
+    hint,
+    probes,
+    clients,
+    nodes: prepare(undefined, (p) => {
+      probes.push(p);
+      if (c && p.ok) clients.set(p.host, sepoliaClient(p.host));
+    }),
+    auth: authorize(j).catch(() => null),
+  };
 }
 export async function processJob(
   j: AgentJob,
@@ -196,21 +207,38 @@ export async function processJob(
   const auth = await prepared.auth;
   if (!auth) return;
   const { profile, raw } = auth;
+  const preferred = ready ? fastest(prepared.probes) : undefined;
+  if (preferred) c = prepared.clients.get(preferred) ?? c;
   const checkedAt = Date.now();
+  const checks: Record<string, number> = {};
+  function measure<T>(name: string, task: Promise<T>) {
+    return task.finally(() => {
+      checks[name] = Date.now() - checkedAt;
+    });
+  }
   try {
     const tx = exactMint(p, address);
-    const head = c.getBlock({ blockTag: 'latest' });
-    const scanNow = scout(
-      c,
-      address,
-      p.contract,
-      prepared.hint.code ? { code: prepared.hint.code, head } : undefined,
+    const head = measure('head', c.getBlock({ blockTag: 'latest' }));
+    const scanNow = measure(
+      'terms',
+      scout(
+        c,
+        address,
+        p.contract,
+        prepared.hint.code ? { code: prepared.hint.code, head } : undefined,
+      ),
     );
     const [{ nonce, codeHash }, block, simulated, scan] = await Promise.all([
-      inspectDrop(c, address, p, external(p) ? scanNow : undefined),
+      measure(
+        'walletAndCode',
+        inspectDrop(c, address, p, external(p) ? scanNow : undefined),
+      ),
       head,
       external(p)
-        ? c.estimateGas({ account: address, ...tx }).catch(() => null)
+        ? measure(
+            'simulation',
+            c.estimateGas({ account: address, ...tx }),
+          ).catch(() => null)
         : 0n,
       scanNow,
     ]);
@@ -257,6 +285,11 @@ export async function processJob(
         throw new RuleError('Estimated gas exceeds the signed limit.');
     }
   } catch (e) {
+    console.warn('AGENT_VALIDATION_FAILURE', {
+      checks,
+      preferred,
+      kind: e instanceof RuleError ? 'rule' : 'network or simulation',
+    });
     if (
       e instanceof RuleError &&
       !e.message.startsWith('Payment cannot be verified')
@@ -280,7 +313,17 @@ export async function processJob(
   let firstSend: number | undefined;
   const release = () =>
     claim.releasedAt == null && firstSend !== undefined
-      ? { releasedAt: new Date(firstSend) }
+      ? {
+          releasedAt: new Date(firstSend),
+          timing: {
+            probes: [...prepared.probes],
+            preferred: preferred ?? 'default',
+            checks,
+            validation: validatedAt - checkedAt,
+            claim: claimedAt - validatedAt,
+            relayWait: firstSend - claimedAt,
+          },
+        }
       : undefined;
   try {
     const hash = await broadcast(
@@ -299,6 +342,9 @@ export async function processJob(
       claimMs: claimedAt - validatedAt,
       relayWaitMs: sentAt - claimedAt,
       warmCode: !!prepared.hint.code,
+      preferred,
+      checks,
+      probes: prepared.probes,
       providers: prepared.nodes.length,
       attempt: claim.attempts,
       sendLagMs: sentAt - p.starts * 1000,

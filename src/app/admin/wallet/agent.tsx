@@ -45,7 +45,7 @@ import {
   type Overview,
   type Activity,
 } from '@/domain/agent';
-import fixture from '../../../../contracts/agent/queue.json';
+import fixture from '../../../../contracts/agent/benchmark.json';
 import artifact from '../../../../contracts/agent/drop.json';
 import { connect } from './connection';
 import { checkBudget } from './sepolia-check';
@@ -220,11 +220,13 @@ export function Agent({
     if (
       keccak256(data) !==
       (test
-        ? '0x9cf3902b62280a8c0b4abf0a567df8c7205014ce99818ce166bd1d71fe094efa'
+        ? '0xe9c88ad5f712d604e65e69caca0e6a3547a0682441ca67a3bc632f21b3a5b108'
         : '0xf5764c34e696fbdb4d01e2eada3b995479f2ed089c9356609e69f56c989f457f')
     )
       throw Error('Unexpected deployment.');
-    await api('read');
+    const overview: Overview = await api('read');
+    if (overview.activity.some((j) => liveStates.includes(j.status)))
+      throw Error('Wait for the queue to clear.');
     const gas = await reader.estimateGas({ account: address, data });
     const fees = await reader.estimateFeesPerGas();
     const { limit, maximum } = checkBudget(
@@ -236,11 +238,11 @@ export function Agent({
       !window.confirm(
         [
           test
-            ? 'Deploy Ugly Agent Queue Test on Ethereum Sepolia?'
+            ? 'Deploy Ugly Agent Benchmark on Ethereum Sepolia?'
             : 'Deploy Ugly Agent Field Test on Ethereum Sepolia?',
           'Only ' + address + ' can mint.',
           test
-            ? '24 free NFTs · standard and Merkle mint paths · no expiry'
+            ? '64 free NFTs · standard and Merkle mint paths · no expiry'
             : '24 NFTs · opens in 60 seconds · closes after 30 days.',
           'Value: 0 ETH. No allowances.',
           'Maximum gas: ' + formatEther(maximum) + ' Sepolia ETH',
@@ -263,6 +265,13 @@ export function Agent({
     });
     if (!receipt.contractAddress || receipt.status !== 'success')
       throw Error('Deployment failed. Check history.');
+    if (test) {
+      const runtime = await reader.getCode({
+        address: receipt.contractAddress,
+      });
+      if (!runtime || keccak256(runtime) !== keccak256(fixture.runtime as Hex))
+        throw Error('Unexpected runtime. Check deployment before scheduling.');
+    }
     localStorage.setItem('agent-drop:' + address, receipt.contractAddress);
     const next = {
       ...blank(),
@@ -998,14 +1007,14 @@ export function Agent({
               Review test deployment
             </button>
             <p>
-              Queue Test · free standard and allowlist mints for the deploying
+              Phase 7.1 · 64 free standard and allowlist mints for the deploying
               wallet. The test proof loads automatically.
             </p>
             <button
               disabled={disabled || !!live || !!deployHash}
               onClick={() => run(() => deploy(true))}
             >
-              Review Queue Test deployment
+              Review Benchmark deployment
             </button>
             {deployHash && (
               <a
@@ -1268,6 +1277,54 @@ export function Agent({
                   gwei · ceiling {j.plan.gasCeiling} gwei · speed-up limit{' '}
                   {j.plan.maxBump ?? 0}% · budget {j.plan.budget} ETH
                 </p>
+              )}
+              {j.timing && (
+                <details>
+                  <summary>
+                    Phase 7.1 · Validation {j.timing.validation} ms
+                  </summary>
+                  <p>
+                    Preferred RPC · {j.timing.preferred} · Database{' '}
+                    {j.timing.claim} ms · Relay wait {j.timing.relayWait} ms
+                  </p>
+                  <p>
+                    Parallel checks from start ·{' '}
+                    {Object.entries(j.timing.checks)
+                      .map(([k, v]) => k + ' ' + v + ' ms')
+                      .join(' · ')}
+                  </p>
+                  {j.timing.probes.map((p) => (
+                    <p key={p.host}>
+                      {p.host} · {p.ok ? 'block ' + p.block : 'unavailable'} ·{' '}
+                      {p.ms} ms
+                    </p>
+                  ))}
+                </details>
+              )}
+              {!!j.deliveries?.length && (
+                <details>
+                  <summary>
+                    Discord ·{' '}
+                    {
+                      j.deliveries.filter((d) => d.status === 'delivered')
+                        .length
+                    }{' '}
+                    / {j.deliveries.length} delivered
+                  </summary>
+                  {j.deliveries.map((d) => (
+                    <p key={d.key}>
+                      {d.event} ·{' '}
+                      {new Date(d.deliveredAt ?? d.at).toLocaleString()} ·{' '}
+                      {d.link?.startsWith('https://discord.com/channels/') ? (
+                        <a target="_blank" rel="noreferrer" href={d.link}>
+                          Receipt ↗
+                        </a>
+                      ) : (
+                        'Unconfirmed'
+                      )}
+                    </p>
+                  ))}
+                </details>
               )}
               <code>{j.plan.contract}</code>
               <p>

@@ -91,7 +91,25 @@ export const planFields = baseFields
 export type Draft = z.infer<typeof draftFields>;
 export type Plan = z.infer<typeof planFields>;
 export type Profile = z.infer<typeof profileFields>;
+export type Timing = {
+  probes: { host: string; ms: number; block: number; ok: boolean }[];
+  preferred: string;
+  checks: Record<string, number>;
+  validation: number;
+  claim: number;
+  relayWait: number;
+};
 export type Activity = {
+  timing?: Timing | null;
+  deliveries?: {
+    key: string;
+    event: string;
+    at: string;
+    status: string;
+    link?: string;
+    deliveredAt?: string;
+  }[];
+
   id: string;
   plan: Plan;
   txHash: string;
@@ -110,6 +128,15 @@ export type Overview = {
   profile: Profile;
   draft: Draft | null;
   activity: Activity[];
+  benchmark?: {
+    count: number;
+    confirmed: number;
+    samples: number;
+    median: number | null;
+    p95: number | null;
+    under50: number;
+    replacements: number;
+  };
   record?: {
     samples: number;
     median: number | null;
