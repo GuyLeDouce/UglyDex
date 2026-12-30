@@ -68,6 +68,9 @@ export function binding(p: Plan) {
         p.budget,
         p.retries,
         p.codeHash,
+        ...(p.gasCeiling ? [p.gasCeiling, p.maxBump ?? 0] : []),
       ])
-    : p.id;
+    : p.gasCeiling
+      ? JSON.stringify([p.id, p.gasCeiling, p.maxBump ?? 0])
+      : p.id;
 }

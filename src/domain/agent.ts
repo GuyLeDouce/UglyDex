@@ -59,6 +59,9 @@ const baseFields = z.strictObject({
     .regex(/^(0|[1-9]\d?)(\.\d{1,9})?$/)
     .refine((v) => parseGwei(v) > 0n && parseGwei(v) <= parseGwei('10')),
   budget: ceilingField,
+  maxBump: z
+    .union([z.literal(0), z.literal(25), z.literal(50), z.literal(100)])
+    .optional(),
   retries: z.number().int().min(0).max(5),
 });
 const valid = (p: z.infer<typeof baseFields>) =>
@@ -68,6 +71,7 @@ const valid = (p: z.infer<typeof baseFields>) =>
 export const draftFields = baseFields.refine(valid);
 export const planFields = baseFields
   .extend({
+    gasCeiling: baseFields.shape.fee.optional(),
     codeHash: hashField.optional(),
     tip: z
       .string()
@@ -81,6 +85,7 @@ export const planFields = baseFields
   .refine(
     (p) =>
       external(p) === !!p.codeHash &&
+      (!p.gasCeiling || parseGwei(p.fee) <= parseGwei(p.gasCeiling)) &&
       (!p.tip || parseGwei(p.tip) <= parseGwei(p.fee)),
   );
 export type Draft = z.infer<typeof draftFields>;
@@ -99,6 +104,7 @@ export type Activity = {
   gasWei?: string | null;
   priorHash?: string | null;
   releasedAt?: string | null;
+  updatedAt?: string;
 };
 export type Overview = {
   profile: Profile;
@@ -241,7 +247,7 @@ export function asDraft(p: Plan, ceiling = p.fee): Draft {
   return draftFields.parse(
     Object.fromEntries(
       Object.entries({ ...p, fee: ceiling }).filter(
-        ([k]) => !['id', 'nonce', 'codeHash', 'tip'].includes(k),
+        ([k]) => !['id', 'nonce', 'codeHash', 'tip', 'gasCeiling'].includes(k),
       ),
     ),
   );

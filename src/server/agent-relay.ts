@@ -5,6 +5,7 @@ import { rpcUrls } from './agent-chain';
 
 export type Relay = {
   getChainId: () => Promise<number>;
+  healthy?: () => Promise<boolean>;
   send: (raw: Hex) => Promise<Hex>;
 };
 export function relays(): Relay[] {
@@ -15,8 +16,20 @@ export function relays(): Relay[] {
       cacheTime: 0,
       transport: http(url, { timeout: 2400, retryCount: 0 }),
     });
+    // Batch the probe during the five-second warmup. Never batch a signed send.
+    const probe = createPublicClient({
+      chain: sepolia,
+      ccipRead: false,
+      cacheTime: 0,
+      transport: http(url, { batch: true, timeout: 4200, retryCount: 0 }),
+    });
     return {
-      getChainId: () => c.getChainId(),
+      getChainId: () => probe.getChainId(),
+      healthy: async () => {
+        const block = await probe.getBlock({ blockTag: 'latest' });
+        const age = Date.now() / 1000 - Number(block.timestamp);
+        return age <= 90 && age >= -15 && block.baseFeePerGas != null;
+      },
       send: (raw) =>
         c.request(
           { method: 'eth_sendRawTransaction', params: [raw] },
@@ -28,7 +41,11 @@ export function relays(): Relay[] {
 export function prepare(nodes = relays()) {
   return nodes.map(async (node) => {
     try {
-      return (await node.getChainId()) === sepolia.id ? node : null;
+      const [chain, healthy] = await Promise.all([
+        node.getChainId(),
+        node.healthy?.() ?? true,
+      ]);
+      return chain === sepolia.id && healthy ? node : null;
     } catch {
       return null;
     }

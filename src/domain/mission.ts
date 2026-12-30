@@ -90,10 +90,10 @@ export function checkpoint(start: number, now = Date.now()) {
     .find((t) => t > now);
   return next ? new Date(next) : null;
 }
-export function bump(plan: import('./agent').Plan) {
+export function bump(plan: import('./agent').Plan, percent = 25) {
   const cap = parseGwei(plan.fee),
     tip = plan.tip ? parseGwei(plan.tip) : cap < 100000n ? cap : 100000n;
-  const raise = (v: bigint) => (v * 5n + 3n) / 4n;
+  const raise = (v: bigint) => (v * BigInt(100 + percent) + 99n) / 100n;
   if (raise(cap) > parseGwei('10') || raise(tip) > 1000000n)
     throw Error('Replacement would exceed the protocol limits.');
   return { ...plan, fee: formatGwei(raise(cap)), tip: formatGwei(raise(tip)) };

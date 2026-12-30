@@ -1,7 +1,7 @@
 import { broadcast, prepare } from './agent-relay';
 import 'server-only';
 import { type Address, type Hex } from 'viem';
-import { bump } from '@/domain/mission';
+import { replacement } from '@/domain/competition';
 import {
   costs,
   checkCost,
@@ -20,6 +20,7 @@ export async function replacePending(
   wallet: Address,
   id: string,
   raw: Hex,
+  tier: number,
 ) {
   const address = wallet.toLowerCase(),
     c = sepoliaClient();
@@ -27,7 +28,14 @@ export async function replacePending(
     where: { actor, address, id, status: 'pending', priorHash: null },
   });
   if (!j) throw new RuleError('Only one speed-up per pending mint.');
-  const p = planFields.parse(bump(planFields.parse(j.plan)));
+  let p;
+  try {
+    p = planFields.parse(replacement(planFields.parse(j.plan), tier));
+  } catch {
+    throw new RuleError('Replacement exceeds the original limits.');
+  }
+  if (Date.now() >= expires(p) * 1000)
+    throw new RuleError('Replacement window closed.');
   const hash = await checkSigned(p, wallet, raw);
   const [info, s, previous, b, gas] = await Promise.all([
     inspectDrop(c, wallet, p),
@@ -39,6 +47,9 @@ export async function replacePending(
   validateTerms(s, p);
   const t = exactMint(p, wallet);
   if (
+    b.baseFeePerGas == null ||
+    Number(b.timestamp) < Date.now() / 1000 - 90 ||
+    s.codeHash !== info.codeHash ||
     previous.hash !== j.txHash ||
     previous.to?.toLowerCase() !== p.contract.toLowerCase() ||
     previous.input !== t.data ||
@@ -72,6 +83,9 @@ export async function replacePending(
         id,
         status: 'pending',
         priorHash: null,
+        actor,
+        address,
+        updatedAt: j.updatedAt,
         txHash: j.txHash,
         expires: { gt: new Date() },
       },
