@@ -1,4 +1,5 @@
 import 'server-only';
+import { broadcast, prepare } from './agent-relay';
 import { reconcileFees } from './agent-record';
 import { patrol } from './agent-watch';
 import { scout, validateTerms } from './agent-scout';
@@ -105,7 +106,35 @@ async function receipt(j: AgentJob, c: NodeClient) {
     );
   return true;
 }
-export async function processJob(j: AgentJob, c: NodeClient) {
+async function authorize(j: AgentJob) {
+  const p = planFields.parse(j.plan),
+    address = getAddress(j.address);
+  const profile = await db().agentProfile.findUnique({
+    where: { address: j.address },
+  });
+  if (!profile?.enabled || profile.actor !== j.actor || !j.sealed) {
+    await transition(j, 'cancelled', 'Agent paused.');
+    return null;
+  }
+  let raw: Hash;
+  try {
+    checkCost(p, profile.ceiling);
+    raw = open(j.sealed, binding(p));
+    if ((await checkSigned(p, address, raw)) !== j.txHash) throw Error();
+  } catch {
+    await transition(j, 'blocked', 'Authorization invalid or over budget.');
+    return null;
+  }
+  return { profile, raw };
+}
+function warm(j: AgentJob) {
+  return { nodes: prepare(), auth: authorize(j).catch(() => null) };
+}
+export async function processJob(
+  j: AgentJob,
+  c: NodeClient,
+  ready?: ReturnType<typeof warm>,
+) {
   const p = planFields.parse(j.plan);
   const address = getAddress(j.address);
   const now = () => Math.floor(Date.now() / 1000);
@@ -146,22 +175,11 @@ export async function processJob(j: AgentJob, c: NodeClient) {
     return;
   }
   if (now() < p.starts) return;
-  const profile = await db().agentProfile.findUnique({
-    where: { address: j.address },
-  });
-  if (!profile?.enabled || profile.actor !== j.actor || !j.sealed) {
-    await transition(j, 'cancelled', 'Agent paused.');
-    return;
-  }
-  let raw: Hash;
-  try {
-    checkCost(p, profile.ceiling);
-    raw = open(j.sealed, binding(p));
-    if ((await checkSigned(p, address, raw)) !== j.txHash) throw Error();
-  } catch {
-    await transition(j, 'blocked', 'Authorization invalid or over budget.');
-    return;
-  }
+  const prepared = ready ?? warm(j);
+  const auth = await prepared.auth;
+  if (!auth) return;
+  const { profile, raw } = auth;
+  const checkedAt = Date.now();
   try {
     const tx = exactMint(p, address);
     const [{ nonce }, block, simulated, scan] = await Promise.all([
@@ -173,8 +191,19 @@ export async function processJob(j: AgentJob, c: NodeClient) {
       scout(c, address, p.contract),
     ]);
     validateTerms(scan, p);
-    if (Number(block.timestamp) < now() - 90) throw Error('Stale node');
+    if (block.baseFeePerGas == null || Number(block.timestamp) < now() - 90)
+      throw Error('Stale node');
     if (nonce !== p.nonce) {
+      if (j.attempts > 0 && nonce > p.nonce) {
+        if (!(await receipt(j, c)))
+          await transition(
+            j,
+            'pending',
+            'Nonce advanced · reconciling signed hash',
+            5000,
+          );
+        return;
+      }
       if (!(await receipt(j, c)))
         await transition(
           j,
@@ -202,7 +231,11 @@ export async function processJob(j: AgentJob, c: NodeClient) {
         throw new RuleError('Estimated gas exceeds the signed limit.');
     }
   } catch (e) {
-    if (e instanceof RuleError) await transition(j, 'blocked', e.message);
+    if (
+      e instanceof RuleError &&
+      !e.message.startsWith('Payment cannot be verified')
+    )
+      await transition(j, 'blocked', e.message);
     else
       await transition(
         j,
@@ -212,13 +245,15 @@ export async function processJob(j: AgentJob, c: NodeClient) {
       );
     return;
   }
+  const validatedAt = Date.now();
   // Atomic dispatch boundary. Pause/cancel must win before the job is committed.
   const claim = await db().$transaction(async (tx) => {
     const [config] = await tx.$queryRaw<
-      { enabled: boolean; ceiling: string }[]
-    >`SELECT "enabled","ceiling" FROM "AgentProfile" WHERE "address"=${j.address} FOR UPDATE`;
+      { enabled: boolean; ceiling: string; actor: string }[]
+    >`SELECT "enabled","ceiling","actor" FROM "AgentProfile" WHERE "address"=${j.address} FOR UPDATE`;
     if (
       !config?.enabled ||
+      config.actor !== j.actor ||
       config.ceiling !== profile.ceiling ||
       now() >= expires(p)
     )
@@ -239,12 +274,15 @@ export async function processJob(j: AgentJob, c: NodeClient) {
       });
       return null;
     }
-    const result = await tx.agentJob.updateMany({
+    const [claimed] = await tx.agentJob.updateManyAndReturn({
       where: {
         id: j.id,
         status: j.status,
         updatedAt: j.updatedAt,
         attempts: j.attempts,
+        txHash: j.txHash,
+        actor: j.actor,
+        starts: { lte: new Date() },
         expires: { gt: new Date() },
       },
       data: {
@@ -255,18 +293,30 @@ export async function processJob(j: AgentJob, c: NodeClient) {
         nextCheck: later(30000),
       },
     });
-    if (!result.count) return null;
-    return tx.agentJob.findUnique({ where: { id: j.id } });
+    return claimed ?? null;
   });
   if (!claim) return;
   try {
-    const hash = await c.sendRawTransaction({ serializedTransaction: raw });
+    const sentAt = Date.now();
+    const hash = await broadcast(
+      prepared.nodes,
+      raw,
+      j.txHash,
+      expires(p) * 1000,
+    );
+    console.info('AGENT_TIMING', {
+      startLagMs: checkedAt - p.starts * 1000,
+      validationMs: validatedAt - checkedAt,
+      claimMs: sentAt - validatedAt,
+      sendLagMs: sentAt - p.starts * 1000,
+      ackMs: Date.now() - sentAt,
+    });
     if (hash === j.txHash)
       await transition(
         claim,
         'pending',
         'Submitted · waiting for a receipt',
-        6000,
+        3000,
       );
   } catch {
     // Never create a replacement signature. Reconcile by hash before any retry.
@@ -274,7 +324,7 @@ export async function processJob(j: AgentJob, c: NodeClient) {
       claim,
       'broadcasting',
       'Checking submission before retry',
-      15000,
+      Math.min(15000, 3000 * 2 ** j.attempts),
     );
   }
 }
@@ -283,22 +333,24 @@ export async function processJob(j: AgentJob, c: NodeClient) {
 const waking = new Set<string>();
 async function schedule(j: AgentJob, c: NodeClient) {
   const wait = j.starts.getTime() - Date.now();
+  if (wait > 5000 && j.status === 'armed') return;
   if (wait > 0 && j.status === 'armed') {
     if (waking.has(j.id)) return;
     waking.add(j.id);
-    void c.getBlockNumber().catch(() => {});
-    setTimeout(
-      () => {
-        void db()
-          .agentJob.findUnique({ where: { id: j.id } })
-          .then((row) => {
-            if (row?.status === 'armed') return processJob(row, c);
-          })
-          .catch(() => console.error('AGENT_WAKE_FAILED'))
-          .finally(() => waking.delete(j.id));
-      },
-      Math.min(wait, 5000),
-    ).unref();
+    // Only warm immutable authorization and connections. Every release still
+    // rechecks the live chain and locks the profile and versioned job.
+    const ready = warm(j);
+    const wake = () => {
+      const left = j.starts.getTime() - Date.now();
+      if (left > 0) {
+        setTimeout(wake, Math.min(left, 5000)).unref();
+        return;
+      }
+      void processJob(j, c, ready)
+        .catch(() => console.error('AGENT_WAKE_FAILED'))
+        .finally(() => waking.delete(j.id));
+    };
+    wake();
     return;
   }
   if (!waking.has(j.id)) await processJob(j, c);

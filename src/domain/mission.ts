@@ -29,6 +29,7 @@ export type Scan = {
   limit?: number;
   remaining?: number;
   creator?: boolean;
+  outlook?: ReturnType<typeof import('./beast').outlook>;
   fee: string;
   codeHash: Hex;
 };
@@ -100,7 +101,9 @@ export function bump(plan: import('./agent').Plan) {
 export function risk(scan: Scan) {
   if (scan.remaining === 0 || scan.limit === 0) return 'Blocked';
   if (
-    scan.warnings.some((w) => w.startsWith('Additional execution')) ||
+    scan.warnings.some((w) =>
+      /Additional execution|Sensitive selector|Payment not reported/.test(w),
+    ) ||
     scan.price === undefined
   )
     return 'High risk';

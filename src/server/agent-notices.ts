@@ -1,4 +1,5 @@
 import 'server-only';
+import { advice } from '@/domain/beast';
 import { formatEther } from 'viem';
 import { planFields, isProof } from '@/domain/agent';
 import { sendNotice } from './agent-channel';
@@ -77,7 +78,7 @@ export async function missionNotices() {
             ? /Gas above|Simulation or network/.test(j.note)
               ? j.note
               : j.watch &&
-                  /gas above|low supply|insufficient|failed|unavailable|exceeds/i.test(
+                  /gas above|gas near|low supply|payment|insufficient|failed|unavailable|exceeds/i.test(
                     j.watch,
                   )
                 ? j.watch
@@ -103,6 +104,11 @@ export async function missionNotices() {
             id,
             [
               title,
+              warning
+                ? advice(warning)
+                : j.noticeState?.startsWith('watch:') && j.status === 'armed'
+                  ? 'Previous watch warning cleared. Continue monitoring.'
+                  : '',
               (isProof(plan.method)
                 ? 'WL'
                 : plan.method === 'public'
@@ -129,7 +135,11 @@ export async function missionNotices() {
               .filter(Boolean)
               .join('\n'),
           );
-          alertNote = 'Delivered · ' + j.status + ' · ' + sent.link;
+          alertNote =
+            'Delivered · ' +
+            (warning ? 'warning · ' + warning : j.status) +
+            ' · ' +
+            sent.link;
         } catch {
           alertNote =
             'Channel alert unconfirmed · check privacy and Ugly Bot permissions.';

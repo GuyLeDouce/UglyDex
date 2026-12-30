@@ -1,4 +1,5 @@
 'use client';
+import { RaceLab } from './race-lab';
 import { formatEther } from 'viem';
 import {
   costs,
@@ -188,6 +189,34 @@ export function MissionBoard({
               <strong>{r.gas}</strong>
             </div>
           </div>
+          <div className={s.numbers}>
+            <div>
+              <small>Median release</small>
+              <strong>{r.median == null ? '—' : r.median + ' ms'}</strong>
+            </div>
+            <div>
+              <small>95th percentile</small>
+              <strong>{r.p95 == null ? '—' : r.p95 + ' ms'}</strong>
+            </div>
+            <div>
+              <small>Mean receipt detection</small>
+              <strong>
+                {r.confirmation == null
+                  ? '—'
+                  : (r.confirmation / 1000).toFixed(1) + ' s'}
+              </strong>
+            </div>
+            <div>
+              <small>Gas paid / gas budget</small>
+              <strong>{r.gasPercent == null ? '—' : r.gasPercent + '%'}</strong>
+            </div>
+          </div>
+          <p>
+            {r.samples} timed releases · Targets below 100 ms median and 250 ms
+            at P95. Receipt detection includes polling. Gas uses recorded fees
+            and signed limits.
+          </p>
+          <RaceLab median={r.median} tail={r.p95} />
           <p>
             Excludes {r.cancelled} cancellations and unresolved orders from
             success rate.{' '}
@@ -292,6 +321,20 @@ export function Brief({ scan }: { scan: Scan }) {
         {scan.creator ? ' · Creator wallet matched' : ''}{' '}
         {scan.proof ? ' · Wallet proof verified' : ''}
       </p>
+      {scan.outlook ? (
+        <p className={scan.outlook.volatile ? s.warning : undefined}>
+          Gas outlook · {scan.outlook.blocks} blocks · peak {scan.outlook.peak}{' '}
+          gwei ·{' '}
+          {scan.outlook.volatile ? 'High volatility. ' : 'Normal range. '}
+          {scan.outlook.overLimit
+            ? 'Above protocol limit. Wait for lower fees.'
+            : 'Suggested ceiling ' +
+              scan.outlook.ceiling +
+              ' gwei. Review the actual quote before signing.'}
+        </p>
+      ) : (
+        <p>Gas history unavailable · check the live quote.</p>
+      )}
       {scan.warnings.map((w) => (
         <p className={s.warning} key={w}>
           {w}
