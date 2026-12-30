@@ -57,3 +57,17 @@ export function open(blob: string, id: string) {
     cipher.final(),
   ]).toString() as Hex;
 }
+
+// Bind off-chain scheduling constraints to the encrypted payload as well.
+export function binding(p: Plan) {
+  return p.codeHash
+    ? JSON.stringify([
+        p.id,
+        p.starts,
+        p.minutes,
+        p.budget,
+        p.retries,
+        p.codeHash,
+      ])
+    : p.id;
+}

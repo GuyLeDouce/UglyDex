@@ -9,12 +9,13 @@ import {
 import type { AgentJob } from '@/generated/prisma/client';
 import {
   planFields,
+  external,
   checkCost,
   exactMint,
   liveStates,
   expires,
 } from '@/domain/agent';
-import { open, checkSigned } from './agent-guard';
+import { binding, open, checkSigned } from './agent-guard';
 import {
   sepoliaClient,
   inspectDrop,
@@ -133,14 +134,21 @@ export async function processJob(j: AgentJob, c: NodeClient) {
   let raw: Hash;
   try {
     checkCost(p, profile.ceiling);
-    raw = open(j.sealed, j.id);
+    raw = open(j.sealed, binding(p));
     if ((await checkSigned(p, address, raw)) !== j.txHash) throw Error();
   } catch {
     await transition(j, 'blocked', 'Authorization invalid or over budget.');
     return;
   }
   try {
-    const { nonce } = await inspectDrop(c, address, p);
+    const tx = exactMint(p, address);
+    const [{ nonce }, block, simulated] = await Promise.all([
+      inspectDrop(c, address, p),
+      c.getBlock({ blockTag: 'latest' }),
+      external(p)
+        ? c.estimateGas({ account: address, ...tx }).catch(() => null)
+        : 0n,
+    ]);
     if (nonce !== p.nonce) {
       if (!(await receipt(j, c)))
         await transition(
@@ -150,21 +158,12 @@ export async function processJob(j: AgentJob, c: NodeClient) {
         );
       return;
     }
-    const block = await c.getBlock({ blockTag: 'latest' });
-    if (Number(block.timestamp) < p.starts) {
-      await transition(
-        j,
-        j.status,
-        'Waiting for the first eligible block.',
-        3000,
-      );
-      return;
-    }
+    // The pinned field contract checks the window inside the inclusion block.
+    // External drops must first succeed in simulation against current chain state.
     if (Number(block.timestamp) >= expires(p) || now() >= expires(p)) {
       await transition(j, 'expired', 'Window closed.');
       return;
     }
-    const tx = exactMint(p, address);
     if (
       (block.baseFeePerGas ?? 0n) + tx.maxPriorityFeePerGas >
       tx.maxFeePerGas
@@ -172,17 +171,19 @@ export async function processJob(j: AgentJob, c: NodeClient) {
       await transition(j, j.status, 'Gas above cap · waiting', 10000);
       return;
     }
-    const gas = await c.estimateGas({ account: address, ...tx });
-    if (gas > tx.gas)
-      throw new RuleError('Estimated gas exceeds the signed limit.');
+    if (external(p)) {
+      if (simulated === null) throw Error('Simulation unavailable');
+      if (simulated > tx.gas)
+        throw new RuleError('Estimated gas exceeds the signed limit.');
+    }
   } catch (e) {
     if (e instanceof RuleError) await transition(j, 'blocked', e.message);
     else
       await transition(
         j,
         j.status,
-        'Preflight unavailable · no new broadcast',
-        12000,
+        'Simulation or network check failed · no new broadcast',
+        2500,
       );
     return;
   }
@@ -197,6 +198,22 @@ export async function processJob(j: AgentJob, c: NodeClient) {
       now() >= expires(p)
     )
       return null;
+    if (
+      await tx.agentJob.findFirst({
+        where: {
+          address: j.address,
+          starts: { lt: j.starts },
+          status: { in: liveStates },
+        },
+        select: { id: true },
+      })
+    ) {
+      await tx.agentJob.updateMany({
+        where: { id: j.id, status: j.status, updatedAt: j.updatedAt },
+        data: { note: 'Waiting for previous receipt', nextCheck: later(1500) },
+      });
+      return null;
+    }
     const result = await tx.agentJob.updateMany({
       where: {
         id: j.id,
@@ -209,6 +226,7 @@ export async function processJob(j: AgentJob, c: NodeClient) {
         status: 'broadcasting',
         note: 'Signed transaction released for submission',
         attempts: { increment: 1 },
+        ...(j.attempts === 0 ? { releasedAt: new Date() } : {}),
         nextCheck: later(30000),
       },
     });
@@ -235,6 +253,31 @@ export async function processJob(j: AgentJob, c: NodeClient) {
     );
   }
 }
+// Warm the Sepolia RPC connection and wake at the exact second, without
+// holding locks or trusting stale job state. The dispatch CAS still runs.
+const waking = new Set<string>();
+async function schedule(j: AgentJob, c: NodeClient) {
+  const wait = j.starts.getTime() - Date.now();
+  if (wait > 0 && j.status === 'armed') {
+    if (waking.has(j.id)) return;
+    waking.add(j.id);
+    void c.getBlockNumber().catch(() => {});
+    setTimeout(
+      () => {
+        void db()
+          .agentJob.findUnique({ where: { id: j.id } })
+          .then((row) => {
+            if (row?.status === 'armed') return processJob(row, c);
+          })
+          .catch(() => console.error('AGENT_WAKE_FAILED'))
+          .finally(() => waking.delete(j.id));
+      },
+      Math.min(wait, 5000),
+    ).unref();
+    return;
+  }
+  if (!waking.has(j.id)) await processJob(j, c);
+}
 let running = false;
 export async function tick() {
   if (running) return;
@@ -243,14 +286,14 @@ export async function tick() {
     const jobs = await db().agentJob.findMany({
       where: { status: { in: liveStates }, nextCheck: { lte: new Date() } },
       orderBy: { nextCheck: 'asc' },
-      take: 5,
+      take: 30,
     });
     if (!jobs.length) return;
     const c = sepoliaClient();
     await Promise.all(
       jobs.map(async (j) => {
         try {
-          await processJob(j, c);
+          await schedule(j, c);
         } catch {
           if (j.status === 'armed' && j.expires <= new Date())
             await transition(j, 'expired', 'Window closed.');
@@ -275,6 +318,6 @@ export function startAgent() {
   if (g.uglyAgentTimer) return;
   g.uglyAgentTimer = setInterval(() => {
     void tick().catch(() => console.error('AGENT_SCHEDULER_UNAVAILABLE'));
-  }, 3000);
+  }, 1500);
   g.uglyAgentTimer.unref();
 }
