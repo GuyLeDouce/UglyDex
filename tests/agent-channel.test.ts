@@ -32,6 +32,26 @@ it('rejects public and non-admin access and wrong destinations', () => {
   ).toThrow('Testers (' + role + ')');
   expect(privateChannel(ch, roles, guild, owner, bot)).toBe('missions');
 });
+it('distinguishes a bot member from another viewer and reports both IDs', () => {
+  const member = { ...grant, type: 1 };
+  const allowed = {
+    ...ch,
+    permission_overwrites: [deny, { ...member, id: bot }],
+  };
+  expect(privateChannel(allowed, roles, guild, owner, bot)).toBe('missions');
+  expect(() =>
+    privateChannel(
+      {
+        ...ch,
+        permission_overwrites: [...allowed.permission_overwrites, member],
+      },
+      roles,
+      guild,
+      owner,
+      bot,
+    ),
+  ).toThrow('member ' + role + '. Connected bot member ID ' + bot);
+});
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();

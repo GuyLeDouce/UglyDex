@@ -52,17 +52,21 @@ export function privateChannel(
     if (!(rule.allow & VIEW)) continue;
     if (rule.type === 1) {
       if (rule.id !== owner && rule.id !== bot)
-        throw Error('Channel allows another individual viewer.');
+        viewers.push('member ' + rule.id);
     } else {
       const r = group.find((v) => v.id === rule.id);
       if (!r || (!(r.permissions & ADMIN) && r.tags?.bot_id !== bot))
-        viewers.push(r?.name ? r.name + ' (' + rule.id + ')' : rule.id);
+        viewers.push(
+          'role ' + (r?.name ? r.name + ' (' + rule.id + ')' : rule.id),
+        );
     }
   }
   if (viewers.length)
     throw Error(
-      'Channel allows View Channel for non-admin roles. Remove the explicit allow for ' +
+      'Channel privacy check failed. Remove the explicit View Channel allow for ' +
         viewers.join(', ') +
+        '. Connected bot member ID ' +
+        bot +
         '.',
     );
   return ch.name;
