@@ -213,8 +213,9 @@ export function MissionBoard({
           </div>
           <p>
             {r.samples} timed releases · Targets below 100 ms median and 250 ms
-            at P95. Receipt detection includes polling. Gas uses recorded fees
-            and signed limits.
+            at P95. Phase 6.1 measures first send. Earlier releases used the
+            database claim time. Receipt detection includes polling. Gas uses
+            recorded fees and signed limits.
           </p>
           <RaceLab median={r.median} tail={r.p95} />
           <p>

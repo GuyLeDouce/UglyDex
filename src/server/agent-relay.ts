@@ -39,12 +39,18 @@ export async function broadcast(
   raw: Hex,
   expected: string,
   deadline: number,
+  onFirstSend?: (at: number) => void,
 ) {
   if (keccak256(raw) !== expected) throw Error('Wrong transaction');
+  let started = false;
   return Promise.any(
     nodes.map(async (ready) => {
       const node = await ready;
       if (!node || Date.now() >= deadline) throw Error('Relay unavailable');
+      if (!started) {
+        started = true;
+        onFirstSend?.(Date.now());
+      }
       const hash = await node.send(raw);
       if (hash !== expected) throw Error('Wrong receipt hash');
       return hash;

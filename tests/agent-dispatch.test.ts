@@ -1,15 +1,51 @@
-import { expect, it, vi } from 'vitest';
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+import { claimDispatch } from '@/server/agent-claim';
+import { beforeAll, afterAll, expect, it, vi } from 'vitest';
 import { processJob } from '@/server/agent-worker';
 import type { NodeClient } from '@/server/agent-chain';
 import type { AgentJob } from '@/generated/prisma/client';
 import { keccak256 } from 'viem';
 
-const { claim, send, lock, update } = vi.hoisted(() => ({
-  claim: vi.fn(),
-  send: vi.fn(),
-  lock: vi.fn(),
-  update: vi.fn(),
-}));
+const { send, update } = vi.hoisted(() => ({ send: vi.fn(), update: vi.fn() }));
+const pg = new PGlite();
+beforeAll(async () => {
+  for (const migration of [
+    '1_ugly_agent',
+    '2_agent_queue',
+    '3_agent_missions',
+    '4_agent_watch',
+  ]) {
+    await pg.exec(
+      readFileSync(
+        'prisma/migrations/20261230000' + migration + '/migration.sql',
+        'utf8',
+      ),
+    );
+  }
+  await pg.exec(
+    `INSERT INTO "AgentProfile" (address,actor,name,enabled,ceiling,"updatedAt") VALUES ('0x1111111111111111111111111111111111111111','admin','test',true,'0.002',now())`,
+  );
+}, 30000);
+afterAll(async () => {
+  await pg.close();
+});
+async function insert(j: AgentJob) {
+  await pg.query(
+    `INSERT INTO "AgentJob" (id,address,actor,plan,sealed,"txHash",status,note,starts,expires,"nextCheck","updatedAt") VALUES ($1,$2,$3,$4,$5,$6,$7,'',$8,$8::timestamp+interval '5 minutes',now(),$9)`,
+    [
+      j.id,
+      j.address,
+      j.actor,
+      j.plan,
+      j.sealed,
+      j.txHash,
+      j.status,
+      j.starts,
+      j.updatedAt,
+    ],
+  );
+}
 vi.mock('@/server/db', () => ({
   db: () => ({
     agentProfile: {
@@ -20,11 +56,10 @@ vi.mock('@/server/db', () => ({
       }),
     },
     agentJob: { updateMany: update },
-    $transaction: async (run: (tx: unknown) => Promise<unknown>) =>
-      run({
-        $queryRaw: lock,
-        agentJob: { findFirst: async () => null, updateManyAndReturn: claim },
-      }),
+    $queryRaw: async (parts: TemplateStringsArray, ...args: unknown[]) => {
+      const sql = parts.reduce((a, b, i) => a + '$' + i + b);
+      return (await pg.query(sql, args)).rows;
+    },
   }),
 }));
 vi.mock('@/server/agent-relay', () => ({ prepare: () => [], broadcast: send }));
@@ -74,40 +109,81 @@ function job() {
     },
   } as unknown as AgentJob;
 }
-const profile = { actor: 'admin', enabled: true, ceiling: '0.002' };
-it('suppresses dispatch if stopped, reassigned or repriced after authorization', async () => {
-  for (const change of [
-    { enabled: false },
-    { actor: 'other' },
-    { ceiling: '0.001' },
-  ]) {
-    lock.mockResolvedValueOnce([{ ...profile, ...change }]);
-    await processJob(job(), client);
+
+it('rejects stopped, reassigned and repriced profiles even after authorization', async () => {
+  const j = job();
+  await insert(j);
+  for (const change of ['enabled=false', "actor='other'", "ceiling='0.001'"]) {
+    await pg.exec('UPDATE "AgentProfile" SET ' + change);
+    await processJob(j, client);
+    await pg.exec(
+      `UPDATE "AgentProfile" SET enabled=true,actor='admin',ceiling='0.002'`,
+    );
   }
-  expect(claim).not.toHaveBeenCalled();
   expect(send).not.toHaveBeenCalled();
+  await pg.exec('DELETE FROM "AgentJob"');
 });
-it('requires one successful atomic claim across two runners for each of 100 mock orders', async () => {
+it('checks the signed window, version, attempts, hash and cancellation', async () => {
+  const j = job();
+  await insert(j);
+  for (const change of [
+    { updatedAt: new Date(0) },
+    { attempts: 1 },
+    { txHash: 'other' },
+    { actor: 'other' },
+  ])
+    expect(await claimDispatch({ ...j, ...change }, '0.002')).toBeNull();
+  await pg.exec(`UPDATE "AgentJob" SET expires=now()-interval '1 hour'`);
+  expect(await claimDispatch(j, '0.002')).toBeNull();
+  await pg.exec(
+    `UPDATE "AgentJob" SET expires=now()+interval '1 hour',status='cancelled'`,
+  );
+  expect(await claimDispatch(j, '0.002')).toBeNull();
+  await pg.exec('DELETE FROM "AgentJob"');
+});
+it('defers a later nonce without consuming an attempt', async () => {
+  const j = job();
+  await insert(j);
+  const prior = job();
+  await insert({
+    ...prior,
+    txHash: 'earlier',
+    starts: new Date(j.starts.getTime() - 300000),
+    plan: { nonce: 0 },
+    status: 'pending',
+  });
+  expect(await claimDispatch(j, '0.002')).toBeNull();
+  expect(
+    (await pg.query('SELECT attempts,note FROM "AgentJob" WHERE id=$1', [j.id]))
+      .rows[0],
+  ).toEqual({ attempts: 0, note: 'Waiting for previous receipt' });
+  await pg.exec('DELETE FROM "AgentJob"');
+});
+it('requires one successful SQL claim across two runners for each of 100 mock orders', async () => {
   const log = vi.spyOn(console, 'info').mockImplementation(() => {});
   try {
-    lock.mockResolvedValue([profile]);
-    const seen = new Set<string>();
-    claim.mockImplementation(({ where }) => {
-      expect(where.status).toBe('armed');
-      expect(where.attempts).toBe(0);
-      expect(where.updatedAt).toBeInstanceOf(Date);
-      if (seen.has(where.id)) return [];
-      seen.add(where.id);
-      return [{ ...where, status: 'broadcasting' }];
-    });
-    send.mockResolvedValue(keccak256('0x1234'));
+    send
+      .mockClear()
+      .mockImplementation((_nodes, _raw, hash, _deadline, mark) => {
+        mark(Date.now());
+        return hash;
+      });
     for (let i = 0; i < 100; i++) {
       const j = job();
+      await insert(j);
       await Promise.all([processJob(j, client), processJob(j, client)]);
+      expect(send).toHaveBeenCalledTimes(i + 1);
+      expect(update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            releasedAt: expect.any(Date),
+            status: 'pending',
+          }),
+        }),
+      );
+      await pg.exec('DELETE FROM "AgentJob"');
     }
-    expect(send).toHaveBeenCalledTimes(100);
-    expect(seen.size).toBe(100);
   } finally {
     log.mockRestore();
   }
-});
+}, 30000);

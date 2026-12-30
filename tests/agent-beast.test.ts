@@ -78,3 +78,13 @@ it('provides warning-specific recovery instructions', () => {
   expect(advice('low supply')).toContain('Quantity');
   expect(advice('RPC unavailable')).toContain('duplicate');
 });
+
+it('marks first actual send once, excluding unavailable relays', async () => {
+  const mark = vi.fn();
+  await expect(
+    broadcast(prepare([relay(1)]), raw, hash, Infinity, mark),
+  ).rejects.toThrow();
+  expect(mark).not.toHaveBeenCalled();
+  await broadcast(prepare([relay(), relay()]), raw, hash, Infinity, mark);
+  expect(mark).toHaveBeenCalledTimes(1);
+});
