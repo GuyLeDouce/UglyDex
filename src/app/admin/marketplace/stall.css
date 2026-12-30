@@ -1,0 +1,537 @@
+.mm.stall {
+  --lime: #69f4d9;
+  --sun: #ffda61;
+  --ink: #151029;
+  --show: var(--font-lilita-one), Impact, sans-serif;
+  color: #fff7e3;
+  padding-top: 4px;
+  max-width: 1240px;
+  margin: auto;
+  font-family: var(--font-montserrat), sans-serif;
+}
+.stall-sign {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(#ff95d21c 1.4px, transparent 1.6px) 0 0/9px 9px,
+    linear-gradient(116deg, #48205e, #281634 65%);
+  border: 3px solid #0d0920;
+  border-bottom: 0;
+  border-radius: 26px 26px 0 0;
+  min-height: clamp(182px, 25vw, 310px);
+  display: flex;
+  align-items: center;
+}
+.stall-scene {
+  position: absolute;
+  inset: 0 0 0 37%;
+  background: url('/achievement-art/collector-marketplace-1.webp') center 43% /
+    cover no-repeat;
+  mask-image: linear-gradient(95deg, transparent 3%, black 38%);
+  z-index: -1;
+}
+.stall-sign:before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: clamp(14px, 2.3vw, 28px);
+  background: repeating-linear-gradient(
+    95deg,
+    #f6bb59 0 30px,
+    #f4696f 30px 60px
+  );
+  clip-path: polygon(0 0, 100% 0, 100% 65%, 0 100%);
+  box-shadow: inset 0 -6px #5f122c44;
+  z-index: -2;
+}
+.stall-title {
+  padding: 4.2% 0 3% 4%;
+  transform: rotate(-4deg);
+  width: 59%;
+  text-align: center;
+}
+.stall-title > div {
+  font:
+    800 clamp(9px, 1.15vw, 14px) var(--font-montserrat),
+    sans-serif;
+  letter-spacing: 0.19em;
+  color: #fff6df;
+  text-shadow: 0 2px #1a0d20;
+}
+.stall-title > div span {
+  color: var(--lime);
+}
+.mm.stall h1 {
+  font: 400 clamp(32px, 7.2vw, 98px)/0.85 var(--show);
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+  margin: 10px 0;
+  color: #fff4cf;
+  -webkit-text-stroke: 0.08em #190c29;
+  paint-order: stroke fill;
+  text-shadow:
+    0 0.055em #b42e61,
+    0 0.1em #190c29,
+    0 0.13em 0.15em #0a071ab0;
+}
+.stall h1 em {
+  display: block;
+  color: var(--sun);
+  font-size: 0.91em;
+  font-style: normal;
+  margin-top: 0.08em;
+}
+.stall-wallet,
+.stall-bar,
+.stall-filters,
+.stall-price,
+.stall-head,
+.stall-bottom,
+.stall-receipt,
+.stall-admin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stall-wallet {
+  padding: 12px 22px;
+  border-radius: 0 0 22px 22px;
+  border: 3px solid #0d0920;
+  box-shadow:
+    inset 0 1px #735498,
+    0 5px #0c0819;
+  background: linear-gradient(105deg, #332349, #201832);
+}
+.stall-wallet img {
+  width: 44px;
+  height: 44px;
+  filter: drop-shadow(0 3px #130b1c);
+  transform: rotate(-12deg);
+}
+.stall-wallet span,
+.stall dt,
+.stall-admin span {
+  font-size: 10px;
+  display: block;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #d1bbdf;
+}
+.stall-wallet b {
+  font: 24px/1.1 var(--show);
+  color: var(--sun);
+}
+.stall-wallet i,
+.stall-price span {
+  font:
+    800 11px var(--font-montserrat),
+    sans-serif;
+}
+.mm .stall-wallet a {
+  margin-left: auto;
+  padding: 10px 14px;
+  border: 1px solid #837199;
+  border-radius: 12px;
+  background: #ffffff08;
+  text-decoration: none;
+  color: #fff7dd;
+  font-weight: 750;
+}
+.stall-bar,
+.stall-head,
+.stall-bottom {
+  justify-content: space-between;
+}
+.stall-bar {
+  margin: 24px 0 10px;
+}
+.mm.stall :is(h2, h3),
+.mm.stall #orders {
+  font: 400 30px/1.1 var(--show);
+  color: #fff7dc;
+  margin: 0;
+}
+.mm.stall #orders {
+  margin-top: 36px;
+}
+.stall-bar h2 span {
+  display: inline-block;
+  font:
+    800 13px var(--font-montserrat),
+    sans-serif;
+  vertical-align: middle;
+  background: #45315d;
+  color: #efcaff;
+  padding: 4px 9px;
+  border-radius: 9px;
+}
+.mm.stall button,
+.mm.stall select,
+.stall-filters label {
+  font:
+    700 14px var(--font-montserrat),
+    sans-serif;
+  background: #241b3b;
+  color: #fff9e5;
+  border: 1px solid #523e70;
+  cursor: pointer;
+}
+.mm.stall .stall-bar button {
+  color: var(--lime);
+  border: 0;
+  background: none;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.stall-bar button span {
+  font: 24px sans-serif;
+}
+.stall-filters {
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.stall-filters label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+}
+.stall-filters label:has(:checked) {
+  color: var(--lime);
+  border-color: var(--lime);
+}
+.stall-filters input {
+  height: 16px;
+  width: 16px;
+  margin: 0;
+}
+.stall .mm-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(246px, 100%), 1fr));
+  gap: 22px 16px;
+}
+.stall .mm-grid article,
+.stall .mm-order,
+.mm.stall dialog,
+.stall-empty,
+.stall-loading {
+  background: linear-gradient(135deg, #39294f, #231a3a);
+  border: 2px solid #10091d;
+  box-shadow:
+    inset 0 0 0 1px #644d83,
+    0 5px #0d0817;
+  border-radius: 21px;
+  padding: 12px;
+  gap: 10px;
+}
+.stall .mm-grid article:has([data-label='OG']) {
+  box-shadow:
+    inset 0 0 0 2px #ffcd57,
+    0 5px #0d0817;
+  background: linear-gradient(145deg, #725138, #301c37);
+}
+.stall .mm-grid article:has([data-label='Legend']) {
+  box-shadow:
+    inset 0 0 0 2px #f489ee,
+    0 5px #0d0817;
+}
+.mm.stall button.stall-art,
+.stall-large {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid #150d22;
+  border-radius: 14px;
+  padding: 0;
+  background: #19112d;
+  margin: 0;
+  width: 100%;
+  cursor: zoom-in;
+}
+.stall-art img,
+.stall-large img,
+.stall-receipt > div:first-child img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.stall-art:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 34%,
+    #fff6 48%,
+    transparent 62%
+  );
+  transform: translateX(-120%);
+}
+.stall-stamp,
+.stall-zoom {
+  position: absolute;
+  color: #fff8e8;
+  background: #140e29ed;
+  border: 1px solid #fff5;
+  border-radius: 8px;
+  bottom: 8px;
+  font:
+    800 11px var(--font-montserrat),
+    sans-serif;
+  padding: 5px 8px;
+}
+.stall-stamp {
+  left: 8px;
+  max-width: 70%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.stall-stamp[data-label='OG'] {
+  background: var(--sun);
+  color: var(--ink);
+}
+.stall-zoom {
+  right: 8px;
+  font: 19px/1 sans-serif;
+  padding: 4px 6px;
+}
+.mm.stall .mm-grid h3 {
+  font-size: 24px;
+  margin: 3px 3px 0;
+}
+.stall-price {
+  font: 22px/1 var(--show);
+  color: var(--sun);
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 2px 5px;
+}
+.stall-price img {
+  width: 23px;
+  height: 23px;
+}
+.mm.stall button.stall-buy,
+.mm.stall dialog nav button:last-child {
+  font: 400 18px var(--show);
+  background: var(--lime);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 0 3px #167f7c;
+  padding: 9px 12px;
+}
+.mm.stall button:disabled {
+  cursor: not-allowed;
+  opacity: 0.68;
+}
+.mm.stall .stall-buy:disabled {
+  background: #453957;
+  box-shadow: none;
+  color: #edddfa;
+}
+.stall-empty {
+  padding: 28px;
+  text-align: center;
+}
+.stall-loading {
+  aspect-ratio: 3/4;
+}
+.mm.stall p {
+  color: #d2c4de;
+}
+.mm.stall .stall-note {
+  font-size: 13px;
+  text-align: center;
+  margin: 24px 0;
+}
+.mm.stall .mm-order {
+  padding: 18px;
+}
+.mm.stall .mm-order h3 {
+  font-size: 20px;
+  margin: 6px 0;
+}
+.mm.stall dialog {
+  padding: 20px;
+  max-height: 90dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: #fff7dc;
+}
+html:has(.stall dialog[open]) {
+  overflow: hidden;
+}
+.mm.stall dialog::backdrop {
+  background: #090719df;
+  backdrop-filter: blur(6px);
+}
+.stall-large {
+  cursor: default;
+  margin-top: 12px;
+}
+.stall dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+}
+.stall dl div {
+  background: #17122b;
+  padding: 9px;
+  border-radius: 10px;
+}
+.stall dd {
+  font-weight: 700;
+  font-size: 14px;
+  margin: 0;
+}
+.stall-bottom {
+  position: sticky;
+  bottom: -20px;
+  padding: 14px 0;
+  background: #251b3b;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.stall-receipt {
+  margin-bottom: 12px;
+}
+.stall-receipt > div:first-child {
+  isolation: isolate;
+  position: relative;
+  flex: none;
+  width: 26%;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.stall-receipt > div:last-child {
+  min-width: 0;
+}
+.mm.stall .stall-receipt h2 {
+  font-size: 24px;
+  margin: 4px 0;
+}
+.stall-admin {
+  flex-wrap: wrap;
+  padding: 18px 0;
+  font-size: 14px;
+  color: #dbbafa;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .stall .mm-grid article {
+    transition: transform 0.2s;
+  }
+  .stall .mm-grid article:hover {
+    transform: translateY(-4px);
+  }
+  .stall-art:hover:after {
+    transition: transform 0.7s;
+    transform: translateX(120%);
+  }
+}
+@media (max-width: 730px) {
+  .stall .mm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 9px;
+  }
+  .mm.stall {
+    padding-top: 0;
+  }
+  .stall-sign {
+    min-height: clamp(144px, 35vw, 210px);
+  }
+  .stall-scene {
+    inset: 0 -6% 0 38%;
+  }
+  .mm.stall h1 {
+    font-size: clamp(25px, 7.6vw, 54px);
+    margin: 6px 0;
+  }
+  .stall-title {
+    padding-left: 1%;
+    width: 60%;
+  }
+  .stall-title > div {
+    font-size: clamp(7px, 2vw, 11px);
+    letter-spacing: 0.07em;
+  }
+  .stall-wallet {
+    padding: 10px;
+    gap: 6px;
+  }
+  .stall-wallet img {
+    width: 32px;
+    height: 32px;
+  }
+  .stall-wallet b {
+    font-size: 19px;
+  }
+  .mm .stall-wallet a {
+    font-size: 12px;
+    padding: 10px;
+  }
+  .stall-bar {
+    margin: 15px 0 6px;
+  }
+  .mm.stall h2 {
+    font-size: 24px;
+  }
+  .stall-filters {
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .mm.stall select,
+  .stall-filters label,
+  .mm.stall .stall-bar button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .stall .mm-grid article {
+    padding: 7px;
+    gap: 7px;
+    border-radius: 15px;
+  }
+  .mm.stall .mm-grid h3 {
+    font-size: clamp(16px, 4.9vw, 23px);
+    margin-top: 1px;
+  }
+  .stall-stamp {
+    font-size: 10px;
+    padding: 4px 6px;
+    bottom: 5px;
+    left: 5px;
+  }
+  .stall-zoom {
+    font-size: 15px;
+    bottom: 5px;
+    right: 5px;
+  }
+  .stall-price {
+    font-size: clamp(15px, 4.5vw, 21px);
+    gap: 4px;
+  }
+  .stall-price span,
+  .stall-wallet i {
+    font-size: 9px;
+  }
+  .stall-price img {
+    width: 18px;
+    height: 18px;
+  }
+  .mm.stall .stall-buy {
+    font-size: clamp(13px, 3.8vw, 17px);
+    padding: 7px 2px;
+  }
+}

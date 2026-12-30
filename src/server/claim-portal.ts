@@ -415,7 +415,22 @@ export async function marketRequest(
       ),
     })
     .parse(await callClaimPortal(actor, 'shelf'));
-  return { ...snapshot, wallets };
+  const { default: catalog } = await import('../../data/squigs.json');
+  const { SQUIGS_CONTRACT } = await import('@/domain/validation');
+  const tokens = new Map(catalog.records.map((t) => [String(t.tokenId), t]));
+  const items = snapshot.items.map((item) => {
+    const t =
+      item.contract.toLowerCase() === SQUIGS_CONTRACT
+        ? tokens.get(item.token)
+        : undefined;
+    const traits = t
+      ? Object.entries(t.traits)
+          .filter(([, value]) => value.trim() && value !== 'None')
+          .map(([key, value]) => ({ key, value: value.trim() }))
+      : [];
+    return { ...item, traits };
+  });
+  return { ...snapshot, items, wallets };
 }
 export type MarketSnapshot = Extract<
   Awaited<ReturnType<typeof marketRequest>>,
