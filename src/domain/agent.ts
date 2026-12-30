@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import {
   encodeFunctionData,
+  concatHex,
+  encodeAbiParameters,
+  type Hex,
   parseAbi,
   parseEther,
   parseGwei,
@@ -34,10 +37,19 @@ export const profileFields = z.strictObject({
   ceiling: ceilingField,
   enabled: z.boolean(),
 });
-export const draftFields = z.strictObject({
+const hashField = z
+  .string()
+  .regex(/^0x[0-9a-fA-F]{64}$/)
+  .transform((v) => v.toLowerCase() as Hex);
+const baseFields = z.strictObject({
+  method: z.enum(['field', 'public', 'allowlist', 'proof']).optional(),
+  proof: z.array(hashField).max(32).optional(),
   contract: walletField,
   quantity: z.number().int().min(1).max(3),
-  price: z.literal('0.0001'),
+  price: z
+    .string()
+    .regex(/^0(\.\d{1,18})?$/)
+    .refine((v) => parseEther(v) <= parseEther('0.02')),
   starts: z.number().int().min(1).max(4102444800),
   minutes: z.number().int().min(1).max(60),
   fee: z
@@ -47,10 +59,19 @@ export const draftFields = z.strictObject({
   budget: ceilingField,
   retries: z.number().int().min(0).max(5),
 });
-export const planFields = draftFields.extend({
-  nonce: z.number().int().min(0).max(2147483647),
-  id: z.uuid(),
-});
+const valid = (p: z.infer<typeof baseFields>) =>
+  isProof(p.method)
+    ? !!p.proof
+    : !p.proof?.length && (p.method === 'public' || p.price === '0.0001');
+export const draftFields = baseFields.refine(valid);
+export const planFields = baseFields
+  .extend({
+    codeHash: hashField.optional(),
+    nonce: z.number().int().min(0).max(2147483647),
+    id: z.uuid(),
+  })
+  .refine(valid)
+  .refine((p) => external(p) === !!p.codeHash);
 export type Draft = z.infer<typeof draftFields>;
 export type Plan = z.infer<typeof planFields>;
 export type Profile = z.infer<typeof profileFields>;
@@ -61,6 +82,7 @@ export type Activity = {
   status: string;
   note: string;
   attempts: number;
+  releasedAt?: string | null;
 };
 export type Overview = {
   profile: Profile;
@@ -90,11 +112,13 @@ export function exactMint(p: Plan, address: Address) {
       JSON.stringify([p.id, address.toLowerCase(), p.retries, p.budget]),
     ),
   );
-  const data = encodeFunctionData({
-    abi: dropAbi,
-    functionName: 'mint',
-    args: [BigInt(p.quantity), BigInt(p.starts), BigInt(expires(p)), order],
-  });
+  const data = external(p)
+    ? externalData(p)
+    : encodeFunctionData({
+        abi: dropAbi,
+        functionName: 'mint',
+        args: [BigInt(p.quantity), BigInt(p.starts), BigInt(expires(p)), order],
+      });
   return {
     to: p.contract,
     value,
@@ -106,4 +130,72 @@ export function exactMint(p: Plan, address: Address) {
     type: 'eip1559',
     data,
   } as const;
+}
+
+export const queueSize = 5;
+export const methods = {
+  field: 'Ugly Agent Field Test',
+  public: 'mint(uint256)',
+  allowlist: 'allowlistMint(uint256,bytes32[])',
+  proof: 'mint(uint256,bytes32[])',
+};
+export function external(p: { method?: string }) {
+  return !!p.method && p.method !== 'field';
+}
+export function isProof(method?: string) {
+  return method === 'allowlist' || method === 'proof';
+}
+export function externalData(p: Draft) {
+  const q = BigInt(p.quantity);
+  if (p.method === 'public')
+    return encodeFunctionData({
+      abi: parseAbi(['function mint(uint256) payable']),
+      args: [q],
+    });
+  if (!isProof(p.method) || !p.proof)
+    throw Error('Choose a mint method and proof.');
+  return encodeFunctionData({
+    abi: parseAbi([
+      'function allowlistMint(uint256,bytes32[]) payable',
+      'function mint(uint256,bytes32[]) payable',
+    ]),
+    functionName: p.method === 'proof' ? 'mint' : 'allowlistMint',
+    args: [q, p.proof],
+  });
+}
+export function validProof(address: Address, proof: Hex[], root: Hex) {
+  const encoded = encodeAbiParameters([{ type: 'address' }], [address]);
+  return [
+    keccak256(address),
+    keccak256(encoded),
+    keccak256(keccak256(encoded)),
+  ].some(
+    (leaf) =>
+      proof.reduce(
+        (h, v) => keccak256(concatHex(h < v ? [h, v] : [v, h])),
+        leaf,
+      ) === root.toLowerCase(),
+  );
+}
+export function nextOrder(
+  queue: Plan[],
+  draft: Draft,
+  nonce: number,
+  balance: bigint,
+) {
+  if (queue.length >= queueSize)
+    throw Error('Queue full. Wait for an order to settle.');
+  let total = costs(draft).total;
+  for (const job of queue) {
+    if (job.nonce !== nonce++)
+      throw Error(
+        'Queue nonce changed. Wait for settlement or cancel and re-sign.',
+      );
+    if (draft.starts < expires(job))
+      throw Error('Add orders in time order, after the last window closes.');
+    total += costs(job).total;
+  }
+  if (total > balance || total > parseEther('0.02'))
+    throw Error('Queue exceeds wallet balance or the 0.02 ETH queue limit.');
+  return nonce;
 }

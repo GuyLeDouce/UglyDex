@@ -90,6 +90,7 @@
   min-width: 0;
 }
 .shell input,
+.shell textarea,
 .shell select,
 .shell code {
   display: block;

@@ -16,6 +16,10 @@ import { squigArtwork } from '@/domain/assets';
 import { Artwork } from '@/components/artwork';
 import {
   costs,
+  methods,
+  external,
+  isProof,
+  queueSize,
   draftFields,
   liveStates,
   exactMint,
@@ -26,13 +30,15 @@ import {
   type Overview,
   type Activity,
 } from '@/domain/agent';
+import fixture from '../../../../contracts/agent/queue.json';
 import artifact from '../../../../contracts/agent/drop.json';
 import { connect } from './connection';
 import { checkBudget } from './sepolia-check';
 import s from './wallet.module.css';
 
 const explorer = 'https://sepolia.etherscan.io/';
-const blank = () => ({
+const fixtureProof = ('0x' + '1'.padStart(64, '0')) as Hex;
+const blank = (): Omit<Draft, 'contract'> & { contract: string } => ({
   contract: '',
   quantity: 1,
   price: '0.0001',
@@ -95,7 +101,12 @@ export function Agent({
     running = useRef(false);
   const [now, clock] = useState(() => Date.now());
   const last = useRef('');
-  const live = state?.activity.find((j) => liveStates.includes(j.status));
+  const queue =
+    state?.activity.filter((j) => liveStates.includes(j.status)) ?? [];
+  const live = queue[0];
+  const tail = queue.at(-1);
+  const [proofText, setProof] = useState<string>();
+  const externalMint = external(form);
   const current = state?.profile;
   const disabled = busy || manualBusy;
   const api = useCallback(
@@ -155,8 +166,8 @@ export function Agent({
   }, [live]);
   useEffect(() => {
     blockSend(Boolean(live) || busy);
-    const id = state?.activity[0]?.txHash;
-    if (id && state?.activity[0]?.status === 'minted' && last.current !== id) {
+    const id = state?.activity.find((j) => j.status === 'minted')?.txHash;
+    if (id && last.current !== id) {
       last.current = id;
       refresh();
     }
@@ -180,12 +191,14 @@ export function Agent({
       wait(false);
     }
   }
-  async function deploy() {
-    const data = artifact.data as Hex;
+  async function deploy(test = false) {
+    const data = (test ? fixture : artifact).data as Hex;
     const { reader, writer } = await connect(wallet);
     if (
       keccak256(data) !==
-      '0xf5764c34e696fbdb4d01e2eada3b995479f2ed089c9356609e69f56c989f457f'
+      (test
+        ? '0x9cf3902b62280a8c0b4abf0a567df8c7205014ce99818ce166bd1d71fe094efa'
+        : '0xf5764c34e696fbdb4d01e2eada3b995479f2ed089c9356609e69f56c989f457f')
     )
       throw Error('Unexpected deployment.');
     await api('read');
@@ -199,9 +212,13 @@ export function Agent({
     if (
       !window.confirm(
         [
-          'Deploy Ugly Agent Field Test on Ethereum Sepolia?',
+          test
+            ? 'Deploy Ugly Agent Queue Test on Ethereum Sepolia?'
+            : 'Deploy Ugly Agent Field Test on Ethereum Sepolia?',
           'Only ' + address + ' can mint.',
-          '24 NFTs · opens in 60 seconds · closes after 30 days.',
+          test
+            ? '24 free NFTs · standard and Merkle mint paths · no expiry'
+            : '24 NFTs · opens in 60 seconds · closes after 30 days.',
           'Value: 0 ETH. No allowances.',
           'Maximum gas: ' + formatEther(maximum) + ' Sepolia ETH',
           'No scheduled mint will be signed.',
@@ -224,7 +241,15 @@ export function Agent({
     if (!receipt.contractAddress || receipt.status !== 'success')
       throw Error('Deployment failed. Check history.');
     localStorage.setItem('agent-drop:' + address, receipt.contractAddress);
-    const next = { ...blank(), contract: receipt.contractAddress };
+    const next = {
+      ...blank(),
+      contract: receipt.contractAddress,
+      ...(test
+        ? { method: 'allowlist' as const, proof: [fixtureProof], price: '0' }
+        : {}),
+    };
+    setDeploy('');
+    setProof(undefined);
     fill(next);
     refresh();
     await api('draft', { draft: next });
@@ -234,29 +259,47 @@ export function Agent({
     const p = draftFields.safeParse(form);
     if (!p.success)
       throw Error(
-        'Check contract, local time, quantity (1–3), window (1–60 min), fee (up to 10 gwei), budget and retries (0–5).',
+        'Check the contract, price, proof (up to 32 bytes32 hashes), start, quantity, window, gas and budget.',
       );
     return p.data;
   }
   async function arm() {
     const draft = readForm();
     checkCost(draft, current!.ceiling);
-    const { nonce, remaining } = await api('preview', { draft });
-    const plan = { ...draft, id: crypto.randomUUID(), nonce };
+    const { nonce, remaining, codeHash, baseNonce } = await api('preview', {
+      draft,
+    });
+    const plan = { ...draft, id: crypto.randomUUID(), nonce, codeHash };
+    if (!!codeHash !== external(draft)) throw Error('Check contract type.');
     const tx = exactMint(plan, address);
     const { reader } = await connect(wallet);
     if (
       (await reader.getTransactionCount({ address, blockTag: 'pending' })) !==
-      nonce
+      baseNonce
     )
       throw Error('Wallet is busy. Refresh and try again.');
+    if (codeHash) {
+      const code = await reader.getCode({ address: draft.contract });
+      if (!code || keccak256(code) !== codeHash)
+        throw Error('Contract changed. Refresh the order.');
+    }
     if (
       !window.confirm(
         [
           'Authorize one offline Sepolia mint?',
           'Contract: ' + tx.to,
           'To your wallet: ' + address,
-          'Quantity: ' + plan.quantity + ' of ' + remaining + ' remaining',
+          methods[plan.method ?? 'field'],
+          'Quantity: ' +
+            plan.quantity +
+            (remaining === null
+              ? ' · external supply unknown'
+              : ' of ' + remaining + ' remaining'),
+          ...(codeHash
+            ? [
+                'External contract. Verify the address and price. The signature has no on-chain expiry. Gas can be lost on reverts.',
+              ]
+            : []),
           when(plan.starts) + ' – ' + when(expires(plan)),
           'Price: ' +
             formatEther(tx.value) +
@@ -303,10 +346,13 @@ export function Agent({
   }
   async function cancel(j: Activity) {
     await api('cancel', { id: j.id });
+    setProof(undefined);
     fill(
       draftFields.parse(
         Object.fromEntries(
-          Object.entries(j.plan).filter(([k]) => k !== 'id' && k !== 'nonce'),
+          Object.entries(j.plan).filter(
+            ([k]) => !['id', 'nonce', 'codeHash'].includes(k),
+          ),
         ),
       ),
     );
@@ -427,7 +473,13 @@ export function Agent({
         <div className={s.alert}>
           <span>
             {live
-              ? live.status.toUpperCase() + ' · ' + when(live.plan.starts)
+              ? queue.length +
+                ' / ' +
+                queueSize +
+                ' · ' +
+                live.status.toUpperCase() +
+                ' · ' +
+                when(live.plan.starts)
               : 'Agent enabled'}{' '}
             · Locking Privy won’t stop a job.
           </span>
@@ -547,11 +599,98 @@ export function Agent({
         <section>
           <small>02　/　SEPOLIA ONLY</small>
           <h2>Schedule a mint</h2>
-          <p>
-            Only the verified Ugly Agent Field Test is supported. The deploying
-            wallet is on the allowlist. The contract returns the test mint price
-            immediately. Gas is spent.
-          </p>
+          <div className={s.cost}>
+            <small>
+              QUEUE · {queue.length} / {queueSize}
+            </small>
+            {queue.map((j) => (
+              <p key={j.id}>
+                #{j.plan.nonce} · {when(j.plan.starts)} ·{' '}
+                {short(j.plan.contract)} · {j.plan.quantity} NFT
+              </p>
+            ))}
+            {tail ? (
+              <button
+                className={s.secondary}
+                onClick={() =>
+                  fill({
+                    ...form,
+                    starts: Math.max(expires(tail.plan), blank().starts),
+                  })
+                }
+              >
+                Use next available window
+              </button>
+            ) : (
+              <p>No pending orders. Each mint needs its own signature.</p>
+            )}
+          </div>
+          <label>
+            Mint method
+            <select
+              value={form.method ?? 'field'}
+              onChange={(e) => {
+                const method = e.target.value as Draft['method'];
+                setProof(undefined);
+                fill({
+                  ...form,
+                  method,
+                  price:
+                    method === 'field'
+                      ? '0.0001'
+                      : externalMint
+                        ? form.price
+                        : '0',
+                  proof: isProof(method) ? (form.proof ?? []) : undefined,
+                });
+              }}
+            >
+              {Object.entries(methods).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {externalMint ? (
+            <p>
+              Direct Sepolia ERC-721 contracts only. Check the contract and
+              exact price with the project. External payments may be permanent.
+              The scheduler stops at the deadline, but an external signature has
+              no built-in expiry.
+            </p>
+          ) : (
+            <p>The Field Test returns the mint payment. Gas is spent.</p>
+          )}
+          {isProof(form.method) && (
+            <label>
+              Wallet proof · JSON array or comma-separated hashes
+              <textarea
+                rows={4}
+                placeholder='["0x…", "0x…"]'
+                value={proofText ?? JSON.stringify(form.proof ?? [])}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setProof(v);
+                  let proof: Hex[] | undefined;
+                  try {
+                    const data = v.trim().startsWith('[')
+                      ? JSON.parse(v)
+                      : v.trim().split(/[\s,]+/);
+                    if (Array.isArray(data)) proof = data;
+                  } catch {}
+                  fill({ ...form, proof });
+                }}
+              />
+              {form.proof && form.proof.length > 0 && (
+                <small>{form.proof.length} proof hashes entered · </small>
+              )}
+              <small>
+                Sorted Merkle tree · address leaves · merkleRoot(). Use [] only
+                for a single leaf.
+              </small>
+            </label>
+          )}
           <details open={!form.contract}>
             <summary>Set up a test drop</summary>
             <p>
@@ -563,6 +702,16 @@ export function Agent({
               onClick={() => run(deploy)}
             >
               Review test deployment
+            </button>
+            <p>
+              Queue Test · free standard and allowlist mints for the deploying
+              wallet. The test proof loads automatically.
+            </p>
+            <button
+              disabled={disabled || !!live || !!deployHash}
+              onClick={() => run(() => deploy(true))}
+            >
+              Review Queue Test deployment
             </button>
             {deployHash && (
               <a
@@ -612,7 +761,12 @@ export function Agent({
             </label>
             <label>
               Price per NFT · ETH
-              <input readOnly value={form.price} />
+              <input
+                readOnly={!externalMint}
+                inputMode="decimal"
+                value={form.price}
+                onChange={(e) => fill({ ...form, price: e.target.value })}
+              />
             </label>
             <label>
               Quantity
@@ -666,9 +820,10 @@ export function Agent({
             </div>
           </div>
           <p>
-            One active order. Your agent waits for the opening block, checks
-            supply and gas, then broadcasts the exact signed transaction. Timing
-            is not guaranteed.
+            Queue up to five orders in chronological order with separate
+            windows. Maximum combined cost 0.02 test ETH. External calls must
+            pass simulation at dispatch. An unused earlier nonce blocks later
+            orders. Cancel from the end or stop all.
           </p>
           {!current?.enabled && (
             <p>Enable your agent in the Agent tab to arm a mint.</p>
@@ -686,7 +841,12 @@ export function Agent({
             Save draft
           </button>
           <button
-            disabled={disabled || !!live || !current?.enabled}
+            disabled={
+              disabled ||
+              queue.length >= queueSize ||
+              queue.some((j) => j.status !== 'armed') ||
+              !current?.enabled
+            }
             onClick={() => run(arm)}
           >
             Review &amp; sign mint
@@ -695,7 +855,7 @@ export function Agent({
       )}
       {tab === 'Activity' && state && (
         <section>
-          <small>03　/　LAST 15 ORDERS</small>
+          <small>03　/　QUEUE + LAST 15 ORDERS</small>
           <h2>Mint activity</h2>
           {!state.activity.length && (
             <p>
@@ -712,7 +872,19 @@ export function Agent({
               <h3>
                 {when(j.plan.starts)} – {when(expires(j.plan))}
               </h3>
-              <p>{j.note}</p>
+              <p>
+                {methods[j.plan.method ?? 'field']} · {j.note}
+              </p>
+              {j.releasedAt && (
+                <p>
+                  Released for submission{' '}
+                  {(
+                    (Date.parse(j.releasedAt) - j.plan.starts * 1000) /
+                    1000
+                  ).toFixed(2)}
+                  s after start
+                </p>
+              )}
               <code>{j.plan.contract}</code>
               <p>
                 Maximum {formatEther(costs(j.plan).total)} ETH · {j.plan.fee}{' '}
@@ -727,7 +899,7 @@ export function Agent({
                   Transaction ↗
                 </a>
               )}
-              {j.status === 'armed' && (
+              {j.status === 'armed' && j.id === tail?.id && (
                 <button disabled={busy} onClick={() => run(() => cancel(j))}>
                   Cancel &amp; edit
                 </button>

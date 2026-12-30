@@ -1,7 +1,9 @@
 // Compile from this directory with solc 0.8.30 and @openzeppelin/contracts 5.4.0.
 import fs from 'node:fs';
 import solc from 'solc';
-const file = 'UglyAgentDrop.sol';
+const queue = process.argv.includes('--queue');
+const name = queue ? 'QueueTest' : 'UglyAgentDrop';
+const file = name + '.sol';
 const build = JSON.parse(
   solc.compile(
     JSON.stringify({
@@ -23,9 +25,9 @@ const build = JSON.parse(
   ),
 );
 if (!build.contracts) throw Error(JSON.stringify(build.errors));
-const { bytecode, deployedBytecode } = build.contracts[file].UglyAgentDrop.evm;
+const { bytecode, deployedBytecode } = build.contracts[file][name].evm;
 fs.writeFileSync(
-  'drop.json',
+  queue ? 'queue.json' : 'drop.json',
   JSON.stringify(
     { data: '0x' + bytecode.object, runtime: '0x' + deployedBytecode.object },
     null,

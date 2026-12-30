@@ -1585,6 +1585,7 @@ model AgentProfile {
 }
 
 model AgentJob {
+  releasedAt DateTime?
   id String @id
   actor String
   address String

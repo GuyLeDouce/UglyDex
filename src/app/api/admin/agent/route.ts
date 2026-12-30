@@ -14,8 +14,11 @@ import {
   checkCost,
   expires,
   liveStates,
+  nextOrder,
+  external,
+  type Draft,
 } from '@/domain/agent';
-import { checkSigned, seal } from '@/server/agent-guard';
+import { binding, checkSigned, seal } from '@/server/agent-guard';
 import { sepoliaClient, inspectDrop, RuleError } from '@/server/agent-chain';
 
 const app = process.env.PRIVY_APP_ID?.trim();
@@ -57,7 +60,7 @@ const schema = z.discriminatedUnion('action', [
     plan: planFields,
     raw: z
       .string()
-      .max(1800)
+      .max(4096)
       .regex(/^0x[0-9a-f]+$/),
   }),
 ]);
@@ -89,6 +92,36 @@ async function owned(collectorId: string) {
     })
   ).map((s) => s.tokenId);
 }
+function slot(
+  rows: { plan: unknown; status: string }[],
+  draft: Draft,
+  info: Awaited<ReturnType<typeof inspectDrop>>,
+) {
+  if (rows.some((r) => r.status !== 'armed'))
+    throw new RuleError('Wait for the current submission to settle.');
+  const plans = rows.map((r) => planFields.parse(r.plan));
+  if (
+    info.remaining !== null &&
+    plans
+      .filter((p) => p.contract === draft.contract)
+      .reduce((n, p) => n + p.quantity, draft.quantity) > info.remaining
+  )
+    throw new RuleError('Queue exceeds remaining supply.');
+  try {
+    return nextOrder(plans, draft, info.nonce, info.balance);
+  } catch (e) {
+    throw new RuleError((e as Error).message);
+  }
+}
+const selection = {
+  id: true,
+  plan: true,
+  txHash: true,
+  status: true,
+  note: true,
+  attempts: true,
+  releasedAt: true,
+};
 async function run(req: Request) {
   const owner = await adminActor();
   if (!owner?.startsWith('collector:')) return fail('Unavailable', 404);
@@ -164,22 +197,30 @@ async function run(req: Request) {
     ceiling: '0.005',
   };
   if (input.action === 'read') {
-    const [tokens, activity] = await Promise.all([
+    const [tokens, rows] = await Promise.all([
       owned(collector),
-      db().agentJob.findMany({
-        where: { address, actor },
-        select: {
-          id: true,
-          plan: true,
-          txHash: true,
-          status: true,
-          note: true,
-          attempts: true,
+      db().$transaction(
+        async (tx) => {
+          const current = await tx.agentJob.findMany({
+            where: { address, actor, status: { in: liveStates } },
+            select: selection,
+            orderBy: { starts: 'asc' },
+          });
+          const history = await tx.agentJob.findMany({
+            where: { address, actor, status: { notIn: liveStates } },
+            select: selection,
+            orderBy: { createdAt: 'desc' },
+            take: 15,
+          });
+          return [
+            ...current,
+            ...history.filter((j) => !current.some((r) => r.id === j.id)),
+          ];
         },
-        orderBy: { createdAt: 'desc' },
-        take: 15,
-      }),
+        { isolationLevel: 'RepeatableRead' },
+      ),
     ]);
+    const activity = rows;
     const { name, token, enabled, ceiling } = profile ?? defaults;
     return reply({
       tokens,
@@ -199,6 +240,7 @@ async function run(req: Request) {
     !(await owned(collector)).includes(input.profile.token)
   )
     return fail('Pick a Squig in your current collection.');
+  let verified: Awaited<ReturnType<typeof inspectDrop>> | undefined;
   if (input.action === 'preview' || input.action === 'arm') {
     const plan = input.action === 'arm' ? input.plan : input.draft;
     if (!profile?.enabled) return fail('Enable the agent first.');
@@ -212,10 +254,19 @@ async function run(req: Request) {
       plan.starts * 1000 > Date.now() + 30 * 86400000
     )
       return fail('Pick a future start within 30 days. Leave time to sign.');
-    const info = await inspectDrop(sepoliaClient(), input.address, plan);
-    if (input.action === 'preview') return reply(info);
-    if (input.plan.nonce !== info.nonce)
-      return fail('Nonce changed. Review again.');
+    verified = await inspectDrop(sepoliaClient(), input.address, plan);
+    if (input.action === 'preview') {
+      const rows = await db().agentJob.findMany({
+        where: { address, status: { in: liveStates } },
+        orderBy: { starts: 'asc' },
+      });
+      return reply({
+        nonce: slot(rows, plan, verified),
+        baseNonce: verified.nonce,
+        remaining: verified.remaining,
+        ...(external(plan) ? { codeHash: verified.codeHash } : {}),
+      });
+    }
   }
   const txHash =
     input.action === 'arm'
@@ -225,10 +276,17 @@ async function run(req: Request) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${address}, 2873))`;
     const current = await tx.agentProfile.findUnique({ where: { address } });
     if (current && current.actor !== actor) return fail('Wrong account', 403);
-    const active = await tx.agentJob.findFirst({
+    const queue = await tx.agentJob.findMany({
+      orderBy: { starts: 'asc' },
       where: { address, status: { in: liveStates } },
     });
+    const active = queue[0];
     if (input.action === 'cancel') {
+      const selected = queue.find((r) => r.id === input.id);
+      if (!selected || selected.status !== 'armed')
+        return fail('Already released or closed.', 409);
+      if (queue.at(-1)?.id !== input.id)
+        return fail('Cancel later orders first to avoid a nonce gap.', 409);
       const updated = await tx.agentJob.updateMany({
         where: { address, actor, id: input.id, status: 'armed' },
         data: {
@@ -287,7 +345,8 @@ async function run(req: Request) {
       input.action !== 'arm' ||
       !txHash ||
       !current?.enabled ||
-      active ||
+      !verified ||
+      input.plan.nonce !== slot(queue, input.plan, verified) ||
       current.ceiling !== profile?.ceiling ||
       input.plan.starts * 1000 <= Date.now()
     )
@@ -302,10 +361,10 @@ async function run(req: Request) {
         plan,
         starts,
         expires: new Date(expires(plan) * 1000),
-        nextCheck: starts,
+        nextCheck: new Date(starts.getTime() - 5000),
         status: 'armed',
         note: 'Waiting for the signed window',
-        sealed: seal(input.raw as Hex, plan.id),
+        sealed: seal(input.raw as Hex, binding(plan)),
         txHash,
       },
     });
@@ -314,7 +373,9 @@ async function run(req: Request) {
       data: {
         draft: draftFields.parse(
           Object.fromEntries(
-            Object.entries(plan).filter(([k]) => k !== 'id' && k !== 'nonce'),
+            Object.entries(plan).filter(
+              ([k]) => !['id', 'nonce', 'codeHash'].includes(k),
+            ),
           ),
         ),
       },
@@ -326,6 +387,11 @@ export async function POST(req: Request) {
   try {
     return await run(req);
   } catch (e) {
+    if (e && typeof e === 'object' && 'code' in e && e.code === 'P2002')
+      return fail(
+        'This transaction or nonce has already been reserved. Refresh and review a new order.',
+        409,
+      );
     return e instanceof RuleError
       ? fail(e.message)
       : fail(
