@@ -1,3 +1,4 @@
+import { broadcast, prepare } from './agent-relay';
 import 'server-only';
 import { type Address, type Hex } from 'viem';
 import { bump } from '@/domain/mission';
@@ -87,7 +88,7 @@ export async function replacePending(
   try {
     if (
       Date.now() < expires(p) * 1000 &&
-      (await c.sendRawTransaction({ serializedTransaction: raw })) === hash
+      (await broadcast(prepare(), raw, hash, expires(p) * 1000)) === hash
     )
       return { ok: true };
   } catch {}

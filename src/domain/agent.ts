@@ -105,6 +105,11 @@ export type Overview = {
   draft: Draft | null;
   activity: Activity[];
   record?: {
+    samples: number;
+    median: number | null;
+    p95: number | null;
+    confirmation: number | null;
+    gasPercent: number | null;
     wins: number;
     failed: number;
     cancelled: number;

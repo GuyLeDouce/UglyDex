@@ -6,6 +6,11 @@ import { formatEther } from 'viem';
 export async function recordFor(address: string, actor: string) {
   const [row] = await db().$queryRaw<
     {
+      samples: number;
+      median: number | null;
+      p95: number | null;
+      confirmation: number | null;
+      gasPercent: number | null;
       wins: number;
       failed: number;
       cancelled: number;
@@ -16,7 +21,12 @@ export async function recordFor(address: string, actor: string) {
       average: number | null;
     }[]
   >`
- SELECT count(*) FILTER(WHERE status='minted')::int wins,
+ SELECT count("releasedAt")::int samples,
+ (percentile_cont(0.5) within group(order by extract(epoch from ("releasedAt"-starts))*1000))::int median,
+ (percentile_disc(0.95) within group(order by extract(epoch from ("releasedAt"-starts))*1000))::int p95,
+ (avg(extract(epoch from ("updatedAt"-"releasedAt"))*1000) filter(where status='minted'))::int confirmation,
+ round(100*sum("gasWei"::numeric)/nullif(sum((plan->>'fee')::numeric*1500000*1000000000) filter(where "gasWei" is not null),0),2)::float8 "gasPercent",
+ count(*) FILTER(WHERE status='minted')::int wins,
  count(*) FILTER(WHERE status NOT IN ('minted','cancelled','review'))::int failed,
  count(*) FILTER(WHERE status='cancelled')::int cancelled,
  coalesce(sum((plan->>'quantity')::int) FILTER(WHERE status='minted'),0)::int minted,

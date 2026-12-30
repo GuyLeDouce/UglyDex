@@ -34,6 +34,7 @@ export async function patrol() {
             c.getBlock(),
             db().agentProfile.findUnique({ where: { address: j.address } }),
           ]);
+          if (block.baseFeePerGas == null) throw Error('Missing base fee');
           if (!profile?.enabled || profile.actor !== j.actor) return;
           checkCost(p, profile.ceiling);
           validateTerms(s, p);
@@ -62,6 +63,13 @@ export async function patrol() {
                 ? 'Field rehearsal passed'
                 : 'Simulation passed';
           }
+          if (
+            (block.baseFeePerGas ?? 0n) + tx.maxPriorityFeePerGas <=
+              tx.maxFeePerGas &&
+            ((block.baseFeePerGas ?? 0n) + tx.maxPriorityFeePerGas) * 10n >=
+              tx.maxFeePerGas * 9n
+          )
+            watch += ' · gas near cap';
           if (s.remaining !== undefined && s.remaining <= p.quantity + 2)
             watch += ' · low supply';
         } catch (e) {

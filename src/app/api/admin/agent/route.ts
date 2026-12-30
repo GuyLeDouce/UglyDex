@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { outlook } from '@/domain/beast';
 import { z } from 'zod';
 import { type Hex } from 'viem';
 import { adminActor } from '@/server/admin';
@@ -234,8 +235,30 @@ async function run(req: Request) {
     token: null,
     ceiling: '0.005',
   };
-  if (input.action === 'scan')
-    return reply(await scout(sepoliaClient(), input.address, input.contract));
+  if (input.action === 'scan') {
+    const c = sepoliaClient();
+    const [scan, history] = await Promise.all([
+      scout(c, input.address, input.contract),
+      c
+        .getFeeHistory({
+          blockCount: 24,
+          blockTag: 'latest',
+          rewardPercentiles: [75],
+        })
+        .catch(() => null),
+    ]);
+    if (history) {
+      const tips = (history.reward ?? [])
+        .map((r) => r[0] ?? 0n)
+        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      const tip = tips[Math.floor(tips.length / 2)] ?? 100000n;
+      scan.outlook = outlook(
+        history.baseFeePerGas.slice(0, -1),
+        tip > 1000000n ? 1000000n : tip,
+      );
+    }
+    return reply(scan);
+  }
   if (input.action === 'alerts') {
     const recipient = input.enabled ? await notificationOwner() : null;
     if (input.enabled && !recipient)

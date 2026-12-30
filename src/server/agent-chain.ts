@@ -19,19 +19,24 @@ import {
   costs,
   type Draft,
 } from '@/domain/agent';
-export function sepoliaClient() {
+export function rpcUrls() {
   const key = process.env.WALLET_ALCHEMY_KEY?.trim();
+  return [
+    ...(key
+      ? ['https://eth-sepolia.g.alchemy.com/v2/' + encodeURIComponent(key)]
+      : []),
+    'https://ethereum-sepolia-rpc.publicnode.com',
+    'https://sepolia.drpc.org',
+  ];
+}
+export function sepoliaClient() {
   return createPublicClient({
     chain: sepolia,
     ccipRead: false,
     transport: fallback(
-      [
-        ...(key
-          ? ['https://eth-sepolia.g.alchemy.com/v2/' + encodeURIComponent(key)]
-          : []),
-        'https://ethereum-sepolia-rpc.publicnode.com',
-        'https://sepolia.drpc.org',
-      ].map((url) => http(url, { retryCount: 0, timeout: 3200, batch: true })),
+      rpcUrls().map((url) =>
+        http(url, { retryCount: 0, timeout: 3200, batch: { wait: 0 } }),
+      ),
       { retryCount: 0, rank: false },
     ),
     cacheTime: 0,
@@ -89,7 +94,7 @@ export async function inspectDrop(
         );
     } catch (e) {
       if (e instanceof RuleError) throw e;
-      throw new RuleError('Cannot verify ERC-721 support or merkleRoot().');
+      throw Error('RPC could not verify ERC-721 support or merkleRoot().');
     }
     return { nonce, codeHash, balance, remaining: null };
   }

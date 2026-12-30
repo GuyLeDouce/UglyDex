@@ -176,6 +176,29 @@ export async function scout(
     warnings.push(
       'Additional execution or permission methods detected. Review the contract before signing.',
     );
+  if (!field && !queue) {
+    if (
+      [
+        'permit(address,address,uint256,uint256,uint8,bytes32,bytes32)',
+        'transferOwnership(address)',
+        'setPrice(uint256)',
+        'setBaseURI(string)',
+        'sweep(address)',
+        'withdraw()',
+      ].some(has)
+    )
+      warnings.push(
+        'Sensitive selector detected. Check permits, owner controls and withdrawal rights in verified source. Selector matching is heuristic.',
+      );
+    if (price === undefined)
+      warnings.push(
+        'Payment not reported. Verify the exact ETH amount before signing. Paid mints need a readable price.',
+      );
+    if (choices.some(isProof) && wlPrice === undefined)
+      warnings.push(
+        'Allowlist price unavailable. The public price may differ. Paid allowlist orders are disabled.',
+      );
+  }
   if (creator && creator.toLowerCase() !== wallet.toLowerCase())
     throw new RuleError('Only the original test wallet can mint this drop.');
   const stamp = (n?: bigint) => (n && n < 4102444800n ? Number(n) : undefined);
@@ -350,6 +373,10 @@ export function validateTerms(s: Scan, p: Draft) {
   const price = wl ? (s.wlPrice ?? s.price) : s.price;
   const start = wl ? (s.wlStart ?? s.opens) : s.opens;
   const end = wl ? (s.wlEnd ?? s.closes) : s.closes;
+  if (parseEther(p.price) > 0n && (wl ? s.wlPrice : s.price) === undefined)
+    throw new RuleError(
+      'Payment cannot be verified. A paid mint requires a readable price for its sale phase.',
+    );
   if (price !== undefined && parseEther(price) !== parseEther(p.price))
     throw new RuleError(
       'Mint price changed or mismatched. Scan and sign again.',
