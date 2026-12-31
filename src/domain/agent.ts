@@ -47,6 +47,9 @@ const baseFields = z.strictObject({
   method: z.enum(['field', 'public', 'allowlist', 'proof']).optional(),
   proof: z.array(hashField).max(32).optional(),
   contract: walletField,
+  fallbackQuantity: z.union([z.literal(1), z.literal(2)]).optional(),
+  supplyBuffer: z.number().int().min(0).max(10).optional(),
+  priority: z.enum(['0.00025', '0.0005', '0.001']).optional(),
   quantity: z.number().int().min(1).max(3),
   price: z
     .string()
@@ -65,9 +68,13 @@ const baseFields = z.strictObject({
   retries: z.number().int().min(0).max(5),
 });
 const valid = (p: z.infer<typeof baseFields>) =>
-  isProof(p.method)
+  (!p.fallbackQuantity || (p.fallbackQuantity < p.quantity && !p.maxBump)) &&
+  (!(p.fallbackQuantity || p.supplyBuffer) ||
+    (!!p.method && p.method !== 'field')) &&
+  (!p.priority || (!p.maxBump && parseGwei(p.priority) <= parseGwei(p.fee))) &&
+  (isProof(p.method)
     ? !!p.proof
-    : !p.proof?.length && (p.method === 'public' || p.price === '0.0001');
+    : !p.proof?.length && (p.method === 'public' || p.price === '0.0001'));
 export const draftFields = baseFields.refine(valid);
 export const planFields = baseFields
   .extend({
@@ -85,13 +92,29 @@ export const planFields = baseFields
   .refine(
     (p) =>
       external(p) === !!p.codeHash &&
+      (!p.priority || p.priority === p.tip) &&
       (!p.gasCeiling || parseGwei(p.fee) <= parseGwei(p.gasCeiling)) &&
       (!p.tip || parseGwei(p.tip) <= parseGwei(p.fee)),
   );
 export type Draft = z.infer<typeof draftFields>;
 export type Plan = z.infer<typeof planFields>;
 export type Profile = z.infer<typeof profileFields>;
+export function alternative(p: Plan): Plan | undefined {
+  if (!p.fallbackQuantity) return;
+  const { fallbackQuantity, ...original } = p;
+  return planFields.parse({ ...original, quantity: fallbackQuantity });
+}
 export type Timing = {
+  requested?: number;
+  remaining?: number;
+  race?: {
+    position: number;
+    inclusion?: number;
+    ahead?: number;
+    others?: number;
+    earlierTokens?: number;
+  };
+
   version?: string;
   prechecked?: boolean;
   slowest?: string;

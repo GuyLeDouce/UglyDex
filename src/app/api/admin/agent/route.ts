@@ -11,6 +11,7 @@ import { SQUIGS_CONTRACT } from '@/domain/validation';
 import {
   walletField,
   planFields,
+  alternative,
   draftFields,
   profileFields,
   checkCost,
@@ -100,6 +101,11 @@ const schema = z.discriminatedUnion('action', [
     strategy: z.enum(modes).optional(),
     address: walletField,
     plan: planFields,
+    fallbackRaw: z
+      .string()
+      .max(4096)
+      .regex(/^0x[0-9a-f]+$/)
+      .optional(),
     raw: z
       .string()
       .max(4096)
@@ -145,7 +151,10 @@ function slot(
     info.remaining !== null &&
     plans
       .filter((p) => p.contract === draft.contract)
-      .reduce((n, p) => n + p.quantity, draft.quantity) > info.remaining
+      .reduce(
+        (n, p) => n + p.quantity,
+        draft.quantity + (draft.supplyBuffer ?? 0),
+      ) > info.remaining
   )
     throw new RuleError('Queue exceeds remaining supply.');
   try {
@@ -362,7 +371,7 @@ async function run(req: Request) {
 WITH trial AS (
  SELECT starts,status,watch,note,attempts,deliveries, extract(epoch FROM ("releasedAt"-starts))*1000 AS ms
  FROM "AgentJob" WHERE address=${address} AND actor=${actor}
- AND plan->>'codeHash'=${benchmarkHash} AND timing->>'version' IN ('7.2','7.2.1')
+ AND plan->>'codeHash'=${benchmarkHash} AND timing->>'version' IN ('7.2','7.2.1','8')
  AND strategy='Ugly Rush' AND status NOT IN ('armed','broadcasting','pending','cancelled')
  ), safety AS (SELECT * FROM trial ORDER BY starts DESC LIMIT 20),
  speed AS (SELECT ms FROM trial WHERE ms IS NOT NULL ORDER BY starts DESC LIMIT 20)
@@ -462,11 +471,33 @@ SELECT count(*)::int AS count,count(ms)::int AS samples,
         !!input.adaptive,
         input.strategy,
       );
+      const smaller = alternative(result.plan);
+      if (smaller)
+        await rehearse(
+          client,
+          input.address,
+          smaller,
+          nonce,
+          verified.codeHash as Hex,
+          false,
+          undefined,
+          smaller,
+        );
       return reply({
         ...result,
         baseNonce: verified.nonce,
         remaining: verified.remaining,
       });
+    }
+  }
+  let extra = '';
+  if (input.action === 'arm') {
+    const smaller = alternative(input.plan);
+    if (!!smaller !== !!input.fallbackRaw)
+      return fail('Fallback signature mismatch.');
+    if (smaller && input.fallbackRaw) {
+      await checkSigned(smaller, input.address, input.fallbackRaw as Hex);
+      extra = '.' + seal(input.fallbackRaw as Hex, binding(smaller));
     }
   }
   const txHash =
@@ -568,8 +599,8 @@ SELECT count(*)::int AS count,count(ms)::int AS samples,
         nextCheck: new Date(starts.getTime() - 5000),
         status: 'armed',
         note: 'Waiting for the signed window',
-        timing: { version: '7.2.1' },
-        sealed: seal(input.raw as Hex, binding(plan)),
+        timing: { version: '8' },
+        sealed: seal(input.raw as Hex, binding(plan)) + extra,
         txHash,
       },
     });

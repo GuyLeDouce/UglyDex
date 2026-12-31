@@ -68,6 +68,15 @@ export function binding(p: Plan) {
         p.budget,
         p.retries,
         p.codeHash,
+        ...(p.fallbackQuantity || p.supplyBuffer || p.priority
+          ? [
+              'phase8',
+              p.quantity,
+              p.fallbackQuantity ?? 0,
+              p.supplyBuffer ?? 0,
+              p.priority ?? '',
+            ]
+          : []),
         ...(p.gasCeiling ? [p.gasCeiling, p.maxBump ?? 0] : []),
       ])
     : p.gasCeiling

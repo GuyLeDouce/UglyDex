@@ -4,7 +4,20 @@ import { db } from './db';
 
 // One statement, one implicit transaction. Lock the profile before touching
 // the job, just as stop does. A stale version must never authorize a retry.
-export async function claimDispatch(j: AgentJob, ceiling: string) {
+export async function claimDispatch(
+  j: AgentJob,
+  ceiling: string,
+  chosen?: {
+    plan: import('@/domain/agent').Plan;
+    hash: string;
+    sealed: string;
+  },
+) {
+  if (
+    chosen &&
+    (j.status !== 'armed' || j.attempts !== 0 || j.releasedAt != null)
+  )
+    return null;
   const now = new Date();
   const [row] = await db().$queryRaw<AgentJob[]>`
  WITH owner AS MATERIALIZED (
@@ -18,6 +31,9 @@ export async function claimDispatch(j: AgentJob, ceiling: string) {
  ) AS waiting FROM owner
  )
  UPDATE "AgentJob" AS job SET
+ plan=CASE WHEN gate.waiting THEN job.plan ELSE coalesce(${chosen ? JSON.stringify(chosen.plan) : null}::jsonb,job.plan) END,
+ "txHash"=CASE WHEN gate.waiting THEN job."txHash" ELSE coalesce(${chosen?.hash ?? null}::text,job."txHash") END,
+ sealed=CASE WHEN gate.waiting THEN job.sealed ELSE coalesce(${chosen?.sealed ?? null}::text,split_part(job.sealed,'.',1)) END,
  status=CASE WHEN gate.waiting THEN job.status ELSE 'broadcasting' END,
  note=CASE WHEN gate.waiting THEN 'Waiting for previous receipt' ELSE 'Signed transaction released for submission' END,
  attempts=job.attempts+CASE WHEN gate.waiting THEN 0 ELSE 1 END,

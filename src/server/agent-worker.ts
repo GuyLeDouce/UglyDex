@@ -1,3 +1,4 @@
+import { raceDetails } from './agent-race';
 import 'server-only';
 import { closeUnsent } from './agent-gap';
 import { claimDispatch } from './agent-claim';
@@ -5,7 +6,12 @@ import { broadcast, prepare, fastest, type Probe } from './agent-relay';
 import { reconcileFees } from './agent-record';
 import { patrol } from './agent-watch';
 import { latencyCause } from '@/domain/agent72';
-import { benchmarkHash, scout, validateTerms } from './agent-scout';
+import {
+  benchmarkHash,
+  scout,
+  chooseOrder,
+  validateTerms,
+} from './agent-scout';
 import { missionNotices } from './agent-notices';
 import {
   parseAbi,
@@ -19,6 +25,7 @@ import {
 import type { AgentJob } from '@/generated/prisma/client';
 import {
   planFields,
+  alternative,
   dropHash,
   external,
   checkCost,
@@ -42,7 +49,12 @@ async function transition(
   note: string,
   delay = 0,
   settlement?:
-    | { gasWei: string; txHash: string; priorHash: string | null }
+    | {
+        gasWei: string;
+        timing?: import('@/domain/agent').Timing;
+        txHash: string;
+        priorHash: string | null;
+      }
     | { releasedAt: Date; timing?: import('@/domain/agent').Timing },
 ) {
   if (
@@ -81,6 +93,23 @@ async function receipt(j: AgentJob, c: NodeClient) {
     priorHash: r.transactionHash === j.txHash ? j.priorHash : j.txHash,
   };
   const p = planFields.parse(j.plan);
+  const prior = j.timing as import('@/domain/agent').Timing | null;
+  const evidence =
+    prior?.checks && r.blockHash && r.transactionIndex != null
+      ? {
+          ...prior,
+          race: await raceDetails(
+            c,
+            p.contract,
+            j.address,
+            p.starts,
+            r.blockHash,
+            r.transactionHash,
+            Number(r.transactionIndex),
+          ),
+        }
+      : undefined;
+  if (evidence) Object.assign(settlement, { timing: evidence });
   const count = r.logs.filter((l) => {
     if (l.address.toLowerCase() !== p.contract.toLowerCase()) return false;
     try {
@@ -132,15 +161,35 @@ async function authorize(j: AgentJob) {
     return null;
   }
   let raw: Hash;
+  let fallback:
+    | {
+        plan: import('@/domain/agent').Plan;
+        raw: Hash;
+        hash: Hash;
+        sealed: string;
+      }
+    | undefined;
   try {
     checkCost(p, profile.ceiling);
-    raw = open(j.sealed, binding(p));
+    const [primary, secondary] = j.sealed.split('.');
+    raw = open(primary, binding(p));
+    const small = alternative(p);
+    if (small && j.status === 'armed' && !j.attempts) {
+      if (!secondary) throw Error();
+      const signed = open(secondary, binding(small));
+      fallback = {
+        plan: small,
+        raw: signed,
+        hash: await checkSigned(small, address, signed),
+        sealed: secondary,
+      };
+    }
     if ((await checkSigned(p, address, raw)) !== j.txHash) throw Error();
   } catch {
     await transition(j, 'blocked', 'Authorization invalid or over budget.');
     return null;
   }
-  return { profile, raw };
+  return { profile, raw, fallback };
 }
 function warm(j: AgentJob, c?: NodeClient) {
   // Never wait for a slow warmup. Missing hints use normal live discovery.
@@ -235,7 +284,9 @@ export async function processJob(
   const prepared = ready ?? warm(j);
   const auth = await prepared.auth;
   if (!auth) return;
-  const { profile, raw } = auth;
+  const { profile } = auth;
+  let selected: typeof auth.fallback;
+  let remaining: number | undefined;
   const preferred = ready ? fastest(prepared.probes) : undefined;
   if (preferred) c = prepared.clients.get(preferred) ?? c;
   const checkedAt = Date.now();
@@ -247,7 +298,7 @@ export async function processJob(
     });
   }
   try {
-    const tx = prepared.tx;
+    let tx = prepared.tx;
     const head = measure('head', c.getBlock({ blockTag: 'latest' }));
     const scanNow = measure(
       'terms',
@@ -280,7 +331,19 @@ export async function processJob(
     ]);
     if (codeHash !== scan.codeHash)
       throw new RuleError('Contract code changed during validation.');
-    validateTerms(scan, p);
+    remaining = scan.remaining;
+    let gas = simulated;
+    if (
+      auth.fallback &&
+      chooseOrder(scan, p).quantity === auth.fallback.plan.quantity
+    ) {
+      selected = auth.fallback;
+      tx = exactMint(selected.plan, address);
+      gas = await measure(
+        'fallbackSimulation',
+        c.estimateGas({ account: address, ...tx }),
+      );
+    } else validateTerms(scan, p);
     if (block.baseFeePerGas == null || Number(block.timestamp) < now() - 90)
       throw Error('Stale node');
     if (nonce !== p.nonce) {
@@ -316,8 +379,8 @@ export async function processJob(
       return;
     }
     if (external(p)) {
-      if (simulated === null) throw Error('Simulation unavailable');
-      if (simulated > tx.gas)
+      if (gas === null) throw Error('Simulation unavailable');
+      if (gas > tx.gas)
         throw new RuleError('Estimated gas exceeds the signed limit.');
     }
   } catch (e) {
@@ -343,7 +406,7 @@ export async function processJob(
   const validatedAt = Date.now();
   // Atomic dispatch boundary. Pause/cancel must win before the job is committed.
   if (now() >= expires(p)) return;
-  const claim = await claimDispatch(j, profile.ceiling);
+  const claim = await claimDispatch(j, profile.ceiling, selected);
   if (!claim) return;
   const claimedAt = Date.now();
   let firstSend: number | undefined;
@@ -352,7 +415,9 @@ export async function processJob(
       ? {
           releasedAt: new Date(firstSend),
           timing: {
-            version: '7.2.1',
+            version: '8',
+            requested: p.quantity,
+            ...(remaining === undefined ? {} : { remaining }),
             prechecked,
             wake: checkedAt - p.starts * 1000,
             slowest: latencyCause(
@@ -374,8 +439,8 @@ export async function processJob(
   try {
     const hash = await broadcast(
       prepared.nodes,
-      raw,
-      j.txHash,
+      selected?.raw ?? auth.raw,
+      claim.txHash,
       expires(p) * 1000,
       (at) => {
         firstSend = at;
@@ -396,7 +461,7 @@ export async function processJob(
       sendLagMs: sentAt - p.starts * 1000,
       ackMs: Date.now() - sentAt,
     });
-    if (hash === j.txHash)
+    if (hash === claim.txHash)
       await transition(
         claim,
         'pending',

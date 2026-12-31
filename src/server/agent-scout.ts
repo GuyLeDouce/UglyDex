@@ -1,4 +1,5 @@
 import 'server-only';
+import { alternative } from '@/domain/agent';
 import { feeMarket } from './agent-market';
 import { competitiveTip } from '@/domain/competition';
 import {
@@ -328,9 +329,11 @@ export async function rehearse(
   const base = block.baseFeePerGas ?? 0n;
   let quote;
   try {
-    quote = adaptive
-      ? gasQuote(base, competitiveTip(tip, market), draft.fee, mode)
-      : { fee: draft.fee, tip: undefined };
+    quote = draft.priority
+      ? { fee: draft.fee, tip: draft.priority }
+      : adaptive
+        ? gasQuote(base, competitiveTip(tip, market), draft.fee, mode)
+        : { fee: draft.fee, tip: undefined };
   } catch {
     throw new RuleError(
       'Gas cap too low. Current base fee is ' +
@@ -418,6 +421,14 @@ export function validateTerms(s: Scan, p: Draft) {
     throw new RuleError(
       'Mint price changed or mismatched. Scan and sign again.',
     );
+  if ((p.fallbackQuantity || p.supplyBuffer) && s.remaining === undefined)
+    throw new RuleError('Supply unavailable. Protected skip.');
+  if (
+    p.supplyBuffer &&
+    s.remaining !== undefined &&
+    s.remaining < p.quantity + p.supplyBuffer
+  )
+    throw new RuleError('Supply buffer reached. Protected skip.');
   if (s.remaining !== undefined && s.remaining < p.quantity)
     throw new RuleError('Sold out or insufficient remaining supply.');
   if (s.limit !== undefined && (s.mintedByWallet ?? 0) + p.quantity > s.limit)
@@ -426,4 +437,17 @@ export function validateTerms(s: Scan, p: Draft) {
     throw new RuleError('Allowlist eligibility changed.');
   if ((start && p.starts < start) || (end && p.starts + p.minutes * 60 > end))
     throw new RuleError('Sale window mismatch. Review and sign again.');
+}
+
+// Never downsize on a failed proof, changed price, or an RPC failure.
+export function chooseOrder(s: Scan, p: Plan) {
+  const smaller = alternative(p);
+  const fits = (n: number) =>
+    s.remaining !== undefined &&
+    s.remaining >= n + (p.supplyBuffer ?? 0) &&
+    (s.limit === undefined || (s.mintedByWallet ?? 0) + n <= s.limit);
+  const chosen =
+    smaller && !fits(p.quantity) && fits(smaller.quantity) ? smaller : p;
+  validateTerms(s, chosen);
+  return chosen;
 }

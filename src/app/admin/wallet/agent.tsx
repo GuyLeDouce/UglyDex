@@ -36,6 +36,7 @@ import { squigArtwork } from '@/domain/assets';
 import { Artwork } from '@/components/artwork';
 import {
   asDraft,
+  alternative,
   patches,
   planFields,
   costs,
@@ -53,6 +54,7 @@ import {
   type Overview,
   type Activity,
 } from '@/domain/agent';
+import { outcome } from '@/domain/agent8';
 import fixture from '../../../../contracts/agent/benchmark.json';
 import artifact from '../../../../contracts/agent/drop.json';
 import { connect } from './connection';
@@ -334,6 +336,9 @@ export function Agent({
       ...form,
       contract,
       method,
+      ...(method === 'field'
+        ? { fallbackQuantity: undefined, supplyBuffer: undefined }
+        : {}),
       starts: Math.ceil(starts / 60) * 60,
       proof: isProof(method) ? (result.proof ?? []) : undefined,
       price:
@@ -347,12 +352,16 @@ export function Agent({
     const draft = readForm();
     if (adaptive && mode === 'Ugly Rush' && draft.maxBump) draft.maxBump = 0;
     checkCost(draft, current!.ceiling);
-    const strategy = adaptive ? mode : undefined;
+    const strategy = adaptive && !draft.priority ? mode : undefined;
     const fresh: Scan = await api('scan', { contract: draft.contract });
     report(fresh);
     if (scan?.contract === draft.contract && fresh.codeHash !== scan.codeHash)
       throw Error('Contract changed. Review the new scan.');
-    const preview = await api('preview', { draft, adaptive, strategy });
+    const preview = await api('preview', {
+      draft,
+      adaptive: adaptive && !draft.priority,
+      strategy,
+    });
     const { remaining, baseNonce, gas, block, shifted } = preview;
     const plan = planFields.parse(preview.plan);
     const { nonce, codeHash } = plan;
@@ -361,7 +370,8 @@ export function Agent({
         JSON.stringify({ ...draft, fee: plan.fee }) ||
       plan.gasCeiling !== draft.fee ||
       parseGwei(plan.fee) > parseGwei(draft.fee) ||
-      ((!adaptive || strategy === 'Ugly Rush') && plan.fee !== draft.fee)
+      ((!adaptive || !!draft.priority || strategy === 'Ugly Rush') &&
+        plan.fee !== draft.fee)
     )
       throw Error('Order changed during simulation.');
     if (
@@ -384,7 +394,7 @@ export function Agent({
           ' gwei. Review your ceiling and simulate again.',
       );
     const note =
-      (adaptive
+      (adaptive && !draft.priority
         ? (preview.market
             ? marketText(preview.market)
             : 'Fee history unavailable · using node estimate or default') +
@@ -398,7 +408,10 @@ export function Agent({
       ' gwei · ' +
       (strategy === 'Ugly Rush'
         ? 'Signing will authorize the full ceiling. Actual fee depends on inclusion. '
-        : adaptive && plan.fee === draft.fee && mode !== 'Full Send'
+        : adaptive &&
+            !draft.priority &&
+            plan.fee === draft.fee &&
+            mode !== 'Full Send'
           ? 'Warning — quote reached your ceiling. '
           : '') +
       (preview.projected
@@ -430,8 +443,18 @@ export function Agent({
             )
             .join(' · ')
         : '');
-    simulation({ key: JSON.stringify([form, adaptive, mode]), note });
+    simulation({
+      key: JSON.stringify([form, adaptive, mode]),
+      note:
+        note +
+        (plan.fallbackQuantity
+          ? ' · Fallback ×' +
+            plan.fallbackQuantity +
+            ' also simulated. Two signatures required.'
+          : ''),
+    });
     if (onlyTest) return 'Simulation complete. No signature requested.';
+    const smaller = alternative(plan);
     const tx = exactMint(plan, address);
     if (
       (await reader.getTransactionCount({ address, blockTag: 'pending' })) !==
@@ -446,7 +469,17 @@ export function Agent({
     if (
       !window.confirm(
         [
-          'Authorize one offline Sepolia mint?',
+          smaller
+            ? 'Authorize two mutually exclusive Sepolia transactions with the same nonce?'
+            : 'Authorize one offline Sepolia mint?',
+          ...(smaller
+            ? [
+                'Fallback ×' +
+                  smaller.quantity +
+                  ' requires a second signature. Only one transaction can settle.',
+              ]
+            : []),
+          'Extra supply required: ' + (plan.supplyBuffer ?? 0),
           (strategy ?? 'Manual') + ' · ' + risk(fresh),
           ...fresh.warnings,
           note,
@@ -510,12 +543,53 @@ export function Agent({
       },
       { address, uiOptions: { showWalletUIs: true } },
     );
+    let fallbackRaw: string | undefined;
+    if (smaller) {
+      if (generation !== epoch.current) throw Error('Wallet changed.');
+      const other = exactMint(smaller, address);
+      if (
+        !window.confirm(
+          [
+            'Authorize the smaller alternative for ' + other.to + '?',
+            'Quantity ' +
+              smaller.quantity +
+              ' · nonce ' +
+              other.nonce +
+              ' · Sepolia',
+            'Price ' +
+              formatEther(other.value) +
+              ' ETH · maximum with gas ' +
+              formatEther(costs(smaller).total) +
+              ' ETH',
+            'Same window, wallet and fee limits. Declining leaves both orders unarmed.',
+          ].join('\n'),
+        )
+      )
+        return 'Neither option armed.';
+      fallbackRaw = (
+        await signTransaction(
+          {
+            to: other.to,
+            data: other.data,
+            gasLimit: other.gas,
+            value: other.value,
+            chainId: 11155111,
+            type: 2,
+            maxFeePerGas: other.maxFeePerGas,
+            maxPriorityFeePerGas: other.maxPriorityFeePerGas,
+            nonce: other.nonce,
+          },
+          { address, uiOptions: { showWalletUIs: true } },
+        )
+      ).signature;
+    }
     await reserveSigned(
       () =>
         api('arm', {
           draftCeiling: draft.fee,
           plan,
           raw: signature,
+          fallbackRaw,
           strategy,
         }),
       plan.starts,
@@ -564,7 +638,7 @@ export function Agent({
   }
   function marketText(m: Market) {
     return (
-      'Phase 7.2.1 · ' +
+      'Phase 8 · ' +
       m.providers.join(' + ') +
       ' · ' +
       m.fill +
@@ -940,6 +1014,8 @@ export function Agent({
                 fill({
                   ...form,
                   contract: e.target.value.trim(),
+                  fallbackQuantity: undefined,
+                  supplyBuffer: undefined,
                   proof: undefined,
                 });
               }}
@@ -988,6 +1064,8 @@ export function Agent({
                 fill({
                   ...form,
                   method,
+                  fallbackQuantity: undefined,
+                  supplyBuffer: undefined,
                   price:
                     scan?.contract === form.contract
                       ? ((isProof(method) ? scan.wlPrice : undefined) ??
@@ -1067,8 +1145,8 @@ export function Agent({
               Review test deployment
             </button>
             <p>
-              Phase 7.2.1 · 64 free standard and allowlist mints for the
-              deploying wallet. The test proof loads automatically.
+              Benchmark · 64 free standard and allowlist mints for the deploying
+              wallet. The test proof loads automatically.
             </p>
             <button
               disabled={disabled || !!live || !!deployHash}
@@ -1129,7 +1207,11 @@ export function Agent({
                 max="3"
                 value={form.quantity || ''}
                 onChange={(e) =>
-                  fill({ ...form, quantity: Number(e.target.value) })
+                  fill({
+                    ...form,
+                    quantity: Number(e.target.value),
+                    fallbackQuantity: undefined,
+                  })
                 }
               />
             </label>
@@ -1166,7 +1248,11 @@ export function Agent({
             <label>
               Maximum speed-up
               <select
-                disabled={adaptive && mode === 'Ugly Rush'}
+                disabled={
+                  !!form.priority ||
+                  !!form.fallbackQuantity ||
+                  (adaptive && mode === 'Ugly Rush')
+                }
                 value={
                   adaptive && mode === 'Ugly Rush' ? 0 : (form.maxBump ?? 0)
                 }
@@ -1214,15 +1300,90 @@ export function Agent({
             pass simulation at dispatch. An unused earlier nonce blocks later
             orders. Cancel from the end or stop all.
           </p>
+          <h3>Phase 8 · Race controls</h3>
+          {form.method && form.method !== 'field' && (
+            <>
+              <label>
+                Smaller quantity if supply or wallet allowance drops
+                <select
+                  value={form.fallbackQuantity ?? ''}
+                  onChange={(e) =>
+                    fill({
+                      ...form,
+                      maxBump: 0,
+                      fallbackQuantity: e.target.value
+                        ? (Number(e.target.value) as 1 | 2)
+                        : undefined,
+                    })
+                  }
+                >
+                  <option value="">Exact quantity only</option>
+                  {form.quantity > 1 && <option value="1">1 NFT</option>}
+                  {form.quantity > 2 && <option value="2">2 NFTs</option>}
+                </select>
+              </label>
+              <label>
+                Extra NFTs required in supply
+                <select
+                  value={form.supplyBuffer ?? 0}
+                  onChange={(e) =>
+                    fill({
+                      ...form,
+                      supplyBuffer: Number(e.target.value) || undefined,
+                    })
+                  }
+                >
+                  {[0, 1, 2, 3, 5, 10].map((n) => (
+                    <option key={n} value={n}>
+                      {n || 'Off'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p>
+                Each fallback needs a separate signature with the same nonce.
+                Only one can settle. A buffer skips thin supply and can block
+                later orders. Supply may change after submission and a revert
+                can cost gas.
+              </p>
+            </>
+          )}
+          <label>
+            Priority fee · gwei
+            <select
+              value={form.priority ?? ''}
+              onChange={(e) =>
+                fill({
+                  ...form,
+                  maxBump: 0,
+                  priority: (e.target.value || undefined) as Draft['priority'],
+                })
+              }
+            >
+              <option value="">Use strategy</option>
+              {['0.00025', '0.0005', '0.001'].map((v) => (
+                <option key={v} value={v}>
+                  {v} fixed
+                </option>
+              ))}
+            </select>
+          </label>
+          {form.priority && (
+            <p>
+              Fixed priority overrides the strategy and uses the full gas
+              ceiling. Speed-ups are off.
+            </p>
+          )}
           <label className={s.toggle}>
             <input
               type="checkbox"
-              checked={adaptive}
+              disabled={!!form.priority}
+              checked={adaptive && !form.priority}
               onChange={(e) => auto(e.target.checked)}
             />{' '}
             Adaptive gas
           </label>
-          {adaptive && (
+          {adaptive && !form.priority && (
             <label>
               Execution strategy
               <select
@@ -1236,18 +1397,20 @@ export function Agent({
             </label>
           )}
           <p>
-            {adaptive
-              ? {
-                  'Cheap & Ugly':
-                    'Current base fee plus half the suggested tip. May miss a busy drop.',
-                  Watcher: 'Twice the base fee plus the network tip.',
-                  'Ugly Rush':
-                    'Signs the full gas ceiling with a doubled adaptive tip. You pay for gas used at the effective price. No additional speed-up.',
-                  'Full Send':
-                    'Uses your entire gas price cap with up to 0.001 gwei priority.',
-                }[mode] +
-                ' All quotes respect your cap and the 0.001 gwei tip limit.'
-              : 'Manual fee ceiling.'}{' '}
+            {form.priority
+              ? 'Fixed priority fee.'
+              : adaptive
+                ? {
+                    'Cheap & Ugly':
+                      'Current base fee plus half the suggested tip. May miss a busy drop.',
+                    Watcher: 'Twice the base fee plus the network tip.',
+                    'Ugly Rush':
+                      'Signs the full gas ceiling with a doubled adaptive tip. You pay for gas used at the effective price. No additional speed-up.',
+                    'Full Send':
+                      'Uses your entire gas price cap with up to 0.001 gwei priority.',
+                  }[mode] +
+                  ' All quotes respect your cap and the 0.001 gwei tip limit.'
+                : 'Manual fee ceiling.'}{' '}
             Fees lock at signature. Adaptive quotes use the last eight blocks
             when available. A pending mint with room below its cap can receive
             one separately signed increase of 25%, 50% or 100% within your
@@ -1313,6 +1476,27 @@ export function Agent({
               <p>
                 {methods[j.plan.method ?? 'field']} · {j.note}
               </p>
+              {outcome(j) && <strong>{outcome(j)}</strong>}
+              {j.plan.fallbackQuantity && j.status === 'armed' && (
+                <p>Signed fallback ×{j.plan.fallbackQuantity}</p>
+              )}
+              {!!j.plan.supplyBuffer && (
+                <p>Supply buffer · {j.plan.supplyBuffer}</p>
+              )}
+              {j.timing?.remaining !== undefined && (
+                <p>Supply at validation · {j.timing.remaining}</p>
+              )}
+              {j.timing?.race && (
+                <p>
+                  Block position #{j.timing.race.position} · Inclusion{' '}
+                  {j.timing.race.inclusion === undefined
+                    ? 'unknown'
+                    : j.timing.race.inclusion + ' s'}{' '}
+                  · Other mint transactions in block{' '}
+                  {j.timing.race.others ?? 'unknown'} · Ahead{' '}
+                  {j.timing.race.ahead ?? 'unknown'}
+                </p>
+              )}
               {j.releasedAt && (
                 <p>
                   {j.plan.gasCeiling ? 'First send' : 'Release'} ·{' '}
