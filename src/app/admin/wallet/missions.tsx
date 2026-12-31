@@ -76,6 +76,7 @@ export function MissionBoard({
   const held = queue.reduce((n, j) => n + costs(j.plan).total, 0n);
   const last = wins[0];
   const r = state.record,
+    trial = state.trial,
     b = state.benchmark;
   const phase = phaseSevenSummary(state.activity);
   const settled = r ? r.wins + r.failed : 0;
@@ -166,9 +167,52 @@ export function MissionBoard({
           Mission log →
         </button>
       </section>
+      {trial && (
+        <section className={s.operation}>
+          <small>PHASE 7.2　/　SEPOLIA</small>
+          <h2>Ugly Rush · {trial.count} / 20</h2>
+          <p>
+            Latest 20 closed Benchmark missions since 7.2, excluding
+            cancellations. Sign each mission separately in four groups of five.
+          </p>
+          <div className={s.numbers}>
+            <div>
+              <small>Minted</small>
+              <strong>
+                {trial.confirmed} / {trial.count}
+              </strong>
+            </div>
+            <div>
+              <small>Preflight passed</small>
+              <strong>
+                {trial.preflight} / {trial.count}
+              </strong>
+            </div>
+            <div>
+              <small>Median · target &lt;50 ms</small>
+              <strong>
+                {trial.median == null ? '—' : trial.median + ' ms'}
+              </strong>
+            </div>
+            <div>
+              <small>P95 · target &lt;100 ms</small>
+              <strong>{trial.p95 == null ? '—' : trial.p95 + ' ms'}</strong>
+            </div>
+          </div>
+          <p>
+            {trial.samples} timed · {trial.outliers} at or above 100 ms{' '}
+            {trial.notified != null && (
+              <>
+                · Both Discord receipts {trial.notified} / {trial.count}
+              </>
+            )}
+          </p>
+          <button onClick={history}>Inspect mission timings →</button>
+        </section>
+      )}
       {b && (
         <section className={s.operation}>
-          <small>PHASE 7.1　/　SEPOLIA</small>
+          <small>ALL VERSIONS　/　SEPOLIA</small>
           <h2>Benchmark · {b.count} / 50</h2>
           <p>
             Latest 50 closed Benchmark orders, excluding cancellations. Each

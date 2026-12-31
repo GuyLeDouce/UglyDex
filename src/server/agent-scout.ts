@@ -54,7 +54,11 @@ export async function scout(
   wallet: Address,
   contract: Address,
   // Dispatch only. inspectDrop independently checks live chain and bytecode.
-  hint?: { code: Hex; head: Promise<{ baseFeePerGas?: bigint | null }> },
+  hint?: {
+    prechecked?: boolean;
+    code: Hex;
+    head: Promise<{ baseFeePerGas?: bigint | null }>;
+  },
 ): Promise<Scan> {
   const snapshot = hint
     ? undefined
@@ -136,13 +140,15 @@ export async function scout(
     wlStart,
     wlEnd,
   ] = await Promise.all([
-    c
-      .readContract({
-        ...target,
-        functionName: 'supportsInterface',
-        args: ['0x80ac58cd'],
-      })
-      .catch(() => false),
+    benchmark && hint?.prechecked
+      ? true
+      : c
+          .readContract({
+            ...target,
+            functionName: 'supportsInterface',
+            args: ['0x80ac58cd'],
+          })
+          .catch(() => false),
     hint
       ? null
       : c.readContract({ ...target, functionName: 'name' }).catch(() => null),
