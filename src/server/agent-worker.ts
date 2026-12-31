@@ -1,4 +1,5 @@
 import 'server-only';
+import { closeUnsent } from './agent-gap';
 import { claimDispatch } from './agent-claim';
 import { broadcast, prepare, fastest, type Probe } from './agent-relay';
 import { reconcileFees } from './agent-record';
@@ -44,6 +45,13 @@ async function transition(
     | { gasWei: string; txHash: string; priorHash: string | null }
     | { releasedAt: Date; timing?: import('@/domain/agent').Timing },
 ) {
+  if (
+    j.status === 'armed' &&
+    j.attempts === 0 &&
+    j.releasedAt == null &&
+    (status === 'expired' || status === 'blocked')
+  )
+    return closeUnsent(j, status, note);
   const active = liveStates.includes(status);
   return db().agentJob.updateMany({
     where: { id: j.id, status: j.status, updatedAt: j.updatedAt },
@@ -344,7 +352,7 @@ export async function processJob(
       ? {
           releasedAt: new Date(firstSend),
           timing: {
-            version: '7.2',
+            version: '7.2.1',
             prechecked,
             wake: checkedAt - p.starts * 1000,
             slowest: latencyCause(

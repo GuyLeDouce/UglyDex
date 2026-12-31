@@ -16,7 +16,14 @@ import { usePathname } from 'next/navigation';
 import { recommend, type Market } from '@/domain/competition';
 import { advice } from '@/domain/beast';
 import { Insignia, MissionBoard, Brief } from './missions';
-import { modes, type Mode, risk, parseDrop, type Scan } from '@/domain/mission';
+import {
+  stressFees,
+  modes,
+  type Mode,
+  risk,
+  parseDrop,
+  type Scan,
+} from '@/domain/mission';
 import {
   formatGwei,
   parseGwei,
@@ -338,6 +345,7 @@ export function Agent({
     const generation = epoch.current;
     simulation(undefined);
     const draft = readForm();
+    if (adaptive && mode === 'Ugly Rush' && draft.maxBump) draft.maxBump = 0;
     checkCost(draft, current!.ceiling);
     const strategy = adaptive ? mode : undefined;
     const fresh: Scan = await api('scan', { contract: draft.contract });
@@ -353,7 +361,7 @@ export function Agent({
         JSON.stringify({ ...draft, fee: plan.fee }) ||
       plan.gasCeiling !== draft.fee ||
       parseGwei(plan.fee) > parseGwei(draft.fee) ||
-      (!adaptive && plan.fee !== draft.fee)
+      ((!adaptive || strategy === 'Ugly Rush') && plan.fee !== draft.fee)
     )
       throw Error('Order changed during simulation.');
     if (
@@ -388,9 +396,11 @@ export function Agent({
       ' gwei · ceiling ' +
       draft.fee +
       ' gwei · ' +
-      (adaptive && plan.fee === draft.fee && mode !== 'Full Send'
-        ? 'Warning — quote reached your ceiling. '
-        : '') +
+      (strategy === 'Ugly Rush'
+        ? 'Signing will authorize the full ceiling. Actual fee depends on inclusion. '
+        : adaptive && plan.fee === draft.fee && mode !== 'Full Send'
+          ? 'Warning — quote reached your ceiling. '
+          : '') +
       (preview.projected
         ? 'Projected start time · gas limit only'
         : shifted
@@ -406,7 +416,20 @@ export function Agent({
       formatGwei(exactMint(plan, address).maxPriorityFeePerGas) +
       ' gwei · max ' +
       formatEther(costs(plan).total) +
-      ' ETH';
+      ' ETH' +
+      (strategy === 'Ugly Rush'
+        ? ' · Base fee stress test ' +
+          stressFees(
+            latest.baseFeePerGas,
+            exactMint(plan, address).maxPriorityFeePerGas,
+            parseGwei(plan.fee),
+          )
+            .map(
+              ({ factor, fits }) =>
+                factor + '× ' + (fits ? 'fits' : 'above cap'),
+            )
+            .join(' · ')
+        : '');
     simulation({ key: JSON.stringify([form, adaptive, mode]), note });
     if (onlyTest) return 'Simulation complete. No signature requested.';
     const tx = exactMint(plan, address);
@@ -505,6 +528,24 @@ export function Agent({
     show('Activity');
     return 'Armed. You can close UglyDex. Avoid sending from this wallet until the order settles.';
   }
+  function recover(j: Activity) {
+    const rush = j.strategy === 'Ugly Rush';
+    auto(j.strategy !== 'Manual');
+    setMode(modes.find((m) => m === j.strategy) ?? 'Watcher');
+    const draft = asDraft(j.plan, j.plan.gasCeiling ?? j.plan.fee);
+    fill({
+      ...draft,
+      starts: Math.max(blank().starts, tail ? expires(tail.plan) + 60 : 0),
+      maxBump: rush ? 0 : draft.maxBump,
+    });
+    report(undefined);
+    simulation(undefined);
+    setProof(undefined);
+    tell(
+      'Unsigned recovery draft. Check the new window and price, then simulate. The next nonce is recalculated from Sepolia and your queue. Sign each order separately.',
+    );
+    show('Schedule');
+  }
   async function stop() {
     epoch.current++;
     await api('stop');
@@ -523,7 +564,7 @@ export function Agent({
   }
   function marketText(m: Market) {
     return (
-      'Phase 7.2 · ' +
+      'Phase 7.2.1 · ' +
       m.providers.join(' + ') +
       ' · ' +
       m.fill +
@@ -1026,8 +1067,8 @@ export function Agent({
               Review test deployment
             </button>
             <p>
-              Phase 7.2 · 64 free standard and allowlist mints for the deploying
-              wallet. The test proof loads automatically.
+              Phase 7.2.1 · 64 free standard and allowlist mints for the
+              deploying wallet. The test proof loads automatically.
             </p>
             <button
               disabled={disabled || !!live || !!deployHash}
@@ -1125,7 +1166,10 @@ export function Agent({
             <label>
               Maximum speed-up
               <select
-                value={form.maxBump ?? 0}
+                disabled={adaptive && mode === 'Ugly Rush'}
+                value={
+                  adaptive && mode === 'Ugly Rush' ? 0 : (form.maxBump ?? 0)
+                }
                 onChange={(e) =>
                   fill({
                     ...form,
@@ -1198,16 +1242,16 @@ export function Agent({
                     'Current base fee plus half the suggested tip. May miss a busy drop.',
                   Watcher: 'Twice the base fee plus the network tip.',
                   'Ugly Rush':
-                    'Three times the base fee plus double the competition-adjusted tip.',
+                    'Signs the full gas ceiling with a doubled adaptive tip. You pay for gas used at the effective price. No additional speed-up.',
                   'Full Send':
                     'Uses your entire gas price cap with up to 0.001 gwei priority.',
                 }[mode] +
                 ' All quotes respect your cap and the 0.001 gwei tip limit.'
               : 'Manual fee ceiling.'}{' '}
             Fees lock at signature. Adaptive quotes use the last eight blocks
-            when available. A pending mint can receive one separately signed
-            increase of 25%, 50% or 100% within your original ceiling and
-            budget.
+            when available. A pending mint with room below its cap can receive
+            one separately signed increase of 25%, 50% or 100% within your
+            original ceiling and budget.
           </p>
           <button
             disabled={disabled}
@@ -1395,6 +1439,32 @@ export function Agent({
                   >
                     Check competition & review speed-up
                   </button>
+                )}
+              {['blocked', 'expired'].includes(j.status) &&
+                !j.releasedAt &&
+                j.attempts === 0 && (
+                  <details>
+                    <summary>
+                      Recover unsent mint · nonce {j.plan.nonce}
+                    </summary>
+                    <p>
+                      No submission recorded. Check wallet history before
+                      retrying. Rebuild missed orders in start order, using a
+                      fresh signature for each. A saved copy of an external
+                      signature may still be valid.
+                    </p>
+                    <button
+                      disabled={
+                        disabled ||
+                        !current?.enabled ||
+                        queue.length >= queueSize ||
+                        queue.some((x) => x.status !== 'armed')
+                      }
+                      onClick={() => recover(j)}
+                    >
+                      Prepare fresh draft
+                    </button>
+                  </details>
                 )}
               {j.status === 'armed' && j.id === tail?.id && (
                 <button disabled={busy} onClick={() => run(() => cancel(j))}>

@@ -68,11 +68,11 @@ export function gasQuote(
           ? 1000000n
           : normal * 2n
         : normal;
-  const target = full ? ceiling : base * (cheap ? 1n : rush ? 3n : 2n) + tip;
+  const target = full || rush ? ceiling : base * (cheap ? 1n : 2n) + tip;
   if (base + tip > ceiling)
     throw Error('Current gas exceeds your cap. Wait or adjust the cap.');
   return {
-    fee: formatGwei(target < ceiling ? target : ceiling),
+    fee: rush ? cap : formatGwei(target < ceiling ? target : ceiling),
     tip: formatGwei(tip),
   };
 }
@@ -110,4 +110,12 @@ export function risk(scan: Scan) {
   return scan.source.startsWith('Ugly Labs') && !scan.warnings.length
     ? 'Low risk'
     : 'Caution';
+}
+
+// Hold the actual approved fee and tip fixed across all stress scenarios.
+export function stressFees(base: bigint, tip: bigint, ceiling: bigint) {
+  return [10, 100, 1000].map((factor) => ({
+    factor,
+    fits: base * BigInt(factor) + tip <= ceiling,
+  }));
 }

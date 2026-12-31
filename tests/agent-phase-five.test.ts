@@ -42,9 +42,7 @@ it('keeps the selected ceiling across a cheap quote and a later Rush spike', () 
   expect(saved).not.toHaveProperty('tip');
   expect(asDraft(signed).fee).toBe(signed.fee);
   expect(() => gasQuote(173353n, 5000n, signed.fee, 'Ugly Rush')).toThrow();
-  expect(gasQuote(173353n, 5000n, saved.fee, 'Ugly Rush').fee).toBe(
-    '0.000530059',
-  );
+  expect(gasQuote(173353n, 5000n, saved.fee, 'Ugly Rush').fee).toBe('0.1');
 });
 it('schedules every remaining preflight once', () => {
   const start = p.starts * 1000;
@@ -55,11 +53,11 @@ it('schedules every remaining preflight once', () => {
   }
   expect(checkpoint(start, now)).toBeNull();
 });
-it('quotes four ordered strategies inside the selected hard cap', () => {
+it('quotes four strategies inside the selected hard cap', () => {
   const quotes = modes.map((mode) =>
     parseGwei(gasQuote(100000n, 20000n, '0.01', mode).fee),
   );
-  expect(quotes).toEqual([110000n, 220000n, 340000n, 10000000n]);
+  expect(quotes).toEqual([110000n, 220000n, 10000000n, 10000000n]);
   for (const mode of modes)
     expect(() => gasQuote(100n, 1n, '0.0000001', mode)).toThrow();
 });

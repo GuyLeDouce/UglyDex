@@ -360,19 +360,22 @@ async function run(req: Request) {
       trial: (
         (await db().$queryRaw`
 WITH trial AS (
- SELECT status, watch, deliveries, extract(epoch FROM ("releasedAt"-starts))*1000 AS ms
+ SELECT starts,status,watch,note,attempts,deliveries, extract(epoch FROM ("releasedAt"-starts))*1000 AS ms
  FROM "AgentJob" WHERE address=${address} AND actor=${actor}
- AND plan->>'codeHash'=${benchmarkHash} AND timing->>'version'='7.2'
+ AND plan->>'codeHash'=${benchmarkHash} AND timing->>'version' IN ('7.2','7.2.1')
  AND strategy='Ugly Rush' AND status NOT IN ('armed','broadcasting','pending','cancelled')
- ORDER BY starts DESC LIMIT 20
-)
-SELECT count(*)::int AS count,count(ms)::int AS samples,
+ ), safety AS (SELECT * FROM trial ORDER BY starts DESC LIMIT 20),
+ speed AS (SELECT ms FROM trial WHERE ms IS NOT NULL ORDER BY starts DESC LIMIT 20)
+ SELECT count(*)::int AS count,
+ (count(*) FILTER (WHERE attempts=0 AND ms IS NULL AND status IN ('blocked','expired')))::int AS prevented,
+ (count(*) FILTER (WHERE note LIKE 'Earlier order did not submit%'))::int AS dependent,
+ (SELECT count(*)::int FROM speed) AS samples,
  (count(*) FILTER (WHERE status='minted'))::int AS confirmed,
  (count(*) FILTER (WHERE watch LIKE 'Simulation passed%'))::int AS preflight,
- (count(*) FILTER (WHERE ms>=100))::int AS outliers,
+ (SELECT count(*)::int FROM speed WHERE ms>=100) AS outliers,
  (count(*) FILTER (WHERE deliveries @> '[{"event":"armed","status":"delivered"},{"event":"minted","status":"delivered"}]'::jsonb))::int AS notified,
- (percentile_cont(0.5) WITHIN GROUP (ORDER BY ms))::float8 AS median,
- (percentile_disc(0.95) WITHIN GROUP (ORDER BY ms))::int AS p95 FROM trial
+ (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY ms) FROM speed)::float8 AS median,
+ (SELECT percentile_disc(0.95) WITHIN GROUP (ORDER BY ms) FROM speed)::int AS p95 FROM safety
 `) as Record<string, unknown>[]
       ).map((row) => ({ ...row, notified: canSee ? row.notified : null }))[0],
       benchmark: (
@@ -415,6 +418,14 @@ SELECT count(*)::int AS count,count(ms)::int AS samples,
   let verified: Awaited<ReturnType<typeof inspectDrop>> | undefined;
   if (input.action === 'preview' || input.action === 'arm') {
     const plan = input.action === 'arm' ? input.plan : input.draft;
+    if (
+      input.action === 'arm' &&
+      input.strategy === 'Ugly Rush' &&
+      (input.plan.fee !== input.draftCeiling || input.plan.maxBump)
+    )
+      return fail(
+        'Ugly Rush needs a new full-ceiling quote with speed-up off. Refresh and simulate again.',
+      );
     if (!profile?.enabled) return fail('Enable the agent first.');
     try {
       checkCost(plan, profile.ceiling);
@@ -557,7 +568,7 @@ SELECT count(*)::int AS count,count(ms)::int AS samples,
         nextCheck: new Date(starts.getTime() - 5000),
         status: 'armed',
         note: 'Waiting for the signed window',
-        timing: { version: '7.2' },
+        timing: { version: '7.2.1' },
         sealed: seal(input.raw as Hex, binding(plan)),
         txHash,
       },

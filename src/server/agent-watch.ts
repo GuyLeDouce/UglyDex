@@ -1,4 +1,5 @@
 import 'server-only';
+import { closeUnsent } from './agent-gap';
 import { getAddress } from 'viem';
 import { db } from './db';
 import { checkpoint } from '@/domain/mission';
@@ -81,6 +82,10 @@ export async function patrol() {
             );
         }
         if (Date.now() >= j.starts.getTime() - 6000) return;
+        if (blocked && j.attempts === 0 && j.releasedAt == null) {
+          await closeUnsent(j, 'blocked', watch, watch);
+          return;
+        }
         const next = checkpoint(j.starts.getTime());
         await db().agentJob.updateMany({
           where: { id: j.id, status: 'armed', updatedAt: j.updatedAt },
