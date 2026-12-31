@@ -5,7 +5,7 @@ import { db } from './db';
 import { checkpoint } from '@/domain/mission';
 import { planFields, exactMint, checkCost } from '@/domain/agent';
 import { inspectDrop, sepoliaClient, RuleError } from './agent-chain';
-import { scout, validateTerms, rehearse } from './agent-scout';
+import { scout, chooseOrder, rehearse } from './agent-scout';
 
 let checking = false;
 export async function patrol() {
@@ -38,7 +38,7 @@ export async function patrol() {
           if (block.baseFeePerGas == null) throw Error('Missing base fee');
           if (!profile?.enabled || profile.actor !== j.actor) return;
           checkCost(p, profile.ceiling);
-          validateTerms(s, p);
+          const selected = chooseOrder(s, p);
           if (verified.nonce > p.nonce)
             throw new RuleError('Wallet nonce already used.');
           const tx = exactMint(p, a);
@@ -51,12 +51,12 @@ export async function patrol() {
             const r = await rehearse(
               c,
               a,
-              p,
+              selected,
               p.nonce,
               verified.codeHash,
               false,
               undefined,
-              p,
+              selected,
             );
             watch = r.projected
               ? 'Projected simulation only'
@@ -73,6 +73,8 @@ export async function patrol() {
             watch += ' · gas near cap';
           if (s.remaining !== undefined && s.remaining <= p.quantity + 2)
             watch += ' · low supply';
+          if (selected !== p)
+            watch += ' · fallback available ×' + selected.quantity;
         } catch (e) {
           watch = e instanceof RuleError ? e.message : 'RPC check unavailable';
           blocked =

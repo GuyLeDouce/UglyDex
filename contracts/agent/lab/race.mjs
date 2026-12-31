@@ -68,7 +68,8 @@ try {
   assert.equal(node.exitCode, null);
   assert.match(await c.request({ method: 'web3_clientVersion' }), /anvil/i);
   const [account, ...roster] = await w.getAddresses();
-  const receipt = (hash) => c.getTransactionReceipt({ hash });
+  const receipt = (hash) =>
+    c.waitForTransactionReceipt({ hash, timeout: 10000, pollingInterval: 50 });
   const address = (
     await receipt(
       await w.deployContract({

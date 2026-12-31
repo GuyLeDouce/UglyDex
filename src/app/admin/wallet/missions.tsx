@@ -169,7 +169,7 @@ export function MissionBoard({
       </section>
       {trial && (
         <section className={s.operation}>
-          <small>PHASE 7.2.1　/　SEPOLIA</small>
+          <small>PHASE 8　/　SEPOLIA</small>
           <h2>Ugly Rush · Safety · {trial.count} / 20</h2>
           <p>
             Last 20 closed Benchmark orders since 7.2, excluding cancellations.{' '}

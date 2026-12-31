@@ -64,19 +64,29 @@ vi.mock('@/server/db', () => ({
 }));
 vi.mock('@/server/agent-relay', () => ({ prepare: () => [], broadcast: send }));
 vi.mock('@/server/agent-guard', () => ({
-  open: () => '0x1234',
+  open: (sealed: string) => (sealed === 'smaller' ? '0xabcd' : '0x1234'),
   binding: () => '',
-  checkSigned: async (_plan: unknown, address: string) =>
-    address === '0x1111111111111111111111111111111111111111'
-      ? keccak256('0x1234')
-      : keccak256(address as `0x${string}`),
+  checkSigned: async (_plan: unknown, address: string, raw: string) =>
+    raw === '0xabcd'
+      ? keccak256('0xabcd')
+      : address === '0x1111111111111111111111111111111111111111'
+        ? keccak256('0x1234')
+        : keccak256(address as `0x${string}`),
 }));
 vi.mock('@/server/agent-chain', async (original) => ({
   ...(await original<typeof import('@/server/agent-chain')>()),
-  inspectDrop: async () => ({ nonce: 1 }),
+  inspectDrop: async (_c: unknown, _a: string, p: { codeHash?: string }) => ({
+    nonce: 1,
+    codeHash: p.codeHash,
+  }),
 }));
-vi.mock('@/server/agent-scout', () => ({
-  scout: async () => ({}),
+vi.mock('@/server/agent-scout', async (original) => ({
+  ...(await original<typeof import('@/server/agent-scout')>()),
+  scout: async (_c: unknown, _a: string, target: string) => ({
+    remaining: 1,
+    price: '0.0001',
+    codeHash: target.startsWith('0x33') ? keccak256('0x12') : undefined,
+  }),
   validateTerms: () => {},
 }));
 const client = {
@@ -234,3 +244,73 @@ it('isolates 50 concurrent mock wallets across duplicate runners and a gas spike
     await pg.exec('DELETE FROM "AgentJob"');
   }
 }, 30000);
+
+it('commits one selected payload and hash even with competing claims', async () => {
+  const j = job();
+  await insert(j);
+  const chosen = {
+    plan: {
+      ...(j.plan as object),
+      quantity: 1,
+    } as import('@/domain/agent').Plan,
+    hash: keccak256('0xabcd'),
+    sealed: 'small',
+  };
+  const results = await Promise.all([
+    claimDispatch(j, '0.002', chosen),
+    claimDispatch(j, '0.002'),
+  ]);
+  expect(results.filter(Boolean)).toHaveLength(1);
+  expect(results[0]).toMatchObject({
+    attempts: 1,
+    txHash: chosen.hash,
+    plan: chosen.plan,
+    sealed: 'small',
+  });
+  expect(await claimDispatch(j, '0.002')).toBeNull();
+  await pg.exec('DELETE FROM "AgentJob"');
+});
+it('rehearses the smaller transaction and broadcasts it exactly once across runners', async () => {
+  const j = job();
+  j.plan = {
+    ...(j.plan as object),
+    contract: '0x3333333333333333333333333333333333333333',
+    method: 'public',
+    codeHash: keccak256('0x12'),
+    quantity: 3,
+    fallbackQuantity: 1,
+  };
+  j.sealed = 'test.smaller';
+  await insert(j);
+  const estimateGas = vi.fn(async ({ value }: { value: bigint }) => {
+    if (value !== 100000000000000n) throw Error('sold');
+    return 110000n;
+  });
+  const node = { ...client, estimateGas } as unknown as NodeClient;
+  send.mockClear().mockImplementation((_nodes, _raw, hash, _deadline, mark) => {
+    mark(Date.now());
+    return hash;
+  });
+  await Promise.all([processJob(j, node), processJob(j, node)]);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0].slice(1, 3)).toEqual([
+    '0xabcd',
+    keccak256('0xabcd'),
+  ]);
+  const [row] = (await pg.query('SELECT * FROM "AgentJob" WHERE id=$1', [j.id]))
+    .rows as unknown as AgentJob[];
+  expect(row).toMatchObject({
+    sealed: 'smaller',
+    txHash: keccak256('0xabcd'),
+    plan: { quantity: 1 },
+    attempts: 1,
+  });
+  expect(
+    await claimDispatch(row, '0.002', {
+      plan: row.plan as unknown as import('@/domain/agent').Plan,
+      hash: j.txHash,
+      sealed: 'test',
+    }),
+  ).toBeNull();
+  await pg.exec('DELETE FROM "AgentJob"');
+});
