@@ -169,11 +169,19 @@ export function MissionBoard({
       </section>
       {trial && (
         <section className={s.operation}>
-          <small>PHASE 7.2　/　SEPOLIA</small>
-          <h2>Ugly Rush · {trial.count} / 20</h2>
+          <small>PHASE 7.2.1　/　SEPOLIA</small>
+          <h2>Ugly Rush · Safety · {trial.count} / 20</h2>
           <p>
-            Latest 20 closed Benchmark missions since 7.2, excluding
-            cancellations. Sign each mission separately in four groups of five.
+            Last 20 closed Benchmark orders since 7.2, excluding cancellations.{' '}
+            {trial.prevented} stopped before submission, including{' '}
+            {trial.dependent} dependent orders.
+            {trial.notified != null && (
+              <>
+                {' '}
+                Armed and minted Discord receipts for {trial.notified} of{' '}
+                {trial.count} orders.
+              </>
+            )}
           </p>
           <div className={s.numbers}>
             <div>
@@ -188,6 +196,13 @@ export function MissionBoard({
                 {trial.preflight} / {trial.count}
               </strong>
             </div>
+          </div>
+          <h2>First send · {trial.samples} / 20</h2>
+          <p>
+            Latest 20 timed submissions only. Unsent orders never count as zero
+            milliseconds.
+          </p>
+          <div className={s.numbers}>
             <div>
               <small>Median · target &lt;50 ms</small>
               <strong>
@@ -199,14 +214,7 @@ export function MissionBoard({
               <strong>{trial.p95 == null ? '—' : trial.p95 + ' ms'}</strong>
             </div>
           </div>
-          <p>
-            {trial.samples} timed · {trial.outliers} at or above 100 ms{' '}
-            {trial.notified != null && (
-              <>
-                · Both Discord receipts {trial.notified} / {trial.count}
-              </>
-            )}
-          </p>
+          <p>{trial.outliers} at or above 100 ms</p>
           <button onClick={history}>Inspect mission timings →</button>
         </section>
       )}

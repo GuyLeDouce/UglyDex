@@ -128,15 +128,17 @@ INSERT INTO "AgentJob"(id,address,actor,plan,"txHash",status,note,starts,expires
     UPDATE "AgentJob" SET status='cancelled' WHERE id='b51';
     UPDATE "AgentJob" SET strategy='Watcher' WHERE id='b50';
     UPDATE "AgentJob" SET status='armed' WHERE id='b49';
-    UPDATE "AgentJob" SET status='blocked',watch=NULL,deliveries='[]',"releasedAt"=NULL WHERE id='b48';`);
+    UPDATE "AgentJob" SET status='blocked',timing='{"version":"7.2.1"}',note='Earlier order did not submit.',watch=NULL,deliveries='[]',"releasedAt"=NULL WHERE id='b48';`);
     expect(await read()).toEqual({
       count: 20,
-      samples: 19,
+      samples: 20,
+      prevented: 1,
+      dependent: 1,
       confirmed: 19,
       preflight: 19,
       notified: 19,
-      median: 38,
-      p95: 47,
+      median: 37.5,
+      p95: 46,
       outliers: 0,
     });
   } finally {

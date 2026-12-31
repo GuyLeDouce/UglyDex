@@ -140,6 +140,8 @@ export type Overview = {
   draft: Draft | null;
   activity: Activity[];
   trial?: {
+    prevented: number;
+    dependent: number;
     count: number;
     samples: number;
     confirmed: number;
