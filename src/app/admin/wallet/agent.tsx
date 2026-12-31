@@ -638,7 +638,7 @@ export function Agent({
   }
   function marketText(m: Market) {
     return (
-      'Phase 8 · ' +
+      'Phase 8.1 · ' +
       m.providers.join(' + ') +
       ' · ' +
       m.fill +
@@ -1300,7 +1300,7 @@ export function Agent({
             pass simulation at dispatch. An unused earlier nonce blocks later
             orders. Cancel from the end or stop all.
           </p>
-          <h3>Phase 8 · Race controls</h3>
+          <h3>Phase 8.1 · Race controls</h3>
           {form.method && form.method !== 'field' && (
             <>
               <label>
@@ -1545,8 +1545,9 @@ export function Agent({
                         <br />
                       </>
                     )}
-                    Preferred RPC · {j.timing.preferred} · Database{' '}
-                    {j.timing.claim} ms · Relay wait {j.timing.relayWait} ms
+                    {j.timing.validations ? 'Validation RPC' : 'Preferred RPC'}{' '}
+                    · {j.timing.preferred} · Database {j.timing.claim} ms ·
+                    Relay wait {j.timing.relayWait} ms
                   </p>
                   <p>
                     Parallel checks from start ·{' '}
@@ -1554,6 +1555,27 @@ export function Agent({
                       .map(([k, v]) => k + ' ' + v + ' ms')
                       .join(' · ')}
                   </p>
+                  {j.timing.signedFallback != null && (
+                    <p>
+                      Signed fallback ×{j.timing.signedFallback} ·{' '}
+                      {j.timing.usedFallback ? 'submitted' : 'unused'}
+                    </p>
+                  )}
+                  {j.timing.warmDbMs != null && (
+                    <p>Database warm-up · {j.timing.warmDbMs} ms</p>
+                  )}
+                  {j.timing.validations?.map((v) => (
+                    <p key={v.host}>
+                      {v.host} ·{' '}
+                      {v.state === 'pending'
+                        ? 'still running at decision'
+                        : v.state}{' '}
+                      · {v.ms} ms
+                      {Object.entries(v.checks).map(
+                        ([key, ms]) => ' · ' + key + ' ' + ms + ' ms',
+                      )}
+                    </p>
+                  ))}
                   {j.timing.probes.map((p) => (
                     <p key={p.host}>
                       {p.host} · {p.ok ? 'block ' + p.block : 'unavailable'} ·{' '}

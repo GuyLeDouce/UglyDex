@@ -29,12 +29,12 @@ export function rpcUrls() {
     'https://sepolia.drpc.org',
   ];
 }
-export function sepoliaClient(preferred?: string) {
-  const urls = rpcUrls().sort(
-    (a, b) =>
-      Number(new URL(b).hostname === preferred) -
-      Number(new URL(a).hostname === preferred),
+// A raced validation must never silently switch providers between reads.
+export function sepoliaClient(host?: string) {
+  const urls = rpcUrls().filter(
+    (url) => !host || new URL(url).hostname === host,
   );
+  if (!urls.length) throw Error('Unknown Sepolia RPC');
   return createPublicClient({
     chain: sepolia,
     ccipRead: false,

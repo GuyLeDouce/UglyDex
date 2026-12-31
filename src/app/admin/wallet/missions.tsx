@@ -169,10 +169,10 @@ export function MissionBoard({
       </section>
       {trial && (
         <section className={s.operation}>
-          <small>PHASE 8　/　SEPOLIA</small>
+          <small>PHASE 8.1　/　SEPOLIA</small>
           <h2>Ugly Rush · Safety · {trial.count} / 20</h2>
           <p>
-            Last 20 closed Benchmark orders since 7.2, excluding cancellations.{' '}
+            Last 20 closed Phase 8.1 Benchmark orders, excluding cancellations.{' '}
             {trial.prevented} stopped before submission, including{' '}
             {trial.dependent} dependent orders.
             {trial.notified != null && (
@@ -199,22 +199,34 @@ export function MissionBoard({
           </div>
           <h2>First send · {trial.samples} / 20</h2>
           <p>
-            Latest 20 timed submissions only. Unsent orders never count as zero
+            Only timed sends in this group. Unsent orders never count as zero
             milliseconds.
           </p>
           <div className={s.numbers}>
             <div>
-              <small>Median · target &lt;50 ms</small>
+              <small>Median · target &lt;30 ms</small>
               <strong>
                 {trial.median == null ? '—' : trial.median + ' ms'}
               </strong>
             </div>
             <div>
-              <small>P95 · target &lt;100 ms</small>
+              <small>P95 · target &lt;75 ms</small>
               <strong>{trial.p95 == null ? '—' : trial.p95 + ' ms'}</strong>
             </div>
           </div>
-          <p>{trial.outliers} at or above 100 ms</p>
+          <p>
+            Mean {trial.mean == null ? '—' : trial.mean + ' ms'} ·{' '}
+            {trial.outliers} at or above 75 ms
+          </p>
+          <p>
+            Mean block inclusion{' '}
+            {trial.inclusion == null ? '—' : trial.inclusion.toFixed(1) + ' s'}{' '}
+            · {trial.measured} measured
+          </p>
+          <p>
+            {trial.tokens} NFTs minted · {trial.fallbacks} smaller orders
+            submitted · {trial.retries} orders retried
+          </p>
           <button onClick={history}>Inspect mission timings →</button>
         </section>
       )}
@@ -240,11 +252,11 @@ export function MissionBoard({
               </strong>
             </div>
             <div>
-              <small>Median · target &lt;50 ms</small>
+              <small>Median · target &lt;30 ms</small>
               <strong>{b.median == null ? '—' : b.median + ' ms'}</strong>
             </div>
             <div>
-              <small>P95 · target &lt;100 ms</small>
+              <small>P95 · target &lt;75 ms</small>
               <strong>{b.p95 == null ? '—' : b.p95 + ' ms'}</strong>
             </div>
           </div>

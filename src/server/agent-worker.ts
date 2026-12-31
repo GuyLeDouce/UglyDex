@@ -2,16 +2,13 @@ import { raceDetails } from './agent-race';
 import 'server-only';
 import { closeUnsent } from './agent-gap';
 import { claimDispatch } from './agent-claim';
-import { broadcast, prepare, fastest, type Probe } from './agent-relay';
+import { broadcast, prepare, type Probe } from './agent-relay';
 import { reconcileFees } from './agent-record';
 import { patrol } from './agent-watch';
 import { latencyCause } from '@/domain/agent72';
-import {
-  benchmarkHash,
-  scout,
-  chooseOrder,
-  validateTerms,
-} from './agent-scout';
+import { benchmarkHash } from './agent-scout';
+import { candidates, firstValidation, validateAt } from './agent-validation';
+import type { ValidationTrace } from '@/domain/agent';
 import { missionNotices } from './agent-notices';
 import {
   parseAbi,
@@ -34,12 +31,7 @@ import {
   expires,
 } from '@/domain/agent';
 import { binding, open, checkSigned } from './agent-guard';
-import {
-  sepoliaClient,
-  inspectDrop,
-  RuleError,
-  type NodeClient,
-} from './agent-chain';
+import { sepoliaClient, RuleError, type NodeClient } from './agent-chain';
 import { db } from './db';
 
 const later = (ms: number) => new Date(Date.now() + ms);
@@ -164,6 +156,7 @@ async function authorize(j: AgentJob) {
   let fallback:
     | {
         plan: import('@/domain/agent').Plan;
+        tx: ReturnType<typeof exactMint>;
         raw: Hash;
         hash: Hash;
         sealed: string;
@@ -179,6 +172,7 @@ async function authorize(j: AgentJob) {
       const signed = open(secondary, binding(small));
       fallback = {
         plan: small,
+        tx: exactMint(small, address),
         raw: signed,
         hash: await checkSigned(small, address, signed),
         sealed: secondary,
@@ -222,10 +216,12 @@ function warm(j: AgentJob, c?: NodeClient) {
   }
   const signed = planFields.parse(j.plan);
   const tx = exactMint(signed, getAddress(j.address));
+  const heat: { warmDbMs?: number } = {};
   const probes: Probe[] = [];
   const clients = new Map<string, NodeClient>();
   return {
     hint,
+    heat,
     tx,
     probes,
     clients,
@@ -235,6 +231,18 @@ function warm(j: AgentJob, c?: NodeClient) {
     }),
     auth: authorize(j).catch(() => null),
   };
+}
+// A connection can idle out between the initial probe and dispatch. Touch
+// the DB pool and the selected transports again, without caching any decision.
+function refresh(ready: ReturnType<typeof warm>) {
+  const at = Date.now();
+  void db().$queryRaw`SELECT 1`
+    .then(() => {
+      ready.heat.warmDbMs = Date.now() - at;
+    })
+    .catch(() => {});
+  for (const { client } of candidates(ready.probes, ready.clients))
+    void client.getChainId().catch(() => {});
 }
 export async function processJob(
   j: AgentJob,
@@ -287,65 +295,25 @@ export async function processJob(
   const { profile } = auth;
   let selected: typeof auth.fallback;
   let remaining: number | undefined;
-  const preferred = ready ? fastest(prepared.probes) : undefined;
-  if (preferred) c = prepared.clients.get(preferred) ?? c;
+  const nodes = ready ? candidates(prepared.probes, prepared.clients) : [];
+  if (!nodes.length) nodes.push({ client: c, host: 'default', floor: 0 });
   const checkedAt = Date.now();
   const prechecked = !!(prepared.hint.code && prepared.hint.prechecked);
-  const checks: Record<string, number> = {};
-  function measure<T>(name: string, task: Promise<T>) {
-    return task.finally(() => {
-      checks[name] = Date.now() - checkedAt;
-    });
-  }
+  const traces: ValidationTrace[] = [];
+  let preferred = nodes[0].host;
+  let checks: Record<string, number> = {};
   try {
-    let tx = prepared.tx;
-    const head = measure('head', c.getBlock({ blockTag: 'latest' }));
-    const scanNow = measure(
-      'terms',
-      scout(
-        c,
-        address,
-        p.contract,
-        prepared.hint.code
-          ? {
-              code: prepared.hint.code,
-              head,
-              prechecked: prepared.hint.prechecked,
-            }
-          : undefined,
-      ),
+    const { node, value, trace } = await firstValidation(
+      nodes,
+      traces,
+      (node, times) =>
+        validateAt(node, times, address, p, prepared, auth.fallback),
     );
-    const [{ nonce, codeHash }, block, simulated, scan] = await Promise.all([
-      measure(
-        'walletAndCode',
-        inspectDrop(c, address, p, external(p) ? scanNow : undefined),
-      ),
-      head,
-      external(p)
-        ? measure(
-            'simulation',
-            c.estimateGas({ account: address, ...tx }),
-          ).catch(() => null)
-        : 0n,
-      scanNow,
-    ]);
-    if (codeHash !== scan.codeHash)
-      throw new RuleError('Contract code changed during validation.');
-    remaining = scan.remaining;
-    let gas = simulated;
-    if (
-      auth.fallback &&
-      chooseOrder(scan, p).quantity === auth.fallback.plan.quantity
-    ) {
-      selected = auth.fallback;
-      tx = exactMint(selected.plan, address);
-      gas = await measure(
-        'fallbackSimulation',
-        c.estimateGas({ account: address, ...tx }),
-      );
-    } else validateTerms(scan, p);
-    if (block.baseFeePerGas == null || Number(block.timestamp) < now() - 90)
-      throw Error('Stale node');
+    preferred = node.host;
+    checks = { ...trace.checks };
+    const { nonce, tx, gas, baseFee, timestamp } = value;
+    remaining = value.remaining;
+    selected = value.useSmall ? auth.fallback : undefined;
     if (nonce !== p.nonce) {
       if (j.attempts > 0 && nonce > p.nonce) {
         if (!(await receipt(j, c)))
@@ -367,26 +335,18 @@ export async function processJob(
     }
     // The pinned field contract checks the window inside the inclusion block.
     // External drops must first succeed in simulation against current chain state.
-    if (Number(block.timestamp) >= expires(p) || now() >= expires(p)) {
+    if (timestamp >= expires(p) || now() >= expires(p)) {
       await transition(j, 'expired', 'Window closed.');
       return;
     }
-    if (
-      (block.baseFeePerGas ?? 0n) + tx.maxPriorityFeePerGas >
-      tx.maxFeePerGas
-    ) {
+    if (baseFee + tx.maxPriorityFeePerGas > tx.maxFeePerGas) {
       await transition(j, j.status, 'Gas above cap · waiting', 10000);
       return;
     }
-    if (external(p)) {
-      if (gas === null) throw Error('Simulation unavailable');
-      if (gas > tx.gas)
-        throw new RuleError('Estimated gas exceeds the signed limit.');
-    }
+    if (external(p) && gas === null) throw Error('Simulation unavailable');
   } catch (e) {
     console.warn('AGENT_VALIDATION_FAILURE', {
-      checks,
-      preferred,
+      validations: traces,
       kind: e instanceof RuleError ? 'rule' : 'network or simulation',
     });
     if (
@@ -404,6 +364,18 @@ export async function processJob(
     return;
   }
   const validatedAt = Date.now();
+  // Snapshot at decision time. Slower reads cannot mutate the stored record.
+  const diagnostics = {
+    version: '8.1',
+    ...prepared.heat,
+    ...(auth.fallback ? { signedFallback: auth.fallback.plan.quantity } : {}),
+    usedFallback: !!selected,
+    validations: traces.map((t) => ({
+      ...t,
+      checks: { ...t.checks },
+      ms: t.state === 'pending' ? validatedAt - checkedAt : t.ms,
+    })),
+  };
   // Atomic dispatch boundary. Pause/cancel must win before the job is committed.
   if (now() >= expires(p)) return;
   const claim = await claimDispatch(j, profile.ceiling, selected);
@@ -415,7 +387,7 @@ export async function processJob(
       ? {
           releasedAt: new Date(firstSend),
           timing: {
-            version: '8',
+            ...diagnostics,
             requested: p.quantity,
             ...(remaining === undefined ? {} : { remaining }),
             prechecked,
@@ -426,9 +398,9 @@ export async function processJob(
               claimedAt - validatedAt,
               firstSend - claimedAt,
             ),
-            outlier: firstSend - p.starts * 1000 >= 100,
+            outlier: firstSend - p.starts * 1000 >= 75,
             probes: [...prepared.probes],
-            preferred: preferred ?? 'default',
+            preferred,
             checks,
             validation: validatedAt - checkedAt,
             claim: claimedAt - validatedAt,
@@ -448,6 +420,9 @@ export async function processJob(
     );
     const sentAt = firstSend ?? claimedAt;
     console.info('AGENT_TIMING', {
+      ...diagnostics,
+      nonce: p.nonce,
+      quantity: selected?.plan.quantity ?? p.quantity,
       startLagMs: checkedAt - p.starts * 1000,
       validationMs: validatedAt - checkedAt,
       claimMs: claimedAt - validatedAt,
@@ -497,6 +472,7 @@ async function schedule(j: AgentJob, c: NodeClient) {
     // Only warm immutable authorization and connections. Every release still
     // rechecks the live chain and locks the profile and versioned job.
     const ready = warm(j, c);
+    if (wait > 1000) setTimeout(() => refresh(ready), wait - 750).unref();
     const wake = () => {
       const left = j.starts.getTime() - Date.now();
       if (left > 0) {

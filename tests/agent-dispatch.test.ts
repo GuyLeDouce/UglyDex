@@ -62,7 +62,11 @@ vi.mock('@/server/db', () => ({
     },
   }),
 }));
-vi.mock('@/server/agent-relay', () => ({ prepare: () => [], broadcast: send }));
+vi.mock('@/server/agent-relay', async (original) => ({
+  ...(await original<typeof import('@/server/agent-relay')>()),
+  prepare: () => [],
+  broadcast: send,
+}));
 vi.mock('@/server/agent-guard', () => ({
   open: (sealed: string) => (sealed === 'smaller' ? '0xabcd' : '0x1234'),
   binding: () => '',
@@ -83,7 +87,7 @@ vi.mock('@/server/agent-chain', async (original) => ({
 vi.mock('@/server/agent-scout', async (original) => ({
   ...(await original<typeof import('@/server/agent-scout')>()),
   scout: async (_c: unknown, _a: string, target: string) => ({
-    remaining: 1,
+    remaining: (_c as { supply?: number }).supply ?? 1,
     price: '0.0001',
     codeHash: target.startsWith('0x33') ? keccak256('0x12') : undefined,
   }),
@@ -313,4 +317,122 @@ it('rehearses the smaller transaction and broadcasts it exactly once across runn
     }),
   ).toBeNull();
   await pg.exec('DELETE FROM "AgentJob"');
+});
+
+it('simulates both signed quantities together and never sends a smaller order to rescue a failed primary estimate', async () => {
+  const j = job();
+  j.plan = {
+    ...(j.plan as object),
+    contract: '0x3333333333333333333333333333333333333333',
+    method: 'public',
+    codeHash: keccak256('0x12'),
+    quantity: 3,
+    fallbackQuantity: 1,
+  };
+  j.sealed = 'test.smaller';
+  await insert(j);
+  send.mockClear();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const estimateGas = vi.fn(async ({ value }: { value: bigint }) => {
+    if (value === 300000000000000n) await gate;
+    return 110000n;
+  });
+  const node = { ...client, estimateGas } as unknown as NodeClient;
+  const { validateAt } = await import('@/server/agent-validation');
+  const { planFields, alternative, exactMint } = await import('@/domain/agent');
+  const p = planFields.parse(j.plan),
+    small = alternative(p)!;
+  const address = j.address as `0x${string}`;
+  const prepared = { tx: exactMint(p, address), hint: {} };
+  const fallback = { plan: small, tx: exactMint(small, address) };
+  const candidate = { client: node, host: 'local', floor: 0 };
+  try {
+    const result = validateAt(candidate, {}, address, p, prepared, fallback);
+    expect(estimateGas).toHaveBeenCalledTimes(2);
+    expect((await result).useSmall).toBe(true);
+    const full = {
+      ...client,
+      supply: 3,
+      estimateGas: async ({ value }: { value: bigint }) => {
+        if (value === 300000000000000n) throw Error('primary unavailable');
+        return 110000n;
+      },
+    } as unknown as NodeClient;
+    await processJob(j, full);
+    expect(send).not.toHaveBeenCalled();
+    expect(update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: 'armed',
+          note: expect.stringMatching(/no new broadcast/),
+        }),
+      }),
+    );
+    await expect(
+      validateAt(
+        { ...candidate, floor: 30 },
+        {},
+        address,
+        p,
+        prepared,
+        fallback,
+      ),
+    ).rejects.toThrow('Stale node');
+  } finally {
+    release();
+    await pg.exec('DELETE FROM "AgentJob"');
+  }
+}, 5000);
+
+it('keeps one atomic claim when both warm RPCs win on two worker replicas and honors a late stop', async () => {
+  const { planFields, exactMint } = await import('@/domain/agent');
+  const j = job();
+  const plan = planFields.parse(j.plan);
+  const peers = ['rpc-a', 'rpc-b'];
+  const getBlock = vi.fn(async () => ({
+    ...(await client.getBlock()),
+    number: 42n,
+  }));
+  const prepared = {
+    probes: peers.map((host, i) => ({ host, ms: i + 1, block: 42, ok: true })),
+    clients: new Map(peers.map((host) => [host, { getBlock }])),
+    hint: {},
+    heat: { warmDbMs: 8 },
+    tx: exactMint(plan, j.address as `0x${string}`),
+    nodes: [],
+    auth: Promise.resolve({ profile: { ceiling: '0.002' }, raw: '0x1234' }),
+  } as unknown as NonNullable<Parameters<typeof processJob>[2]>;
+  await insert(j);
+  send.mockClear().mockImplementation((_nodes, _raw, hash, _deadline, mark) => {
+    mark(Date.now());
+    return hash;
+  });
+  try {
+    await pg.exec('UPDATE "AgentProfile" SET enabled=false');
+    await processJob(j, client, prepared);
+    expect(send).not.toHaveBeenCalled();
+    await pg.exec('UPDATE "AgentProfile" SET enabled=true');
+    await Promise.all([
+      processJob(j, client, prepared),
+      processJob(j, client, prepared),
+    ]);
+    expect(getBlock).toHaveBeenCalledTimes(6);
+    expect(send).toHaveBeenCalledTimes(1);
+    const { timing } = update.mock.lastCall![0].data;
+    expect(timing).toMatchObject({
+      version: '8.1',
+      warmDbMs: 8,
+      usedFallback: false,
+    });
+    expect(timing.validations.map((v: { host: string }) => v.host)).toEqual(
+      peers,
+    );
+  } finally {
+    await pg.exec(
+      'UPDATE "AgentProfile" SET enabled=true; DELETE FROM "AgentJob"',
+    );
+  }
 });

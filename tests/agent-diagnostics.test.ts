@@ -129,16 +129,26 @@ INSERT INTO "AgentJob"(id,address,actor,plan,"txHash",status,note,starts,expires
     UPDATE "AgentJob" SET strategy='Watcher' WHERE id='b50';
     UPDATE "AgentJob" SET status='armed' WHERE id='b49';
     UPDATE "AgentJob" SET status='blocked',timing='{"version":"7.2.1"}',note='Earlier order did not submit.',watch=NULL,deliveries='[]',"releasedAt"=NULL WHERE id='b48';`);
+    expect(await read()).toMatchObject({ count: 0, mean: null });
+    await pg.exec(
+      `UPDATE "AgentJob" SET timing='{"version":"8.1","usedFallback":true,"race":{"inclusion":12}}', plan=plan||'{"quantity":1}'::jsonb WHERE id LIKE 'b%' AND id<>'b1';`,
+    );
     expect(await read()).toEqual({
       count: 20,
-      samples: 20,
+      mean: 38,
+      measured: 19,
+      inclusion: 12,
+      tokens: 19,
+      retries: 0,
+      fallbacks: 19,
+      samples: 19,
       prevented: 1,
       dependent: 1,
       confirmed: 19,
       preflight: 19,
       notified: 19,
-      median: 37.5,
-      p95: 46,
+      median: 38,
+      p95: 47,
       outliers: 0,
     });
   } finally {

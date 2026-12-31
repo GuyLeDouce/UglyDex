@@ -104,7 +104,17 @@ export function alternative(p: Plan): Plan | undefined {
   const { fallbackQuantity, ...original } = p;
   return planFields.parse({ ...original, quantity: fallbackQuantity });
 }
+export type ValidationTrace = {
+  host: string;
+  ms: number;
+  state: 'pending' | 'unavailable' | 'rule' | 'complete';
+  checks: Record<string, number>;
+};
 export type Timing = {
+  validations?: ValidationTrace[];
+  warmDbMs?: number;
+  signedFallback?: number;
+  usedFallback?: boolean;
   requested?: number;
   remaining?: number;
   race?: {
@@ -163,6 +173,12 @@ export type Overview = {
   draft: Draft | null;
   activity: Activity[];
   trial?: {
+    mean: number | null;
+    fallbacks: number;
+    tokens: number;
+    retries: number;
+    inclusion: number | null;
+    measured: number;
     prevented: number;
     dependent: number;
     count: number;
