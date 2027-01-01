@@ -1,0 +1,196 @@
+.v4progress {
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  text-align: center;
+  gap: 10px;
+  margin-top: 1em;
+}
+.v4progress > div,
+.mmx .v4progress button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  background: linear-gradient(150deg, #0c4843, #131b31);
+  border: 1px solid #479e8f;
+  color: #8affdf;
+  font-size: clamp(15px, 1.65cqw, 26px);
+  padding: 9px 0;
+  gap: 6px;
+  border-radius: 15px;
+}
+.mmx .v4progress button {
+  background: linear-gradient(150deg, #542473, #241441);
+  color: #ffdb88;
+  border-color: #b980f3;
+}
+.mmx .v4progress button:hover {
+  border-color: #ffe176;
+  box-shadow: 0 0 12px #ffbb4144;
+}
+.v4progress small {
+  color: #fff5de;
+  letter-spacing: 0.04em;
+  font-size: clamp(10px, 1cqw, 15px);
+}
+.v4dots {
+  display: flex;
+  gap: 4px;
+}
+.v4dots i {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: clamp(19px, 2.55cqw, 40px);
+  background: #09051688;
+  border: 1px solid #ffffff33;
+  border-radius: 100%;
+  font: 800 clamp(12px, 1.55cqw, 26px) sans-serif;
+  color: #ffffff44;
+}
+.v4dots .lit {
+  background: linear-gradient(#aaffec, #16e9ae);
+  color: #0b382f;
+  box-shadow: 0 0 8px #2cf2c280;
+}
+button .v4dots .lit {
+  background: linear-gradient(#fff4a2, #ffa128);
+  color: #44184f;
+  box-shadow: 0 0 8px #f79f3e80;
+}
+.v4medal {
+  display: grid;
+  place-items: center;
+  margin: 8px auto 18px;
+  border-radius: 100%;
+  width: min(36vw, 155px);
+  aspect-ratio: 1;
+  border: 6px double #fff6c8;
+  background: radial-gradient(
+    circle at 36% 21%,
+    #fff8cf,
+    var(--tone) 46%,
+    #512074 100%
+  );
+  box-shadow: 0 0 34px var(--tone);
+  color: #32124d;
+  text-shadow: 0 2px white;
+  font: bold clamp(19px, 5vw, 36px) sans-serif;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .v4medal {
+    animation: v4spin 0.85s ease-out both;
+  }
+  @keyframes v4spin {
+    from {
+      transform: rotateY(-360deg) scale(0.25);
+    }
+    to {
+      transform: rotateY(0);
+    }
+  }
+}
+.mmx .mxlinks {
+  gap: clamp(7px, 1.18cqw, 20px);
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.mmx .mxlinks button {
+  font-size: clamp(12px, 1.35cqw, 20px);
+}
+.mmx dialog.v4wide {
+  width: min(94vw, 720px);
+}
+.v4tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.v4tiles div {
+  background: linear-gradient(130deg, #372250, #201837);
+  border: 1px solid #654580;
+  border-radius: 14px;
+  padding: 12px;
+  font-size: clamp(18px, 4vw, 26px);
+}
+.mmx dialog .v4tiles small {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+.v4grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 9px 5px;
+  text-align: right;
+  border-block: 1px solid #523869;
+  padding: 15px 0;
+  font-size: clamp(12px, 3vw, 17px);
+}
+.v4grid div {
+  display: contents;
+}
+.v4grid span:first-child,
+.v4grid b:first-child {
+  text-align: left;
+}
+.v4grid b,
+.v4dash h3 {
+  color: var(--mint);
+  font-weight: 400;
+}
+.mmx .v4action {
+  padding: 12px;
+  border-radius: 12px;
+  background: #84ffdc;
+  color: #170f29;
+  margin: 5px 5px 5px 0;
+  font-size: 15px;
+  min-height: 44px;
+}
+.mmx .v4action:disabled {
+  background: #392950;
+  color: #dac6f3;
+}
+.mmx .v4action:enabled:hover {
+  background: #faf4c9;
+}
+.mmx .mxline small {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .mxart {
+    width: min(94%, 39svh);
+  }
+  .v4progress {
+    margin-top: 9px;
+  }
+  .v4dots i {
+    width: clamp(17px, 5.3cqw, 26px);
+  }
+  .v4progress > div,
+  .mmx .v4progress button {
+    padding: 5px 0;
+    gap: 3px;
+  }
+  .mmx .mxlinks button {
+    font-size: clamp(12px, 3.4cqw, 16px);
+  }
+  .mmx .mxlinks {
+    gap: 5px;
+  }
+  .mmx dialog {
+    padding-inline: 16px;
+  }
+}
+.v4medal.cash {
+  font: 400 clamp(50px, 10vw, 88px) var(--type);
+}
+.v4medal.free {
+  font-size: clamp(44px, 10vw, 80px);
+}
+.mmx .v4dash p {
+  margin: 14px 0;
+}
+.mmx .v4dash .v4action {
+  flex-shrink: 0;
+}
