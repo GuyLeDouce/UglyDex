@@ -1,4 +1,5 @@
 'use client';
+import { Creature } from './creature';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   fresh,
@@ -43,7 +44,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
         set('drop');
         reveal.current?.showModal();
       },
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 80 : 1550,
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 80 : 2440,
     );
   }
   function open() {
@@ -77,6 +78,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
     >
       <div className="mxstage">
         <div className="mxart">
+          <Creature rolling={phase === 'rolling'} />
           <div className="mxglow" />
           <button
             type="button"
@@ -314,6 +316,23 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               </button>
             ) : (
               <div className="mxprize" aria-live="polite">
+                <div className="mxparticles" aria-hidden="true">
+                  {Array.from(
+                    { length: result.level === 3 ? 32 : 14 },
+                    (_, i) => (
+                      <i
+                        key={i}
+                        style={
+                          {
+                            '--dir': i * 137 + 'deg',
+                            '--reach': 85 + (i % 6) * 25 + 'px',
+                            '--delay': (i % 5) * 40 + 'ms',
+                          } as CSSProperties
+                        }
+                      />
+                    ),
+                  )}
+                </div>
                 <div aria-hidden="true" className="mxburst">
                   <i className="mxball" />
                   <i className="mxball" />
