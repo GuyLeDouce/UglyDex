@@ -1,62 +1,118 @@
 'use client';
 import { Portal, useMachineSound } from './effects';
 import { Creature } from './creature';
+import { Dashboard } from './dashboard';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   fresh,
   spin,
-  draw,
   tiers,
   money,
-  prizes,
   label,
   levels,
-  fee,
-  spinCharm,
-  charmFee,
-  charmPrizes,
-  available,
+  fees,
+  odds,
+  block,
+  boosted,
+  standard,
+  inventory,
+  brackets,
+  ranges,
+  redeem,
+  cap,
+  names,
+  advance,
+  type Game,
+  type Mode,
 } from './demo';
 import './machine.css';
-
-type Result = NonNullable<ReturnType<typeof spin>>;
+import './collection.css';
 const colors = ['#d5d7ed', '#45f48d', '#42baff', '#ffc73a'];
+const key = 'uglydex:machine:v4:demo:1';
+const panels = [
+  'Prizes & odds',
+  'History',
+  'Admin controls',
+  'Redeem',
+  'Economy',
+] as const;
 export default function Machine({ art }: { art: Record<string, string> }) {
+  const [game, update] = useState(fresh);
+  const [ready, init] = useState(false);
+  const [saved, persist] = useState(true);
+  const [id, choose] = useState(39);
   const [charm, setCharm] = useState(false);
-  const fx = useMachineSound(art);
-  const [g, setGame] = useState(() => fresh());
   const [forced, force] = useState(-1);
-  const [history, log] = useState<Result[]>([]);
   const [phase, set] = useState<'ready' | 'rolling' | 'drop' | 'open'>('ready');
-  const [panel, show] = useState<
-    'Prizes & odds' | 'Admin controls' | 'Demo history'
-  >('Admin controls');
+  const [panel, show] = useState<(typeof panels)[number]>('Admin controls');
   const dialog = useRef<HTMLDialogElement>(null);
   const reveal = useRef<HTMLDialogElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const crank = useRef<HTMLButtonElement>(null);
-  const result = history[0];
-  const table = charm ? charmPrizes : prizes;
-  const cost = charm ? charmFee : fee;
-  const free = !charm && g.free;
-  const empty = !charm && !g.left && !free;
-  const locked = phase !== 'ready' || empty || (!free && g.balance < cost);
-  const prizeName = (i: number) =>
-    charm ? money(table[i].amount) : label(i, g);
+  const fx = useMachineSound(art);
+  // Commit immediately so reload cannot reroll. Hide the changes until opening.
+  const [before, remember] = useState<Game['players'][number] | null>(null);
+  const g = before ?? game.players[id],
+    mode: Mode = charm ? 1 : 0;
+  const table = odds(g, mode),
+    cost = fees[mode],
+    free = g.bonus[mode],
+    result = game.players[id].history[0];
+  const reason = before ? '' : block(game, id, mode);
+  const locked = !ready || phase !== 'ready' || !!reason;
   const toggleSound = (
     <button className="mxmute" aria-pressed={!fx.muted} onClick={fx.toggle}>
       {fx.muted ? 'Sound off' : 'Sound on'}
     </button>
   );
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    const task = window.setTimeout(() => {
+      try {
+        const data = sessionStorage.getItem(key);
+        if (data) {
+          const state = JSON.parse(data);
+          if (
+            state.game?.players?.[state.id] &&
+            state.game.players.length === 40
+          ) {
+            update(state.game);
+            choose(state.id);
+            setCharm(state.charm);
+          }
+        }
+      } catch {
+        persist(false);
+      }
+      init(true);
+    }, 0);
+    return () => {
+      clearTimeout(task);
+      clearTimeout(timer.current);
+    };
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      sessionStorage.setItem(key, JSON.stringify({ game, id, charm }));
+    } catch {
+      window.setTimeout(() => persist(false), 0);
+    }
+  }, [game, id, charm, ready]);
+  function change(fn: (draft: Game) => void) {
+    const draft = structuredClone(game);
+    fn(draft);
+    update(draft);
+    force(-1);
+  }
   function play() {
     if (locked) return;
-    const index = forced < 0 ? draw(Math.random(), table) : forced;
-    const r = charm ? spinCharm(g, index) : spin(g, index);
+    const draft = structuredClone(game);
+    const r = spin(draft, id, mode, forced);
     if (!r) return;
+    remember(g);
+    update(draft);
     force(-1);
     fx.sound('crank');
-    log([r, ...history.slice(0, 99)]);
     set('rolling');
     timer.current = window.setTimeout(
       () => {
@@ -66,12 +122,23 @@ export default function Machine({ art }: { art: Record<string, string> }) {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 80 : 2440,
     );
   }
+  function exchange(b: number) {
+    const draft = structuredClone(game);
+    if (!redeem(draft, id, b)) return;
+    remember(g);
+    update(draft);
+    force(-1);
+    dialog.current?.close();
+    set('drop');
+    fx.sound('crank');
+    reveal.current?.showModal();
+  }
   function open() {
     if (phase !== 'drop') return;
     fx.sound(
       result.level === 3 ? 'legend' : result.level === 2 ? 'rare' : 'pop',
     );
-    setGame(result.next);
+    remember(null);
     set('open');
   }
   function back() {
@@ -79,15 +146,10 @@ export default function Machine({ art }: { art: Record<string, string> }) {
     reveal.current?.close();
     set('ready');
   }
-  function reset(limit: number) {
-    setGame(fresh(limit));
-    log([]);
-    force(-1);
-    dialog.current?.close();
-  }
   function menu(name: typeof panel) {
     show(name);
-    dialog.current?.showModal();
+    if (!dialog.current?.open) dialog.current?.showModal();
+    else dialog.current.scrollTop = 0;
   }
   const styles = {
     '--cabinet': 'url("' + art.cabinet + '")',
@@ -138,7 +200,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
         </div>
         <div className="mxintro">
           <div className="mxlock">
-            ◈　ADMIN PREVIEW　 /　 {charm ? '$CHARM ONLY' : 'MODEL B'}
+            ◈　ADMIN PREVIEW　 /　 {charm ? '$CHARM ONLY' : 'V4 · COLLECTOR'}
           </div>
           <h1>
             Malformed <span>Machine</span>
@@ -146,7 +208,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
         </div>
         <div className="mxconsole">
           <div className="mxmodes">
-            {['Squig + $CHARM', '$CHARM ONLY'].map((name, i) => (
+            {['Collector', '$CHARM ONLY'].map((name, i) => (
               <button
                 key={name}
                 disabled={phase !== 'ready'}
@@ -169,78 +231,88 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               {money(g.balance)}
             </div>
             <div>
-              <small>{charm ? 'Play limit' : 'Monthly plays'}</small>
-              {charm ? 'Unlimited' : g.left + ' / ' + g.limit}
+              <small>{charm ? 'Play limit' : 'Paid plays left'}</small>
+              {charm ? 'Unlimited' : g.limit - g.used + ' / ' + g.limit}
             </div>
-            <div className="mxstock">
+            <div className="v4progress">
               <div>
-                {colors.map((c) => (
-                  <i
-                    key={c}
-                    className="mxball"
-                    style={{ '--tone': c } as CSSProperties}
-                  />
-                ))}
+                <span>FREE</span>
+                <div className="v4dots">
+                  {[0, 1, 2].map((i) => (
+                    <i key={i} className={i < g.tickets[mode] ? 'lit' : ''}>
+                      ★
+                    </i>
+                  ))}
+                </div>
+                <small>{g.tickets[mode]}/3 · +5 spins</small>
               </div>
-              {charm
-                ? '$CHARM prizes only'
-                : g.stock.length +
-                  ' Squig' +
-                  (g.stock.length === 1 ? '' : 's') +
-                  ' left'}
+              {charm ? (
+                <div>
+                  <span>Free spins</span>
+                  <b>{free}</b>
+                  <small>$CHARM only</small>
+                </div>
+              ) : (
+                <button
+                  onClick={() => menu('Redeem')}
+                  disabled={phase !== 'ready'}
+                >
+                  <span>SQUIG × {g.symbols}</span>
+                  <div className="v4dots">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <i key={i} className={i < g.symbols ? 'lit' : ''}>
+                        ◉
+                      </i>
+                    ))}
+                  </div>
+                  <small>Redeem →</small>
+                </button>
+              )}
             </div>
           </div>
-          <button
-            type="button"
-            className="mxcta"
-            disabled={locked}
-            onClick={play}
-          >
+          <button className="mxcta" disabled={locked} onClick={play}>
             {phase === 'rolling'
               ? 'Hold on…'
-              : free
-                ? 'Free respin'
-                : empty
-                  ? 'No plays left'
-                  : g.balance < cost
-                    ? 'Low demo balance'
-                    : 'Turn crank · ' + money(cost)}
+              : reason ||
+                (free
+                  ? 'Free spin · ' + free + ' left'
+                  : 'Turn crank · ' + money(cost))}
           </button>
           <div className="mxnote" aria-live="polite">
             {forced >= 0
-              ? 'Next test · ' + prizeName(forced)
-              : empty
-                ? 'Start a new month in Admin controls'
+              ? 'Next test · ' + label(table[forced])
+              : charm
+                ? 'No monthly cap · No SQUIG symbols'
                 : free
-                  ? 'No charge · No monthly play used'
-                  : charm
-                    ? '100–8,000 $CHARM · No monthly cap'
-                    : 'Lowest prize is 5,000 $CHARM'}
+                  ? 'Free spin · 1% SQUIG odds'
+                  : table === boosted
+                    ? 'First Six Boost · ' + (6 - g.used) + ' left · 5% SQUIG'
+                    : 'Standard · 1% SQUIG'}
           </div>
           <div className="mxlinks">
-            <button
-              disabled={phase !== 'ready'}
-              onClick={() => menu('Prizes & odds')}
-            >
-              Prizes & odds
-            </button>
-            <button
-              disabled={phase !== 'ready'}
-              onClick={() => menu('Demo history')}
-            >
-              History
-            </button>
-            <button
-              disabled={phase !== 'ready'}
-              onClick={() => menu('Admin controls')}
-            >
-              Admin controls
-            </button>
+            {panels
+              .filter((n) => n !== 'Redeem')
+              .map((n) => (
+                <button
+                  key={n}
+                  disabled={!ready || phase !== 'ready'}
+                  onClick={() => menu(n)}
+                >
+                  {n}
+                </button>
+              ))}
           </div>
-          <p className="mxhint">Simulation only · Refresh to reset</p>
+          <p className="mxhint">
+            Demo {id + 1} · Month {game.month} ·{' '}
+            {saved ? 'This tab only' : 'Storage unavailable · Refresh resets'}
+          </p>
         </div>
       </div>
-      <dialog className="mxpanel" ref={dialog} aria-label={panel}>
+      <dialog
+        className={'mxpanel ' + (panel === 'Economy' ? 'v4wide' : '')}
+        ref={dialog}
+        aria-label={panel}
+      >
         <button
           className="mxclose"
           aria-label="Close"
@@ -248,18 +320,57 @@ export default function Machine({ art }: { art: Record<string, string> }) {
         >
           ×
         </button>
-        <h2>{panel}</h2>
-        {panel === 'Admin controls' ? (
+        <h2>{panel === 'Economy' ? 'Admin economy' : panel}</h2>
+        {panel === 'Economy' ? (
+          <Dashboard game={game} change={change} />
+        ) : panel === 'Redeem' ? (
+          <>
+            <p>
+              {g.symbols} SQUIG symbols · {cap - game.stats.redeemed} of {cap}{' '}
+              community redemptions left this month.
+            </p>
+            <p>
+              Choose a price bracket for one random demo Squig. Only the
+              selected cost is spent. Unused symbols carry over.
+            </p>
+            {brackets.map((n, b) => {
+              const count = inventory(game, b).length;
+              const unavailable =
+                game.stats.redeemed >= cap
+                  ? 'Cap reached'
+                  : !count
+                    ? 'No stock'
+                    : g.symbols < n
+                      ? 'Need ' + (n - g.symbols) + ' more'
+                      : '';
+              return (
+                <div key={n} className="mxline">
+                  <div>
+                    {n} symbols
+                    <small>
+                      {ranges[b]} · {count} left
+                    </small>
+                  </div>
+                  <button
+                    className="v4action"
+                    disabled={!!unavailable}
+                    onClick={() => exchange(b)}
+                  >
+                    {unavailable || 'Redeem ' + n}
+                  </button>
+                </div>
+              );
+            })}
+          </>
+        ) : panel === 'Admin controls' ? (
           <>
             <label>
               Force next result
               <select value={forced} onChange={(e) => force(+e.target.value)}>
-                <option value={-1}>
-                  Random · {charm ? '$CHARM only' : 'Model B'}
-                </option>
+                <option value={-1}>Random · {names[mode]}</option>
                 {table.map((p, i) => (
                   <option key={i} value={i}>
-                    {levels[p.level]} · {prizeName(i)}
+                    {levels[p.level]} · {label(p)}
                   </option>
                 ))}
               </select>
@@ -269,75 +380,113 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             </button>
             <hr />
             <label>
-              Start a fresh demo month
-              <select value={g.limit} onChange={(e) => reset(+e.target.value)}>
-                {tiers.map((t, i) => (
-                  <option key={t} value={i + 1}>
-                    {t} Squigs · {i + 1} {i ? 'plays' : 'play'}
+              Demo collector · {g.symbols} SQUIG symbols
+              <select
+                value={id}
+                onChange={(e) => {
+                  choose(+e.target.value);
+                  force(-1);
+                }}
+              >
+                {game.players.map((p, i) => (
+                  <option key={i} value={i}>
+                    #{i + 1} · {tiers[p.limit / 6 - 1]} Squigs · {p.limit} spins
                   </option>
                 ))}
               </select>
             </label>
             <p>
-              Changing tier or resetting restores the demo balance, plays and
-              four prizes. It clears history and pending respins.
+              Each snapshot collector starts with three SQUIG symbols once.
+              Changing profiles keeps their progress.
             </p>
-            <button className="mxreset" onClick={() => reset(g.limit)}>
-              Reset demo month
+            <button className="v4action" onClick={() => menu('Economy')}>
+              Economic dashboard
+            </button>
+            <button className="v4action" onClick={() => change(advance)}>
+              Advance to month {game.month + 1}
+            </button>
+            <p>
+              Advance resets all paid allowances and the redemption cap. A full
+              reset clears all 40 profiles and restores the starting inventory.
+            </p>
+            <button
+              className="mxreset"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    'Reset all simulated collectors, stock and history in this tab?',
+                  )
+                ) {
+                  update(fresh());
+                  force(-1);
+                  dialog.current?.close();
+                }
+              }}
+            >
+              Reset entire simulation
             </button>
           </>
-        ) : panel === 'Demo history' ? (
+        ) : panel === 'History' ? (
           <>
-            <p>Last 100 demo turns across both modes</p>
-            {!history.length && (
-              <p>Turn the crank to try your first demo play.</p>
-            )}
-            {history.map((r, i) => (
+            <p>Demo {id + 1} · Last 100 results, both modes</p>
+            {!g.history.length && <p>No spins yet.</p>}
+            {g.history.map((r, i) => (
               <div key={i} className="mxline">
                 <div>
                   {r.title}
                   <small>
-                    {r.cost === charmFee ? '$CHARM only · ' : 'Model B · '}
-                    {r.cost ? 'Paid · ' + money(r.cost) : 'Free respin'}
+                    M{r.month} · {names[r.mode]} ·{' '}
+                    {r.kind === 'redeem'
+                      ? r.detail
+                      : r.cost
+                        ? money(r.cost)
+                        : 'Free spin'}
+                    {r.forced ? ' · Test' : ''}
                   </small>
                 </div>
-                <b>{money(r.next.balance)}</b>
+                <b>{money(r.balance)}</b>
               </div>
             ))}
           </>
         ) : (
           <>
-            {charm ? (
-              <p>
-                500 $CHARM per spin. No monthly cap, respins or Squig prizes.
-                Both modes share the demo balance. Model B plays and respins are
-                preserved.
-              </p>
-            ) : (
-              <p>
-                Each paid turn costs 15,000 $CHARM. A 5,000 result loses 10,000.
-                Free respins use no plays. Odds apply to each turn, including
-                respins.
-              </p>
+            <p>
+              {money(cost)} per paid spin. Three FREE symbols award five spins
+              in that mode. Banked spins play first and can earn more symbols.
+            </p>
+            <p>
+              {charm
+                ? 'No monthly cap or SQUIG awards.'
+                : 'First six paid Collector spins each month get boosted odds. Free spins use standard odds and do not consume the boost.'}
+            </p>
+            {!charm && (
+              <div className="mxline">
+                <b>Prize</b>
+                <b>Boost / Standard</b>
+              </div>
             )}
             {table.map((p, i) => (
-              <div className="mxline" key={i}>
+              <div key={i} className="mxline">
                 <div>
                   <small style={{ color: colors[p.level] }}>
                     {levels[p.level]}
                   </small>
-                  {prizeName(i)}
+                  {label(p)}
                 </div>
-                <b>{p.weight / 10}%</b>
+                <b>
+                  {charm
+                    ? p.weight / 10 + '%'
+                    : boosted[i].weight / 10 +
+                      '% / ' +
+                      standard[i].weight / 10 +
+                      '%'}
+                </b>
               </div>
             ))}
-            {!charm && (
-              <p>
-                Rare prizes left {available(g, 2).length}/3 · Legendary{' '}
-                {available(g, 3).length}/1. Empty pools pay 100K and 250K
-                respectively. Capsule tiers are separate from Squig rarity.
-              </p>
-            )}
+            <p>
+              Symbols have no immediate $CHARM payout. Both modes share the demo
+              balance.
+            </p>
           </>
         )}
       </dialog>
@@ -358,7 +507,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
         {result?.level >= 2 && <Portal key={phase} gold={result.level === 3} />}
         {toggleSound}
         {result && (
-          <div key={history.length} className={'mxshow rank' + result.level}>
+          <div key={g.history.length} className={'mxshow rank' + result.level}>
             <small>ADMIN PREVIEW · {levels[result.level]} capsule</small>
             <h2>
               {phase === 'drop'
@@ -368,13 +517,13 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                   '!'
                 : result.token
                   ? 'Holy fkn Ugly!'
-                  : !charm && result.next.free
-                    ? 'Again?!'
+                  : result.kind === 'free'
+                    ? 'Free symbol!'
                     : result.level === 3
                       ? 'Machine overload!'
                       : result.level === 2
                         ? 'Portal breach!'
-                        : result.value < result.cost
+                        : result.detail.startsWith('Net -')
                           ? 'Ouch.'
                           : 'Crank complete!'}
             </h2>
@@ -419,16 +568,17 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                     }}
                   />
                 )}
+                {result.kind !== 'redeem' && (
+                  <div aria-hidden="true" className={'v4medal ' + result.kind}>
+                    {result.kind === 'free'
+                      ? '★'
+                      : result.kind === 'cash'
+                        ? '$'
+                        : '◉◉◉'}
+                  </div>
+                )}
                 <strong>{result.title}</strong>
-                <p>
-                  {result.token
-                    ? 'Demo prize · No transfer'
-                    : !charm && result.next.free
-                      ? 'Your next turn is free'
-                      : 'Net ' +
-                        (result.value > result.cost ? '+' : '') +
-                        money(result.value - result.cost)}
-                </p>
+                <p>{result.detail}</p>
               </div>
             )}
             <div>
@@ -436,7 +586,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               {' · '}
               {charm
                 ? 'Unlimited spins'
-                : g.left + '/' + g.limit + ' plays left'}
+                : g.limit - g.used + '/' + g.limit + ' plays left'}
             </div>
             <button className="mxcta" onClick={phase === 'drop' ? open : back}>
               {phase === 'drop' ? 'Tap to open' : 'Back to machine'}

@@ -1,39 +1,20 @@
 import { expect, it, vi } from 'vitest';
 import {
-  draw,
-  prizes,
-  spin,
   fresh,
-  charmPrizes,
-  spinCharm,
+  spin,
+  draw,
+  boosted,
+  standard,
+  unlimited,
+  odds,
+  inventory,
+  redeem,
+  advance,
+  restock,
+  simulate,
+  startingReserve,
 } from '@/app/admin/machine/demo';
-it('maps every Model B roll exactly once', () => {
-  const rolls = Array.from({ length: 1000 }, (_, i) => draw(i / 1000));
-  expect(prizes.map((_, i) => rolls.filter((r) => r === i).length)).toEqual([
-    350, 300, 150, 110, 50, 20, 15, 4, 1,
-  ]);
-});
-it('allows a chain of free respins after the last paid play', () => {
-  const first = spin(fresh(1), 2)!.next;
-  expect(first.left).toBe(0);
-  const second = spin(first, 2)!.next;
-  const third = spin(second, 0)!.next;
-  expect(third.balance).toBe(110000);
-  expect(spin(third, 1)).toBeNull();
-});
-it('awards 3 + 1 unique demo NFTs and substitutes currency after exhaustion', () => {
-  let game = fresh();
-  const items = [6, 6, 6, 8, 6, 8].map((index) => {
-    const r = spin(game, index, 0)!;
-    game = r.next;
-    return r.token;
-  });
-  expect(items).toEqual([1264, 1700, 1994, 88, undefined, undefined]);
-  expect(game.stock).toEqual([]);
-  expect(game.balance).toBe(380000);
-  expect(fresh().stock).toHaveLength(4);
-});
-it('rejects a missing admin before loading art', async () => {
+it('denies non-admin visitors before reading assets', async () => {
   vi.doMock('@/server/admin', () => ({ adminActor: async () => null }));
   vi.doMock('next/navigation', () => ({
     notFound: () => {
@@ -43,28 +24,102 @@ it('rejects a missing admin before loading art', async () => {
   const { default: Preview } = await import('@/app/admin/machine/page');
   await expect(Preview()).rejects.toThrow('not found');
 });
-it('keeps monthly stock, pending respins and limits intact across unlimited 500 turns', () => {
-  const start = spin(fresh(1), 2)!.next;
-  let g = start;
-  for (let n = 0; n < 1000; n++) {
-    const result = spinCharm(g, 1)!;
-    expect(result.cost).toBe(500);
-    expect(result.token).toBeUndefined();
-    g = result.next;
-  }
-  expect(g).toEqual(start);
-  expect(spin(g, 6)!.cost).toBe(0);
-  expect(spinCharm({ ...g, balance: 499 }, 4)).toBeNull();
-  expect(spinCharm({ ...g, balance: 500 }, 0)!.next.balance).toBe(100);
+it('starts 40 isolated demo profiles with 690 paid spins and 120 starter symbols', () => {
+  const g = fresh();
+  expect(g.players).toHaveLength(40);
+  expect(g.players.reduce((a, p) => a + p.limit, 0)).toBe(690);
+  expect(g.players.every((p) => p.symbols === 3)).toBe(true);
+  expect(g.reserve).toBe(startingReserve);
 });
-it('resolves only currency at the displayed odds', () => {
-  const rolls = Array.from({ length: 1000 }, (_, i) =>
-    draw(i / 1000, charmPrizes),
-  );
-  expect(
-    charmPrizes.map((_, i) => rolls.filter((r) => r === i).length),
-  ).toEqual([450, 300, 200, 45, 5]);
-  expect(rolls.reduce((sum, i) => sum + spinCharm(fresh(), i)!.value, 0)).toBe(
-    475000,
-  );
+it('maps all 1000 outcomes and expected currency per turn exactly', () => {
+  for (const [table, expected] of [
+    [boosted, 2012],
+    [standard, 2032],
+    [unlimited, 427.5],
+  ] as const) {
+    const rolls = Array.from({ length: 1000 }, (_, i) => draw(table, i / 1000));
+    expect(table.map((_, i) => rolls.filter((n) => n === i).length)).toEqual(
+      table.map((p) => p.weight),
+    );
+    expect(rolls.reduce((n, i) => n + table[i].value, 0) / 1000).toBe(expected);
+  }
+});
+it('keeps the boost on the first six paid turns, never on free spins', () => {
+  const g = fresh(),
+    p = g.players[12];
+  for (let i = 0; i < 3; i++) spin(g, 12, 0, 7);
+  expect(p.bonus[0]).toBe(5);
+  expect(odds(p, 0)).toBe(standard);
+  for (let i = 0; i < 5; i++) spin(g, 12, 0, 8);
+  expect(p.symbols).toBe(8);
+  expect(p.used).toBe(3);
+  expect(p.balance).toBe(112500);
+  for (let i = 0; i < 3; i++) {
+    expect(odds(p, 0)).toBe(boosted);
+    spin(g, 12, 0, 2);
+  }
+  expect(odds(p, 0)).toBe(standard);
+  advance(g);
+  expect(p.used).toBe(0);
+  expect(p.symbols).toBe(8);
+  expect(odds(p, 0)).toBe(boosted);
+});
+it('allows recursive free spins after exhaustion, separates modes and carries progress', () => {
+  const g = fresh(),
+    p = g.players[0];
+  for (let i = 0; i < 3; i++) spin(g, 0, 0, 2);
+  for (let i = 0; i < 6; i++) spin(g, 0, 0, 7);
+  expect(p.bonus).toEqual([7, 0]);
+  for (let i = 0; i < 2; i++) spin(g, 0, 1, 5);
+  expect(p.tickets).toEqual([0, 2]);
+  advance(g);
+  spin(g, 0, 1, 5);
+  expect(p.bonus).toEqual([7, 5]);
+  expect(p.symbols).toBe(3);
+  expect(g.previous[0].modes[0].free).toBe(3);
+});
+it('rejects turns beyond limits and protects balance and reserve', () => {
+  const g = fresh();
+  for (let i = 0; i < 6; i++) spin(g, 0, 0, 2);
+  expect(spin(g, 0, 0)).toBeNull();
+  for (let i = 0; i < 1000; i++) expect(spin(g, 0, 1, 1)?.cost).toBe(500);
+  g.players[0].balance = 499;
+  expect(spin(g, 0, 1)).toBeNull();
+  g.reserve = 0;
+  expect(spin(g, 1, 0)).toBeNull();
+});
+it('enforces the shared cap, all four brackets, no stock no debit, and no automatic restock', () => {
+  const g = fresh();
+  expect([0, 1, 2, 3].map((b) => inventory(g, b).length)).toEqual([4, 4, 1, 0]);
+  g.players[0].symbols = 22;
+  expect(redeem(g, 0, 3)).toBeNull();
+  expect(g.players[0].symbols).toBe(22);
+  restock(g, 3);
+  expect(redeem(g, 0, 3)?.title).toContain('DEMO');
+  expect(g.players[0].symbols).toBe(2);
+  for (let i = 1; i <= 3; i++) {
+    g.players[i].symbols = i * 5;
+    expect(redeem(g, i, i - 1)).toBeTruthy();
+  }
+  g.players[5].symbols = 7;
+  expect(redeem(g, 5, 0)).toBeNull();
+  expect(g.players[5].symbols).toBe(7);
+  advance(g);
+  expect(g.stock).toHaveLength(6);
+  redeem(g, 5, 0);
+  expect(g.players[5].symbols).toBe(2);
+});
+it('reconciles the community ledger across months', () => {
+  const g = fresh();
+  for (let i = 0; i < 3; i++) {
+    simulate(g);
+    expect(g.stats.redeemed).toBeLessThanOrEqual(4);
+    expect(g.players.reduce((a, p) => a + p.balance, g.reserve)).toBe(
+      40 * 120000 + startingReserve,
+    );
+    expect(g.stats.modes[0].paid).toBe(
+      g.players.reduce((a, p) => a + p.used, 0),
+    );
+    advance(g);
+  }
 });
