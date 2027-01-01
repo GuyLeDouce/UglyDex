@@ -55,7 +55,7 @@ export function Dashboard({
         from monthly issuance. Positive net means currency removed from player
         balances. NFT value is shown separately.
       </p>
-      {g.reserve < 50000 && (
+      {g.reserve < 100000 && (
         <p role="alert">
           Low reserve. A spin requires enough funds for its maximum payout.
         </p>
@@ -136,8 +136,8 @@ export function Dashboard({
         Advance to month {g.month + 1}
       </button>
       <p>
-        Advancing forfeits unused paid plays. It renews the First Six Boost and
-        shared cap. Symbols, free spins, inventory and balances carry over.
+        Advancing forfeits unused paid plays. It renews the First Three Boost
+        and shared cap. Symbols, free spins, inventory and balances carry over.
       </p>
       {g.previous.length > 0 && (
         <>
