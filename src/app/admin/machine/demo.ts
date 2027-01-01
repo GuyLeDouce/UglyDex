@@ -1,4 +1,4 @@
-// V4 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
+// V4.1 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
 // Nothing here is a wallet, a reservation, or a claim against live inventory.
 export const tiers = ['1–5', '6–15', '16–30', '31–50', '51–100', '101+'];
 export const levels = ['Common', 'Uncommon', 'Rare', 'Legendary'];
@@ -14,7 +14,8 @@ const prices = [
   60300, 62300, 75800, 97100, 114900, 137600, 159600, 177700, 212800,
 ];
 export const money = (n: number) => n.toLocaleString('en-US') + ' $CHARM';
-export const fees = [2500, 500];
+export const fees = [5000, 500];
+export const boostLength = 3;
 export type Mode = 0 | 1;
 export const names = ['Collector', '$CHARM only'];
 export const cap = 4;
@@ -26,16 +27,31 @@ const cash = (value: number, weight: number, level: number) => ({
   kind: 'cash' as const,
 });
 const ticket = { value: 0, weight: 60, level: 1, kind: 'free' as const };
+// Keep the previous expected monthly symbols and cash with half the paid turns.
+// Boost: 7% + 3 × 1% = 0.10 symbols. Standard: 1.4% + 3 × 0.2% = 0.02.
 const collector = (boost: boolean) => [
-  cash(500, boost ? 149 : 189, 0),
-  cash(1000, 300, 0),
-  cash(2500, 325, 1),
-  cash(5000, 90, 1),
-  cash(10000, 20, 2),
-  cash(25000, 5, 2),
-  cash(50000, 1, 3),
+  cash(1000, boost ? 89 : 177, 0),
+  cash(2000, boost ? 330 : 306, 0),
+  cash(5000, 325, 1),
+  cash(10000, 90, 1),
+  cash(20000, 20, 2),
+  cash(50000, 5, 2),
+  cash(100000, 1, 3),
   ticket,
-  { value: 0, weight: boost ? 50 : 10, level: 3, kind: 'squig' as const },
+  {
+    value: 0,
+    weight: boost ? 70 : 14,
+    level: 2,
+    kind: 'squig' as const,
+    count: 1,
+  },
+  {
+    value: 0,
+    weight: boost ? 10 : 2,
+    level: 3,
+    kind: 'squig' as const,
+    count: 3,
+  },
 ];
 export const boosted = collector(true),
   standard = collector(false);
@@ -53,7 +69,9 @@ export const label = (p: Prize) =>
     ? money(p.value)
     : p.kind === 'free'
       ? 'FREE symbol'
-      : 'SQUIG symbol';
+      : p.count === 1
+        ? '1 SQUIG symbol'
+        : p.count + ' SQUIG symbols';
 export function draw(table: Prize[], random = Math.random()) {
   let roll = Math.floor(random * 1000);
   return table.findIndex((p) => (roll -= p.weight) < 0);
@@ -79,6 +97,7 @@ export type Result = {
   detail: string;
   level: number;
   token?: number;
+  symbolCount?: number;
   kind: Prize['kind'] | 'redeem';
   mode: Mode;
   cost: number;
@@ -89,7 +108,7 @@ export type Result = {
 export function fresh() {
   const players = [12, 8, 7, 3, 6, 4].flatMap((n, i) =>
     Array.from({ length: n }, () => ({
-      limit: 6 * (i + 1),
+      limit: boostLength * (i + 1),
       used: 0,
       balance: 120000,
       symbols: 3,
@@ -115,14 +134,19 @@ export function fresh() {
 export type Game = ReturnType<typeof fresh>;
 export type Player = Game['players'][number];
 export function odds(p: Player, mode: Mode) {
-  return mode ? unlimited : p.bonus[0] || p.used >= 6 ? standard : boosted;
+  return mode
+    ? unlimited
+    : p.bonus[0] || p.used >= boostLength
+      ? standard
+      : boosted;
 }
 export function block(g: Game, id: number, mode: Mode) {
   const p = g.players[id],
     cost = p.bonus[mode] ? 0 : fees[mode];
   if (!mode && cost && p.used >= p.limit) return 'Monthly plays used';
   if (p.balance < cost) return 'Low demo balance';
-  if (g.reserve + cost < (mode ? 8000 : 50000)) return 'Reserve too low';
+  if (g.reserve + cost < Math.max(...odds(p, mode).map((prize) => prize.value)))
+    return 'Reserve too low';
   return '';
 }
 function record(
@@ -169,12 +193,13 @@ export function spin(g: Game, id: number, mode: Mode, forced = -1) {
       detail = '+5 free spins · ' + names[mode];
     } else detail = p.tickets[mode] + ' / 3 collected · ' + names[mode];
   } else if (prize.kind === 'squig') {
-    p.symbols++;
-    s.squigs++;
+    p.symbols += prize.count;
+    s.squigs += prize.count;
     detail = p.symbols + ' SQUIG symbols collected';
   }
   return record(g, id, {
     title: label(prize),
+    symbolCount: prize.kind === 'squig' ? prize.count : undefined,
     detail,
     level: prize.level,
     cost,
@@ -241,4 +266,14 @@ export function simulate(g: Game) {
       if (!redeem(g, id, b)) break;
     }
   }
+}
+
+// Keep previously earned symbols, inventory, free spins and history in the
+// same tab. Round a partial pair up to avoid increasing the spend ceiling.
+export function migrateV4(g: Game) {
+  for (const p of g.players) {
+    p.limit /= 2;
+    p.used = Math.ceil(p.used / 2);
+  }
+  return g;
 }

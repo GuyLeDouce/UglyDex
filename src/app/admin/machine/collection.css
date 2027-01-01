@@ -194,3 +194,45 @@ button .v4dots .lit {
 .mmx .v4dash .v4action {
   flex-shrink: 0;
 }
+.mxtriple {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 24px auto 28px;
+  width: 100%;
+}
+.mxtriple .v4medal {
+  width: min(26vw, 125px);
+  margin: 0 -1.5%;
+  font-size: clamp(16px, 4.7vw, 30px);
+}
+.mxtriple .v4medal:nth-child(2) {
+  position: relative;
+  z-index: 1;
+  scale: 1.18;
+  translate: 0 -12%;
+  box-shadow:
+    0 0 20px #fffbce,
+    0 0 46px var(--tone);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mxtriple .v4medal {
+    animation: mxtriplepop 0.48s 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.32) both;
+  }
+  .mxtriple .v4medal:nth-child(2) {
+    animation-delay: 0.67s;
+  }
+  .mxtriple .v4medal:nth-child(3) {
+    animation-delay: 0.89s;
+  }
+  @keyframes mxtriplepop {
+    from {
+      opacity: 0;
+      transform: translateY(-35%) rotateY(-200deg) scale(0.25);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

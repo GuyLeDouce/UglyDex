@@ -14,6 +14,8 @@ import {
   odds,
   block,
   boosted,
+  boostLength,
+  migrateV4,
   standard,
   inventory,
   brackets,
@@ -28,7 +30,7 @@ import {
 import './machine.css';
 import './collection.css';
 const colors = ['#d5d7ed', '#45f48d', '#42baff', '#ffc73a'];
-const key = 'uglydex:machine:v4:demo:1';
+const key = 'uglydex:machine:v4:demo:2';
 const panels = [
   'Prizes & odds',
   'History',
@@ -68,14 +70,16 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   useEffect(() => {
     const task = window.setTimeout(() => {
       try {
-        const data = sessionStorage.getItem(key);
+        const current = sessionStorage.getItem(key);
+        const data =
+          current ?? sessionStorage.getItem('uglydex:machine:v4:demo:1');
         if (data) {
           const state = JSON.parse(data);
           if (
             state.game?.players?.[state.id] &&
             state.game.players.length === 40
           ) {
-            update(state.game);
+            update(current ? state.game : migrateV4(state.game));
             choose(state.id);
             setCharm(state.charm);
           }
@@ -200,7 +204,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
         </div>
         <div className="mxintro">
           <div className="mxlock">
-            ◈　ADMIN PREVIEW　 /　 {charm ? '$CHARM ONLY' : 'V4 · COLLECTOR'}
+            ◈　ADMIN PREVIEW　 /　 {charm ? '$CHARM ONLY' : 'V4.1 · COLLECTOR'}
           </div>
           <h1>
             Malformed <span>Machine</span>
@@ -284,10 +288,12 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               : charm
                 ? 'No monthly cap · No SQUIG symbols'
                 : free
-                  ? 'Free spin · 1% SQUIG odds'
+                  ? 'Free spin · 1.6% SQUIG odds'
                   : table === boosted
-                    ? 'First Six Boost · ' + (6 - g.used) + ' left · 5% SQUIG'
-                    : 'Standard · 1% SQUIG'}
+                    ? 'First Three Boost · ' +
+                      (boostLength - g.used) +
+                      ' left · 8% SQUIG'
+                    : 'Standard · 1.6% SQUIG'}
           </div>
           <div className="mxlinks">
             {panels
@@ -390,7 +396,8 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               >
                 {game.players.map((p, i) => (
                   <option key={i} value={i}>
-                    #{i + 1} · {tiers[p.limit / 6 - 1]} Squigs · {p.limit} spins
+                    #{i + 1} · {tiers[p.limit / boostLength - 1]} Squigs ·{' '}
+                    {p.limit} spins
                   </option>
                 ))}
               </select>
@@ -457,7 +464,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             <p>
               {charm
                 ? 'No monthly cap or SQUIG awards.'
-                : 'First six paid Collector spins each month get boosted odds. Free spins use standard odds and do not consume the boost.'}
+                : 'First three paid Collector spins each month get boosted odds. Rare symbol capsules award one, Legendary symbol capsules award three. Free spins use standard odds and do not consume the boost.'}
             </p>
             {!charm && (
               <div className="mxline">
@@ -517,15 +524,17 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                   '!'
                 : result.token
                   ? 'Holy fkn Ugly!'
-                  : result.kind === 'free'
-                    ? 'Free symbol!'
-                    : result.level === 3
-                      ? 'Machine overload!'
-                      : result.level === 2
-                        ? 'Portal breach!'
-                        : result.detail.startsWith('Net -')
-                          ? 'Ouch.'
-                          : 'Crank complete!'}
+                  : result.symbolCount === 3
+                    ? 'Triple trouble!'
+                    : result.kind === 'free'
+                      ? 'Free symbol!'
+                      : result.level === 3
+                        ? 'Machine overload!'
+                        : result.level === 2
+                          ? 'Portal breach!'
+                          : result.detail.startsWith('Net -')
+                            ? 'Ouch.'
+                            : 'Crank complete!'}
             </h2>
             {phase === 'drop' ? (
               <button
@@ -568,14 +577,27 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                     }}
                   />
                 )}
-                {result.kind !== 'redeem' && (
-                  <div aria-hidden="true" className={'v4medal ' + result.kind}>
-                    {result.kind === 'free'
-                      ? '★'
-                      : result.kind === 'cash'
-                        ? '$'
-                        : '◉◉◉'}
+                {result.symbolCount === 3 ? (
+                  <div className="mxtriple" aria-hidden="true">
+                    {[0, 1, 2].map((i) => (
+                      <span key={i} className="v4medal squig">
+                        ◉◉◉
+                      </span>
+                    ))}
                   </div>
+                ) : (
+                  result.kind !== 'redeem' && (
+                    <div
+                      aria-hidden="true"
+                      className={'v4medal ' + result.kind}
+                    >
+                      {result.kind === 'free'
+                        ? '★'
+                        : result.kind === 'cash'
+                          ? '$'
+                          : '◉◉◉'}
+                    </div>
+                  )
                 )}
                 <strong>{result.title}</strong>
                 <p>{result.detail}</p>
