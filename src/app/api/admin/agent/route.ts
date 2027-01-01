@@ -369,19 +369,25 @@ async function run(req: Request) {
       trial: (
         (await db().$queryRaw`
 WITH trial AS (
- SELECT starts,status,watch,note,attempts,deliveries, extract(epoch FROM ("releasedAt"-starts))*1000 AS ms
+ SELECT starts,status,watch,note,attempts,deliveries,timing,plan, extract(epoch FROM ("releasedAt"-starts))*1000 AS ms
  FROM "AgentJob" WHERE address=${address} AND actor=${actor}
- AND plan->>'codeHash'=${benchmarkHash} AND timing->>'version' IN ('7.2','7.2.1','8')
+ AND plan->>'codeHash'=${benchmarkHash} AND timing->>'version'='8.1'
  AND strategy='Ugly Rush' AND status NOT IN ('armed','broadcasting','pending','cancelled')
  ), safety AS (SELECT * FROM trial ORDER BY starts DESC LIMIT 20),
- speed AS (SELECT ms FROM trial WHERE ms IS NOT NULL ORDER BY starts DESC LIMIT 20)
+ speed AS (SELECT ms FROM safety WHERE ms IS NOT NULL)
  SELECT count(*)::int AS count,
  (count(*) FILTER (WHERE attempts=0 AND ms IS NULL AND status IN ('blocked','expired')))::int AS prevented,
  (count(*) FILTER (WHERE note LIKE 'Earlier order did not submit%'))::int AS dependent,
  (SELECT count(*)::int FROM speed) AS samples,
+ (SELECT round(avg(ms),1) FROM speed)::float8 AS mean,
+ (count(*) FILTER (WHERE ms IS NOT NULL AND timing->>'usedFallback'='true'))::int AS fallbacks,
+ coalesce(sum((plan->>'quantity')::int) FILTER (WHERE status='minted'),0)::int AS tokens,
+ (count(*) FILTER (WHERE attempts>1))::int AS retries,
+ (avg((timing->'race'->>'inclusion')::float8) FILTER (WHERE status='minted')) AS inclusion,
+ (count(timing->'race'->>'inclusion') FILTER (WHERE status='minted'))::int AS measured,
  (count(*) FILTER (WHERE status='minted'))::int AS confirmed,
  (count(*) FILTER (WHERE watch LIKE 'Simulation passed%'))::int AS preflight,
- (SELECT count(*)::int FROM speed WHERE ms>=100) AS outliers,
+ (SELECT count(*)::int FROM speed WHERE ms>=75) AS outliers,
  (count(*) FILTER (WHERE deliveries @> '[{"event":"armed","status":"delivered"},{"event":"minted","status":"delivered"}]'::jsonb))::int AS notified,
  (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY ms) FROM speed)::float8 AS median,
  (SELECT percentile_disc(0.95) WITHIN GROUP (ORDER BY ms) FROM speed)::int AS p95 FROM safety
@@ -599,7 +605,7 @@ SELECT count(*)::int AS count,count(ms)::int AS samples,
         nextCheck: new Date(starts.getTime() - 5000),
         status: 'armed',
         note: 'Waiting for the signed window',
-        timing: { version: '8' },
+        timing: { version: '8.1' },
         sealed: seal(input.raw as Hex, binding(plan)) + extra,
         txHash,
       },

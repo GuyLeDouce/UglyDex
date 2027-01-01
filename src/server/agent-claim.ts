@@ -19,7 +19,13 @@ export async function claimDispatch(
   )
     return null;
   const now = new Date();
-  const [row] = await db().$queryRaw<AgentJob[]>`
+  // The versioned job is already in memory. Avoid returning encrypted
+  // transactions, proofs, history and telemetry over the dispatch connection.
+  type Delta = Pick<
+    AgentJob,
+    'updatedAt' | 'attempts' | 'txHash' | 'nextCheck' | 'status' | 'note'
+  >;
+  const [row] = await db().$queryRaw<Delta[]>`
  WITH owner AS MATERIALIZED (
  SELECT address FROM "AgentProfile"
  WHERE address=${j.address} AND enabled AND actor=${j.actor} AND ceiling=${ceiling}
@@ -44,6 +50,12 @@ export async function claimDispatch(
  AND job."updatedAt"=${j.updatedAt}::timestamp AND job.attempts=${j.attempts}
  AND job."txHash"=${j.txHash} AND job.sealed IS NOT NULL
  AND job.starts=${j.starts}::timestamp AND job.starts<=${now}::timestamp AND job.expires>${now}::timestamp
- RETURNING job.*`;
-  return row && row.attempts === j.attempts + 1 ? row : null;
+ RETURNING job."updatedAt",job.attempts,job."txHash",job."nextCheck",job.status,job.note`;
+  if (!row || row.attempts !== j.attempts + 1) return null;
+  return {
+    ...j,
+    ...row,
+    plan: chosen?.plan ?? j.plan,
+    sealed: chosen?.sealed ?? j.sealed?.split('.', 1)[0] ?? null,
+  };
 }
