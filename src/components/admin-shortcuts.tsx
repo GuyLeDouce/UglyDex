@@ -32,6 +32,7 @@ export function AdminShortcuts({
         : []),
     ],
     'Private previews': [
+      ['/admin/machine', 'Malformed Machine'],
       ['/admin/headquarters', 'Headquarters'],
       ['/admin/headquarters?view=first', 'One Squig · new collector'],
       ...(city ? [['/admin/city/arrival', 'Visitor landing']] : []),
