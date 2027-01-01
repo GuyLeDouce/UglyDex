@@ -1,5 +1,12 @@
 import { expect, it, vi } from 'vitest';
-import { draw, prizes, spin, fresh } from '@/app/admin/machine/demo';
+import {
+  draw,
+  prizes,
+  spin,
+  fresh,
+  charmPrizes,
+  spinCharm,
+} from '@/app/admin/machine/demo';
 it('maps every Model B roll exactly once', () => {
   const rolls = Array.from({ length: 1000 }, (_, i) => draw(i / 1000));
   expect(prizes.map((_, i) => rolls.filter((r) => r === i).length)).toEqual([
@@ -35,4 +42,29 @@ it('rejects a missing admin before loading art', async () => {
   }));
   const { default: Preview } = await import('@/app/admin/machine/page');
   await expect(Preview()).rejects.toThrow('not found');
+});
+it('keeps monthly stock, pending respins and limits intact across unlimited 500 turns', () => {
+  const start = spin(fresh(1), 2)!.next;
+  let g = start;
+  for (let n = 0; n < 1000; n++) {
+    const result = spinCharm(g, 1)!;
+    expect(result.cost).toBe(500);
+    expect(result.token).toBeUndefined();
+    g = result.next;
+  }
+  expect(g).toEqual(start);
+  expect(spin(g, 6)!.cost).toBe(0);
+  expect(spinCharm({ ...g, balance: 499 }, 4)).toBeNull();
+  expect(spinCharm({ ...g, balance: 500 }, 0)!.next.balance).toBe(100);
+});
+it('resolves only currency at the displayed odds', () => {
+  const rolls = Array.from({ length: 1000 }, (_, i) =>
+    draw(i / 1000, charmPrizes),
+  );
+  expect(
+    charmPrizes.map((_, i) => rolls.filter((r) => r === i).length),
+  ).toEqual([450, 300, 200, 45, 5]);
+  expect(rolls.reduce((sum, i) => sum + spinCharm(fresh(), i)!.value, 0)).toBe(
+    475000,
+  );
 });

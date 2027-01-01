@@ -2,7 +2,10 @@ import type { NextConfig } from 'next';
 const config: NextConfig = {
   poweredByHeader: false,
   outputFileTracingIncludes: {
-    '/admin/machine': ['./assets/private/machine/*.webp'],
+    '/admin/machine': [
+      './assets/private/machine/*.webp',
+      './assets/private/machine/*.mp3',
+    ],
     '/admin/ugly-city': ['./assets/private/city.enc'],
     '/api/arcade/music/*': ['./assets/arcade/music/*.enc'],
     '/api/share': ['./assets/fonts/*.ttf'],

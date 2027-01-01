@@ -34,9 +34,9 @@ export function label(i: number, g: Game) {
     ? 'Squig under ' + (level === 2 ? '100K' : '200K')
     : money(prizes[i - 1].amount) + ' (pool empty)';
 }
-export function draw(random = Math.random()) {
+export function draw(random = Math.random(), table = prizes) {
   let roll = Math.floor(random * 1000);
-  return prizes.findIndex((p) => (roll -= p.weight) < 0);
+  return table.findIndex((p) => (roll -= p.weight) < 0);
 }
 export function spin(g: Game, index: number, random = Math.random()) {
   if (!g.free && (!g.left || g.balance < fee)) return null;
@@ -60,5 +60,28 @@ export function spin(g: Game, index: number, random = Math.random()) {
     cost,
     value,
     title: token ? 'Squig #' + token : label(index, g),
+  };
+}
+
+// Unlimited means no monthly cap. The monthly free spin and NFT stock
+// belong to Model B and must survive a switch to this table.
+export const charmFee = 500;
+export const charmPrizes = [
+  { level: 0, weight: 450, amount: 100 },
+  { level: 0, weight: 300, amount: 500 },
+  { level: 1, weight: 200, amount: 750 },
+  { level: 2, weight: 45, amount: 2000 },
+  { level: 3, weight: 5, amount: 8000 },
+];
+export function spinCharm(g: Game, index: number): ReturnType<typeof spin> {
+  if (g.balance < charmFee) return null;
+  const { level, amount } = charmPrizes[index];
+  return {
+    next: { ...g, balance: g.balance - charmFee + amount },
+    level,
+    token: undefined,
+    cost: charmFee,
+    value: amount,
+    title: money(amount),
   };
 }
