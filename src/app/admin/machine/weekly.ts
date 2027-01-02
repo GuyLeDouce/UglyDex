@@ -1,6 +1,7 @@
 import type { Player, Result } from './demo';
 
 export type WeekScore = {
+  includesCharmOnly?: boolean;
   shared?: boolean;
   week: number;
   paid: number;
@@ -15,7 +16,7 @@ export type WeekScore = {
 
 function add(score: WeekScore, row: Result) {
   const b = row.bundle;
-  if (!b || row.mode !== 0 || row.week !== score.week) return;
+  if (!b || row.week !== score.week) return;
   if (row.cost) score.paid++;
   else score.free++;
   score.won += b.value;
@@ -28,8 +29,22 @@ function add(score: WeekScore, row: Result) {
 // V4.11 tabs have no counter. Seed once from receipts before the next
 // history eviction. Never describe a truncated legacy ledger as a full week.
 export function scoreFor(p: Player, week: number): WeekScore {
-  if (p.score?.week === week) return p.score;
+  const previous = p.score?.week === week ? p.score : undefined;
+  if (previous?.includesCharmOnly) return previous;
+  const truncated = p.history.length >= 100 && p.history.at(-1)?.week === week;
+  // Existing Collector totals may outlive the receipts. Only backfill
+  // $CHARM ONLY on these tabs and preserve the share reward flag.
+  if (previous) {
+    const combined = {
+      ...previous,
+      includesCharmOnly: true,
+      partial: previous.partial || truncated,
+    };
+    for (const row of p.history) if (row.mode === 1) add(combined, row);
+    return combined;
+  }
   const score = {
+    includesCharmOnly: true,
     week,
     paid: 0,
     free: 0,
@@ -38,7 +53,7 @@ export function scoreFor(p: Player, week: number): WeekScore {
     symbols: 0,
     stars: 0,
     unlocked: 0,
-    partial: p.history.length >= 100 && p.history.at(-1)?.week === week,
+    partial: truncated,
   };
   for (const row of p.history) add(score, row);
   return score;
@@ -66,7 +81,7 @@ export function shareText(s: WeekScore) {
     'Week ' +
       s.week +
       ' • ' +
-      (s.partial ? 'Recorded spins' : 'Collector') +
+      (s.partial ? 'Recorded spins' : 'All modes') +
       ' • Simulated',
     n(s.won) + ' $CHARM won (' + n(s.won - s.spent) + ' net)',
     n(s.symbols) +
