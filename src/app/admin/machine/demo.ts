@@ -1,4 +1,4 @@
-// V4.7 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
+// V4.8 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
 // Nothing here is a wallet, a reservation, or a claim against live inventory.
 export const tiers = ['1–5', '6–15', '16–30', '31–50', '51–100', '101+'];
 export const levels = ['Common', 'Uncommon', 'Rare', 'Legendary'];
@@ -27,7 +27,7 @@ export function setCap(g: Game, n: number) {
 }
 export const startingReserve = 5000000;
 import {
-  monthlyGift,
+  weeklyGift,
   freeCollector,
   collector,
   draw,
@@ -82,7 +82,7 @@ const stats = () => ({
   packages: packages.map(() => 0),
   wins: 0,
 });
-const month = () => ({
+const week = () => ({
   modes: [stats(), stats()],
   active: [] as number[],
   redeemed: 0,
@@ -91,7 +91,7 @@ const month = () => ({
   income: 0,
   payouts: 0,
   converted: 0,
-  monthly: 0,
+  weekly: 0,
   guarantees: 0,
   cosmetics: 0,
   exchanges: [0, 0, 0, 0],
@@ -108,12 +108,13 @@ export type Result = {
   kind: Prize['kind'] | 'redeem' | 'exchange' | 'award' | 'style';
   mode: Mode;
   cost: number;
-  month: number;
+  week?: number;
+  month?: number; // Pre-weekly history only.
   balance: number;
   forced: boolean;
 };
 const perks = () => ({
-  monthlyFree: true,
+  weeklyFree: true,
   dry: 0,
   hit: false,
   turns: 0,
@@ -148,7 +149,7 @@ export function styleMachine(g: Game, id: number, style: number) {
 export function fresh() {
   const players = [12, 8, 7, 3, 6, 4].flatMap((n, i) =>
     Array.from({ length: n }, () => ({
-      limit: boostLength * (i + 1),
+      limit: i + 1,
       used: 0,
       ...perks(),
       balance: 120000,
@@ -166,9 +167,9 @@ export function fresh() {
     players,
     reserve: startingReserve,
     cap: defaultCap,
-    month: 1,
-    stats: month(),
-    previous: [] as ReturnType<typeof month>[],
+    week: 1,
+    stats: week(),
+    previous: [] as ReturnType<typeof week>[],
     stock: pool.map((token, i) => ({
       token,
       price: prices[i],
@@ -182,8 +183,8 @@ export type Player = Game['players'][number];
 export function odds(p: Player, mode: Mode, t: Upgrade = classic) {
   return mode
     ? unlimited
-    : p.monthlyFree
-      ? monthlyGift
+    : p.weeklyFree
+      ? weeklyGift
       : p.bonus[0]
         ? freeCollector
         : p.used >= boostLength
@@ -191,7 +192,7 @@ export function odds(p: Player, mode: Mode, t: Upgrade = classic) {
           : offers[t].boosted;
 }
 export function price(p: Player, mode: Mode, t: Upgrade) {
-  return (mode === 0 && p.monthlyFree) || p.bonus[mode]
+  return (mode === 0 && p.weeklyFree) || p.bonus[mode]
     ? 0
     : mode
       ? fees[1]
@@ -200,9 +201,9 @@ export function price(p: Player, mode: Mode, t: Upgrade) {
 export function block(g: Game, id: number, mode: Mode, t: Upgrade = classic) {
   const p = g.players[id],
     cost = price(p, mode, t);
-  if (!mode && cost && p.used >= p.limit) return 'Monthly plays used';
+  if (!mode && cost && p.used >= p.limit) return 'Weekly plays used';
   if (!mode && cost && t === 3 && p.extremeUsed)
-    return 'Extreme used this month';
+    return 'Extreme used this week';
   if (p.balance < cost) return 'Low demo balance';
   if (
     g.reserve + cost <
@@ -211,14 +212,10 @@ export function block(g: Game, id: number, mode: Mode, t: Upgrade = classic) {
     return 'Reserve too low';
   return '';
 }
-function record(
-  g: Game,
-  id: number,
-  result: Omit<Result, 'balance' | 'month'>,
-) {
+function record(g: Game, id: number, result: Omit<Result, 'balance' | 'week'>) {
   const p = g.players[id];
   if (!g.stats.active.includes(id)) g.stats.active.push(id);
-  const row = { ...result, month: g.month, balance: p.balance };
+  const row = { ...result, week: g.week, balance: p.balance };
   p.history.unshift(row);
   p.history.length = Math.min(100, p.history.length);
   return row;
@@ -238,7 +235,7 @@ export function spin(
   const prize = table[forced < 0 ? draw(table) : forced];
   if (!prize) return null;
   const cost = price(p, mode, t);
-  const monthly = mode === 0 && p.monthlyFree;
+  const weekly = mode === 0 && p.weeklyFree;
   const first = p.firstHit && !prize.guaranteed;
   const count = prize.count + Number(first && prize.count === 1);
   if (cost) {
@@ -250,9 +247,9 @@ export function spin(
       if (prize.value > cost) s.wins++;
     }
   } else {
-    if (monthly) {
-      p.monthlyFree = false;
-      g.stats.monthly++;
+    if (weekly) {
+      p.weeklyFree = false;
+      g.stats.weekly++;
     } else p.bonus[mode]--;
     s.free++;
   }
@@ -280,7 +277,7 @@ export function spin(
     s.squigs += count;
   }
   const detail = [
-    monthly && 'Monthly free spin',
+    weekly && 'Weekly free spin',
     spins && '+' + spins + ' free spins',
     'Net ' + money(prize.value - cost),
   ]
@@ -353,10 +350,10 @@ export function restock(g: Game, b: number) {
   });
 }
 export function advance(g: Game) {
-  // Close the old month before rolling over. Participation means at least
-  // one Collector turn. The monthly free turn is always used first.
+  // Close the old week before rolling over. Participation means at least
+  // one Collector turn. The weekly free turn is always used first.
   g.players.forEach((p, id) => {
-    p.dry = p.monthlyFree || p.hit ? 0 : p.dry + 1;
+    p.dry = p.weeklyFree || p.hit ? 0 : p.dry + 1;
     if (p.dry === 3) {
       p.symbols++;
       p.dry = 0;
@@ -369,15 +366,15 @@ export function advance(g: Game) {
         cost: 0,
         forced: false,
         title: '+1 SQUIG',
-        detail: 'Three active months without a SQUIG drop',
+        detail: 'Three active weeks without a SQUIG drop',
       });
     }
-    p.monthlyFree = true;
+    p.weeklyFree = true;
     p.hit = false;
   });
-  g.previous = [g.stats, ...g.previous.slice(0, 11)];
-  g.month++;
-  g.stats = month();
+  g.previous = [g.stats, ...g.previous.slice(0, 51)];
+  g.week++;
+  g.stats = week();
   for (const p of g.players) {
     p.used = 0;
     p.extremeUsed = false;
@@ -478,7 +475,7 @@ export function simulate(g: Game, t: Upgrade | 'mixed' = classic) {
   for (const id of ids) {
     const p = g.players[id];
     if (p.request >= 0) continue;
-    // Stable community preferences across months, independent of tier order.
+    // Stable community preferences across weeks, independent of tier order.
     const goal = (id * 17 + 11) % 40;
     if (t === 'mixed' && goal < 10) {
       const rate = goal < 2 ? 0 : goal < 6 ? 1 : goal < 8 ? 2 : 3;
@@ -517,7 +514,9 @@ export function migrateV43(g: Game) {
     p.request = -1;
     p.redemptions = p.history.filter((r) => r.kind === 'redeem').length;
     p.extremeUsed = p.history.some(
-      (r) => r.month === g.month && r.upgrade === 3,
+      (r) =>
+        (r.week ?? r.month) ===
+          (g.week ?? (g as Game & { month?: number }).month) && r.upgrade === 3,
     );
   }
   for (const m of [g.stats, ...g.previous]) {
@@ -574,9 +573,10 @@ export function migrateV42(g: Game) {
 export function creditIncome(g: Game) {
   if (g.stats.income) return;
   for (const p of g.players) {
-    const amount = [1142, 4866, 9878, 20191, 32817, 111922][
-      p.limit / boostLength - 1
+    const monthlyEstimate = [1142, 4866, 9878, 20191, 32817, 111922][
+      p.limit - 1
     ];
+    const amount = Math.round((monthlyEstimate * 7) / 30);
     p.balance += amount;
     g.stats.income += amount;
   }
@@ -618,13 +618,37 @@ export function migrateV46(g: Game) {
   g.cap = defaultCap;
   g.reserve += startingReserve - 1000000;
   for (const m of [g.stats, ...g.previous])
-    Object.assign(m, { monthly: 0, guarantees: 0, cosmetics: 0 });
+    Object.assign(m, { weekly: 0, guarantees: 0, cosmetics: 0 });
   for (const p of g.players)
     Object.assign(p, perks(), {
-      hit: p.history.some((r) => r.month === g.month && !!r.symbolCount),
+      hit: p.history.some(
+        (r) =>
+          (r.week ?? r.month) ===
+            (g.week ?? (g as Game & { month?: number }).month) &&
+          !!r.symbolCount,
+      ),
       turns: p.history.filter((r) => r.bundle).length,
       legend: p.history.some((r) => r.bundle && r.level === 3),
       jackpot: p.history.some((r) => r.bundle?.jackpot),
     });
+  return g;
+}
+
+// Start a fresh weekly accounting period without reissuing past prizes.
+// Keep balances, banked turns, tickets, inventory, requests and history.
+export function migrateV47(g: Game) {
+  g.week = 1;
+  g.stats = week();
+  g.previous = [];
+  delete (g as Game & { month?: number }).month;
+  g.players.forEach((p) => {
+    p.limit = p.limit / 3;
+    p.used = 0;
+    p.extremeUsed = false;
+    p.weeklyFree = true;
+    p.hit = false;
+    p.dry = 0;
+    delete (p as Player & { monthlyFree?: boolean }).monthlyFree;
+  });
   return g;
 }

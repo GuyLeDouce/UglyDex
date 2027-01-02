@@ -152,8 +152,8 @@ export const freeCollector = pools.flatMap((rows, level) =>
     ),
   ),
 );
-// A monthly turn cannot generate another monthly turn.
-export const monthlyGift = freeCollector.map((p, i) => ({
+// A weekly turn cannot generate another weekly turn.
+export const weeklyGift = freeCollector.map((p, i) => ({
   ...p,
   weight: p.level === 0 ? 945 * [360, 200, 40, 220, 150, 30][i] : p.weight,
   value: Math.max(100, p.value),

@@ -50,13 +50,17 @@ export function Dashboard({
   return (
     <div className="v4dash">
       <p>
-        Month {g.month} · Simulated community · Includes {c.forced + u.forced}{' '}
+        Week {g.week} · Simulated community · Includes {c.forced + u.forced}{' '}
         forced turns
+      </p>
+      <p>
+        Up to {cap * 52} Squigs over 52 weeks at this cap, subject to stock and
+        demand. Each profile gets one free turn plus 1–6 paid turns by tier.
       </p>
       <div className="vmeters">
         {(
           [
-            ['Monthly Squigs', m.redeemed, cap],
+            ['Weekly Squigs', m.redeemed, cap],
             ['Paid turns', c.paid, g.players.reduce((n, p) => n + p.limit, 0)],
             ['Potential exchanges / reserve', due, g.reserve],
           ] as const
@@ -87,7 +91,7 @@ export function Dashboard({
             g.players.filter((p) => p.extremeUsed).length + ' / 40',
           ],
           [
-            'Unique winners · all months',
+            'Unique winners · all weeks',
             g.players.filter((p) => p.redemptions > 0).length,
           ],
           ['Converted to $CHARM', m.converted],
@@ -97,11 +101,11 @@ export function Dashboard({
           ['SQUIG symbols issued', c.squigs],
           ['Spent on Squigs', m.spent],
           ['Symbols held', total],
-          ['Monthly free turns used', m.monthly],
-          ['Streak awards last month', g.previous[0]?.guarantees ?? 0],
+          ['Weekly free turns used', m.weekly],
+          ['Streak awards last week', g.previous[0]?.guarantees ?? 0],
           [
             'Streak awards pending',
-            g.players.filter((p) => p.dry === 2 && !p.monthlyFree && !p.hit)
+            g.players.filter((p) => p.dry === 2 && !p.weeklyFree && !p.hit)
               .length,
           ],
           ['Cabinet symbols spent', m.cosmetics],
@@ -155,7 +159,7 @@ export function Dashboard({
         Process queue · {queued.length}
       </button>
       <div className="v4grid">
-        <b>Month {g.month}</b>
+        <b>Week {g.week}</b>
         <b>Collector</b>
         <b>$CHARM only</b>
         {(['paid', 'free', 'tickets', 'inflow', 'outflow'] as const).map(
@@ -315,17 +319,17 @@ export function Dashboard({
       )}
       <p>
         Uses remaining affordable Collector turns and free spins, then processes
-        requests. Reset with monthly income only in Admin controls to test
-        without the 120K opening balance. Optional income uses rounded 30-day
-        tier averages at 0.025 per UglyPoint daily, with private scores
-        estimated.
+        requests. Reset with weekly income only in Admin controls to test
+        without the 120K opening balance. Weekly income is 7/30 of the estimated
+        30-day tier average, rounded to the nearest $CHARM. Credit it once per
+        simulated week.
       </p>
       <button
         className="v4action"
         disabled={!!m.income}
         onClick={() => change(creditIncome)}
       >
-        {m.income ? 'Demo income credited' : '+ Credit monthly income'}
+        {m.income ? 'Demo income credited' : '+ Credit weekly income'}
       </button>
       <button
         className="v4action"
@@ -334,20 +338,20 @@ export function Dashboard({
         Run remaining Collector spins
       </button>
       <button className="v4action" onClick={() => change(advance)}>
-        Advance to month {g.month + 1}
+        Advance to week {g.week + 1}
       </button>
       <p>
         Advancing forfeits unused paid plays. It renews the First Three Boost
-        and monthly free turn. The selected cap, symbols, earned free spins,
+        and weekly free turn. The selected cap, symbols, earned free spins,
         inventory and balances carry over.
       </p>
       {g.previous.length > 0 && (
         <>
-          <h3>Previous months · Net $CHARM</h3>
+          <h3>Previous weeks · Net $CHARM</h3>
           {g.previous.map((s, i) => (
             <div key={i} className="mxline">
               <span>
-                Month {g.month - 1 - i} · {s.redeemed} Squigs · {fmt(s.payouts)}{' '}
+                Week {g.week - 1 - i} · {s.redeemed} Squigs · {fmt(s.payouts)}{' '}
                 exchanged
               </span>
               <b>

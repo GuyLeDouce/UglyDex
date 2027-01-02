@@ -42,7 +42,7 @@ export function Exchange({
         ? 'Reserve too low'
         : ''
       : !left
-        ? 'Monthly cap reached'
+        ? 'Weekly cap reached'
         : !item
           ? 'No stock'
           : ahead(game, id)
@@ -63,7 +63,7 @@ export function Exchange({
     <div className={'vault' + (cash ? ' gold' : '')}>
       <div className="vnav">
         <button onClick={exit}>← Machine</button>
-        <small>Admin demo · M{game.month}</small>
+        <small>Admin demo · W{game.week}</small>
         <span>{money(p.balance)}</span>
       </div>
       <div className="vbody">
@@ -117,7 +117,7 @@ export function Exchange({
           </div>
           <div className="vlimit">
             <span>
-              {left} of {cap} Squigs left this month
+              {left} of {cap} Squigs left this week
             </span>
             <div>
               {Array.from({ length: cap }, (_, i) => (
@@ -181,7 +181,7 @@ export function Exchange({
           </button>
           <p>
             {cash
-              ? 'Exchange any SQUIG symbols for simulated $CHARM. No monthly slot is used.'
+              ? 'Exchange any SQUIG symbols for simulated $CHARM. No weekly slot is used.'
               : 'Random draw within the selected $CHARM range. Fewer previous wins get priority.'}
           </p>
           {p.request >= 0 && (

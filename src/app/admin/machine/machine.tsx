@@ -34,6 +34,7 @@ import {
   migrateV43,
   migrateV45,
   migrateV46,
+  migrateV47,
   maxCap,
   setCap,
   redeem,
@@ -46,7 +47,9 @@ import './machine.css';
 import './collection.css';
 import './exchange.css';
 const colors = ['#d5d7ed', '#45f48d', '#42baff', '#ffc73a'];
-const key = 'uglydex:machine:v4:demo:7';
+const schema = 8;
+const demoKey = (version: number) => 'uglydex:machine:v4:demo:' + version;
+const key = demoKey(schema);
 const panels = [
   'Prizes & odds',
   'History',
@@ -76,12 +79,12 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   const [before, remember] = useState<Game['players'][number] | null>(null);
   const g = before ?? game.players[id],
     mode: Mode = charm ? 1 : 0;
-  const monthly = !charm && g.monthlyFree;
-  const tier = charm || monthly || g.bonus[mode] ? classic : upgrade;
+  const weekly = !charm && g.weeklyFree;
+  const tier = charm || weekly || g.bonus[mode] ? classic : upgrade;
   const table = odds(g, mode, tier),
     cost = charm ? fees[1] : costs[tier],
     info = summary(table, cost),
-    free = g.bonus[mode] + Number(monthly),
+    free = g.bonus[mode] + Number(weekly),
     result = game.players[id].history[0];
   const reason = before ? '' : block(game, id, mode, tier);
   const locked = !ready || phase !== 'ready' || !!reason;
@@ -93,21 +96,16 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   useEffect(() => {
     const task = window.setTimeout(() => {
       try {
-        const versions = [
-          key,
-          ...[6, 5, 4, 3, 2, 1].map((v) => 'uglydex:machine:v4:demo:' + v),
-        ];
-        const index = versions.findIndex(
-          (k) => sessionStorage.getItem(k) !== null,
-        );
-        const data = index < 0 ? null : sessionStorage.getItem(versions[index]);
+        let version = schema;
+        let data = sessionStorage.getItem(key);
+        while (data === null && version > 1)
+          data = sessionStorage.getItem(demoKey(--version));
         if (data) {
           const state = JSON.parse(data);
           if (
             state.game?.players?.[state.id] &&
             state.game.players.length === 40
           ) {
-            const version = 7 - index;
             const restored = state.game;
             if (version === 1) migrateV4(restored);
             if (version <= 2) upgradeLedger(restored);
@@ -115,6 +113,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             if (version <= 4) migrateV43(restored);
             if (version <= 5) migrateV45(restored);
             if (version <= 6) migrateV46(restored);
+            if (version <= 7) migrateV47(restored);
             update(restored);
             if (
               state.progress &&
@@ -170,7 +169,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   const next = game.players[id];
   const againLabel = block(game, id, mode, classic)
     ? ''
-    : next.bonus[mode] || (!mode && next.monthlyFree)
+    : next.bonus[mode] || (!mode && next.weeklyFree)
       ? 'Play free spin'
       : (mode ? 'Spin again' : 'Spin again · Classic') +
         ' · ' +
@@ -304,7 +303,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
           <div className="mxintro">
             <div className="mxlock">
               ◈　ADMIN PREVIEW　 /　{' '}
-              {charm ? '$CHARM ONLY' : 'V4.7 · COLLECTOR'}
+              {charm ? '$CHARM ONLY' : 'V4.8 · COLLECTOR'}
             </div>
             <h1>
               Malformed <span>Machine</span>
@@ -377,7 +376,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 </div>
                 {tier === 3 && (
                   <div className="mxexclusive">
-                    {info.rare}% Rare · {info.legendary}% Legendary · 1/month
+                    {info.rare}% Rare · {info.legendary}% Legendary · 1/week
                   </div>
                 )}
               </>
@@ -387,8 +386,8 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 {tier === 3
                   ? 'Extreme'
                   : free
-                    ? monthly
-                      ? 'Monthly gift'
+                    ? weekly
+                      ? 'Weekly gift'
                       : 'Free spin'
                     : g.used < boostLength
                       ? 'First Three Boost'
@@ -401,15 +400,15 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               <div className="v47track">
                 <span>
                   {g.hit
-                    ? 'SQUIG drop this month'
-                    : g.monthlyFree
-                      ? 'Play to count this month'
-                      : 'Month active'}
+                    ? 'SQUIG drop this week'
+                    : g.weeklyFree
+                      ? 'Play to count this week'
+                      : 'Week active'}
                 </span>
-                <span title="Consecutive completed months without a drop">
+                <span title="Consecutive completed weeks without a drop">
                   {g.dry === 2 && !g.hit
-                    ? 'If no drop, +1 at month end'
-                    : g.dry + ' / 3 dry months'}
+                    ? 'No drop? +1 at week’s end'
+                    : g.dry + ' / 3 dry weeks'}
                 </span>
               </div>
             )}
@@ -466,8 +465,8 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 ? 'Hold on…'
                 : reason ||
                   (free
-                    ? monthly
-                      ? 'Monthly spin · FREE'
+                    ? weekly
+                      ? 'Weekly spin · FREE'
                       : 'Free spin · ' + free + ' left'
                     : 'Turn crank · ' + money(cost))}
             </button>
@@ -475,7 +474,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               {forced >= 0
                 ? 'Next test · ' + label(table[forced], g.firstHit)
                 : charm
-                  ? 'No monthly cap · No SQUIG symbols'
+                  ? 'No weekly cap · No SQUIG symbols'
                   : tier === 3
                     ? 'Extreme Jackpot · ' + money(info.max)
                     : g.firstHit
@@ -496,7 +495,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               ))}
             </div>
             <p className="mxhint">
-              Demo {id + 1} · Month {game.month} ·{' '}
+              Demo {id + 1} · Week {game.week} ·{' '}
               {saved ? 'This tab only' : 'Storage unavailable · Refresh resets'}
             </p>
           </div>
@@ -548,8 +547,8 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               >
                 {game.players.map((p, i) => (
                   <option key={i} value={i}>
-                    #{i + 1} · {tiers[p.limit / boostLength - 1]} Squigs ·{' '}
-                    {p.limit} spins
+                    #{i + 1} · {tiers[p.limit - 1]} Squigs · {p.limit} paid{' '}
+                    {p.limit === 1 ? 'spin' : 'spins'} + 1 free
                   </option>
                 ))}
               </select>
@@ -559,9 +558,9 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               keeps their progress.
             </p>
             <label>
-              Monthly Squig cap · {game.stats.redeemed} redeemed
+              Weekly Squig cap · {game.stats.redeemed} redeemed
               <select
-                aria-label="Monthly Squig cap"
+                aria-label="Weekly Squig cap"
                 value={game.cap}
                 onChange={(e) => {
                   const n = Number(e.target.value);
@@ -581,17 +580,18 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             </label>
             <p>
               Shared by all 40 profiles in this tab. Applies now and carries
-              over. You can’t lower it below this month’s redemptions.
+              over. You can’t lower it below this week’s redemptions.
             </p>
             <button className="v4action" onClick={() => menu('Economy')}>
               Economic dashboard
             </button>
             <button className="v4action" onClick={() => change(advance)}>
-              Advance to month {game.month + 1}
+              Advance to week {game.week + 1}
             </button>
             <p>
-              Advance renews the monthly gift, paid turns and redemption slots.
-              A full reset clears all 40 profiles and restores the starting
+              Weeks advance manually in this simulation. Each new week renews
+              the gift, paid turns, Extreme eligibility and redemption slots. A
+              full reset clears all 40 profiles and restores the starting
               inventory.
             </p>
             <button
@@ -616,7 +616,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               onClick={() => {
                 if (
                   !window.confirm(
-                    'Replace this tab’s simulation with fresh profiles funded only by one month of estimated income?',
+                    'Replace this tab’s simulation with fresh profiles funded only by one week of estimated income?',
                   )
                 )
                   return;
@@ -630,7 +630,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 dialog.current?.close();
               }}
             >
-              Reset with monthly income only
+              Reset with weekly income only
             </button>
           </>
         ) : panel === 'History' ? (
@@ -642,7 +642,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 <div>
                   {r.title}
                   <small>
-                    M{r.month} ·{' '}
+                    {r.month !== undefined ? 'M' + r.month : 'W' + r.week} ·{' '}
                     {r.legacyName ??
                       (r.upgrade !== undefined
                         ? packages[r.upgrade]
@@ -676,14 +676,14 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             </p>
             <p>
               {charm
-                ? 'No monthly cap or SQUIG awards.'
-                : 'First three paid turns boost SQUIG odds except on Extreme. All SQUIG symbols can be exchanged for $CHARM or redeemed for Squigs. Risk resets to Classic after one spin. The monthly free turn is extra and expires at month end. The monthly gift includes at least 100 $CHARM. Earned spins use separate odds. Win means the payout exceeds the fee.'}
+                ? 'No weekly cap or SQUIG awards.'
+                : 'Each week, up to three paid turns boost SQUIG odds except on Extreme. All SQUIG symbols can be exchanged for $CHARM or redeemed for Squigs. Risk resets to Classic after one spin. The weekly free turn is extra and expires at the end of the week. The weekly gift includes at least 100 $CHARM. Earned spins use separate odds. Win means the payout exceeds the fee.'}
             </p>
             {!charm && (
               <p>
-                Play Collector in three consecutive months without a SQUIG drop
-                to earn one symbol when month three closes. A drop or a missed
-                month resets the streak. Check History for awards.
+                Play Collector in three consecutive weeks without a SQUIG drop
+                to earn one symbol when week three closes. A drop or a missed
+                week resets the streak. Check History for awards.
               </p>
             )}
             {!charm && !free && (
@@ -712,7 +712,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             ))}
             <p>
               {!charm &&
-                'If your first SQUIG drop is a single outside Extreme, it includes one extra symbol. Extreme costs 30,000 once per month, always awards 1–10 SQUIG symbols and counts toward the monthly limit. '}
+                'If your first SQUIG drop is a single outside Extreme, it includes one extra symbol. Extreme costs 30,000 once per week, always awards 1–10 SQUIG symbols and counts toward the weekly limit. '}
               Both modes share the demo balance.
             </p>
           </>
