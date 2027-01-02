@@ -1,0 +1,184 @@
+.m49nav,
+.faces49 {
+  display: flex;
+  gap: 8px;
+}
+.mmx .m49nav button,
+.mmx .mod49 {
+  border: 1px solid #805eac;
+  border-radius: 14px;
+  padding: 10px;
+  background: linear-gradient(120deg, #41265c, #1d1233);
+  font-size: clamp(15px, 1.55cqw, 22px);
+  flex: 1;
+}
+.mmx .m49nav button:first-child {
+  background: linear-gradient(135deg, #5a3148, #311437);
+  border-color: #c88558;
+  color: #ffce69;
+}
+.mmx .m49nav small,
+.mmx .mod49 small {
+  font:
+    600 11px/1.25 var(--font-montserrat),
+    sans-serif;
+  color: #d6c7ed;
+  letter-spacing: 0;
+  text-transform: none;
+  margin-top: 3px;
+}
+.mmx .m49tier {
+  font:
+    600 12px/1.45 var(--font-montserrat),
+    sans-serif;
+  color: #dac7ee;
+  margin: 9px auto;
+}
+.m49nav {
+  margin-bottom: 10px;
+}
+.mmx .mod49 {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  margin: 7px 0;
+  font-size: 18px;
+}
+.mmx .mod49 i,
+.mmx .faces49 button,
+.customFace {
+  aspect-ratio: 1;
+  background-size: cover;
+  background-position: center;
+  border-radius: 12px;
+  border: 2px solid #9654ca;
+}
+.mmx .faces49 {
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.mmx .faces49 button {
+  width: 42px;
+}
+.mmx .mod49 b {
+  font-weight: 400;
+  font-size: 15px;
+  color: #ffda77;
+}
+.mmx .mod49:disabled {
+  opacity: 0.65;
+}
+.mmx :is(.faces49 button, .mod49)[aria-pressed='true'] {
+  border-color: var(--mint);
+  box-shadow: inset 0 0 18px #55f1ca22;
+}
+.mmx .mod49[aria-pressed='true'] b {
+  color: var(--mint);
+}
+.mmx .m49nav button:hover,
+.mmx .mod49:enabled:hover {
+  border-color: #fff;
+}
+.customFace {
+  position: absolute;
+  width: 12%;
+  top: 73%;
+  left: 30%;
+  z-index: 5;
+  box-shadow: 0 0 18px #80fff0;
+}
+.mmx[data-mod~='0'] .mxball {
+  background:
+    radial-gradient(circle at 30% 25%, white, transparent 18%),
+    linear-gradient(160deg, #dcff4d 45%, #34104c 46% 55%, #ab4afa 56%);
+}
+.mmx[data-mod~='3'] .mxball {
+  background: linear-gradient(
+    135deg,
+    #55ffd5,
+    #ebfcff,
+    #997bff,
+    #ff8ccc,
+    #ffe197,
+    #60fff4
+  );
+  background-size: 180% 180%;
+  box-shadow: 0 0 14px #84f9ff;
+  animation: aurora49 2s infinite alternate;
+}
+.mmx[data-mod~='2'] {
+  background:
+    radial-gradient(ellipse at 65% 50%, #0f7068, transparent 50%),
+    linear-gradient(130deg, #190a40, #680f62, #121128);
+  background-size: 200% 160%;
+  animation: aurora49 8s ease-in-out infinite alternate;
+}
+@keyframes aurora49 {
+  to {
+    background-position: 100% 80%;
+  }
+}
+.mmx[data-mod~='4'] .mxart {
+  filter: hue-rotate(-65deg) brightness(1.16) drop-shadow(0 0 20px cyan);
+}
+.mmx[data-mod~='6'] .mxart {
+  filter: sepia(0.85) saturate(2.4) drop-shadow(0 0 30px gold);
+}
+.mmx[data-mod~='7'] .mxart {
+  filter: hue-rotate(42deg) saturate(1.5) drop-shadow(0 0 25px #ac5cff);
+}
+.mmx[data-mod~='6'] {
+  --mint: #ffcd52;
+}
+.modBurst {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  background: repeating-conic-gradient(
+    #b493ff 0deg 4deg,
+    transparent 4deg 14deg
+  );
+  animation: burst49 0.95s ease-out forwards;
+  opacity: 0;
+}
+[data-mod~='6'] .modBurst {
+  background: repeating-conic-gradient(gold 0deg 4deg, transparent 4deg 14deg);
+}
+@keyframes burst49 {
+  from {
+    opacity: 0.8;
+    transform: scale(0.1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2) rotate(55deg);
+  }
+}
+.dip49 {
+  margin: 14px auto;
+  padding: 18px;
+  border: 1px solid #dc9655;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at top, #583249, #20142e 70%);
+}
+.mmx .dip49 h2 {
+  font-size: 38px;
+  color: #ffda79;
+  margin: 10px 0;
+}
+.dipCount {
+  color: #ffda79;
+}
+.mmx .vtabs button {
+  font-size: clamp(15px, 4vw, 19px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mmx[data-mod],
+  .mmx[data-mod] .mxball,
+  .modBurst {
+    animation: none;
+  }
+}

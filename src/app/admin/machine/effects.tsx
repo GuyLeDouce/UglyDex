@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-export function useMachineSound(art: Record<string, string>) {
+export function useMachineSound(art: Record<string, string>, deep = false) {
   const [muted, mute] = useState(false);
   const playing = useRef<HTMLAudioElement | null>(null);
   const context = useRef<AudioContext | null>(null);
@@ -21,6 +21,7 @@ export function useMachineSound(art: Record<string, string>) {
       now = ctx.currentTime;
     const freq =
       { coin: 1050, jackpot: 1350, free: 740, squig: 490 }[kind] *
+      (deep ? 0.55 : 1) *
       (1 + Math.min(n, 15) * 0.035);
     o.type = kind === 'free' || kind === 'squig' ? 'triangle' : 'sine';
     o.frequency.setValueAtTime(freq, now);
@@ -50,6 +51,10 @@ export function useMachineSound(art: Record<string, string>) {
     if (muted || !art[name]) return;
     const audio = new Audio(art[name]);
     audio.volume = 0.68;
+    if (deep) {
+      audio.preservesPitch = false;
+      audio.playbackRate = 0.72;
+    }
     playing.current = audio;
     void audio.play().catch(() => {
       /* Audio is optional on restricted browsers. */
