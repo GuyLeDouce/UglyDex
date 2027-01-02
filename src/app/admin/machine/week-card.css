@@ -108,3 +108,83 @@
 .mmx .weekCard:has(details[open]) canvas {
   width: min(100%, max(140px, calc(90dvh - 548px)));
 }
+
+.mmx.reload dialog.tweetGallery {
+  width: min(94vw, 820px);
+  padding: 16px;
+}
+.tweetGallery .sampleNav {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.tweetGallery .sampleNav :is(button, select) {
+  border: var(--stroke);
+  border-radius: 14px;
+  box-shadow: var(--stamp);
+  min-height: 44px;
+  margin: 0;
+  width: 100%;
+  cursor: pointer;
+  color: var(--ink);
+  font: 18px var(--type);
+  text-align: center;
+}
+.tweetGallery .sampleNav button {
+  background: var(--shine), var(--lemon);
+  font: bold 24px sans-serif;
+}
+.samplePair {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  align-items: center;
+  gap: 14px;
+}
+.weekCard .sampleArt canvas {
+  width: 100%;
+}
+.sampleArt a {
+  display: inline-block;
+  color: #163c92;
+  font-weight: bold;
+  padding: 10px;
+}
+.sampleDraft {
+  text-align: left;
+  background: white;
+  border: var(--stroke);
+  box-shadow: var(--stamp);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.sampleDraft strong {
+  display: block;
+  background: var(--pool);
+  font: 18px var(--type);
+  border-bottom: var(--stroke);
+  padding: 10px 14px;
+}
+.mmx.reload .weekCard .sampleDraft p {
+  padding: 14px;
+  margin: 0;
+  max-width: none;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.tweetGallery small {
+  display: block;
+  margin: 10px 0 0;
+}
+@media (max-width: 680px) {
+  .samplePair {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .weekCard .sampleArt canvas {
+    width: min(100%, 39dvh);
+  }
+  .tweetGallery .sampleNav select {
+    font-size: 16px;
+  }
+}
