@@ -3,11 +3,32 @@ import type { WeekScore } from './weekly';
 const fmt = (n: number) => n.toLocaleString('en-US');
 const ink = '#101020',
   yellow = '#ffdf09';
-async function load(src: string) {
-  const image = new Image();
-  image.src = src;
-  await image.decode();
-  return image;
+
+// Decoration must never block a collector's receipt.
+async function optional<T>(loadAsset: () => Promise<T>): Promise<T | null> {
+  let timer: number | undefined;
+  try {
+    return await Promise.race([
+      loadAsset(),
+      new Promise<null>((resolve) => {
+        timer = window.setTimeout(() => resolve(null), 4000);
+      }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+function load(src: string) {
+  return optional(async () => {
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.src = src;
+    await image.decode();
+    return image;
+  });
 }
 
 // The visible preview and download use the exact same pixels. Only local
@@ -20,17 +41,18 @@ export async function drawCard(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw Error('Canvas unavailable');
   const c = ctx;
-  const family =
+  const preferred =
     getComputedStyle(canvas).getPropertyValue('--font-lilita-one').trim() ||
     'Impact';
-  const [logo, left, right, coin, brand] = await Promise.all([
+  const [logo, left, right, coin, brand, font] = await Promise.all([
     load(title),
     load('/arcade/210.webp'),
     load('/arcade/328.webp'),
     load('/claim/charm-coin.webp'),
     load('/brand/squigs-reloaded.webp'),
-    document.fonts.load('48px ' + family),
+    optional(() => document.fonts.load('48px ' + preferred)),
   ]);
+  const family = font ? preferred : 'Impact, Arial Black';
   const size = 1200;
   canvas.width = canvas.height = size;
   function box(
@@ -43,7 +65,8 @@ export async function drawCard(
     stroke = 7,
   ) {
     c.beginPath();
-    c.roundRect(x, y, w, h, r);
+    if (c.roundRect) c.roundRect(x, y, w, h, r);
+    else c.rect(x, y, w, h);
     c.fillStyle = color;
     c.fill();
     if (stroke) {
@@ -116,20 +139,25 @@ export async function drawCard(
   }
   c.save();
   c.beginPath();
-  c.roundRect(0, 0, size, 503, 95);
+  if (c.roundRect) c.roundRect(0, 0, size, 503, 95);
+  else c.rect(0, 0, size, 503);
   c.clip();
   // Keep each portrait at its native aspect ratio and align the faces beside the title.
   const portrait = (img: HTMLImageElement, center: number, height: number) => {
     const width = (height * img.naturalWidth) / img.naturalHeight;
     c.drawImage(img, center - width / 2, 500 - height, width, height);
   };
-  portrait(left, 154, 375);
-  portrait(right, 1046, 313);
+  if (left) portrait(left, 154, 375);
+  if (right) portrait(right, 1046, 313);
   c.restore();
   c.save();
   c.translate(600, 195);
   c.rotate(-0.045);
-  c.drawImage(logo, -320, -128, 640, 256);
+  if (logo) c.drawImage(logo, -320, -128, 640, 256);
+  else {
+    label('MALFORMED', 0, -42, 88, yellow, 10, 580);
+    label('MACHINE', 0, 54, 88, 'white', 10, 580);
+  }
   c.restore();
   box(56, 448, 1088, 625, 52, ink);
   box(56, 434, 1088, 625, 52, '#fffdf2', 10);
@@ -146,8 +174,8 @@ export async function drawCard(
     7,
     555,
   );
-  c.drawImage(coin, 383, 490, 65, 65);
-  label('$CHARM WON', 638, 528, 49);
+  if (coin) c.drawImage(coin, 383, 490, 65, 65);
+  label('$CHARM WON', coin ? 638 : 600, 528, 49);
   label(fmt(score.won), 600, 649, 190, yellow, 16, 991);
   const net = score.won - score.spent;
   label(
@@ -186,7 +214,28 @@ export async function drawCard(
     1016,
     39,
   );
-  c.drawImage(brand, 72, 1084, 166, 96);
+  if (brand) c.drawImage(brand, 72, 1084, 166, 96);
+  else label('SQUIGS', 155, 1137, 37, yellow, 6);
   label('SIMULATED RESULTS', 598, 1137, 37, 'white', 6);
   label('UGLYDEX.COM', 996, 1137, 37, yellow, 6);
+}
+
+// Some browsers restrict data URLs. Keep the same download link when
+// the asynchronous PNG encoder is the only available export path.
+export async function cardPng(canvas: HTMLCanvasElement): Promise<string> {
+  try {
+    const url = canvas.toDataURL('image/png');
+    if (url.startsWith('data:image/png;base64,')) return url;
+  } catch {
+    // Try the blob encoder below.
+  }
+  return new Promise<string>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) return reject(new Error('PNG encoding failed'));
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    }, 'image/png');
+  });
 }
