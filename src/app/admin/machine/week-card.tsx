@@ -20,7 +20,6 @@ export function WeekCard({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [png, setPng] = useState('');
   const [failed, setFailed] = useState(false);
-  const [tag, setTag] = useState('');
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -29,28 +28,8 @@ export function WeekCard({
   const text = shareText(score);
   const link = postLink(url);
   const week = score.week;
-  useEffect(() => {
-    if (score.shared) return;
-    const controller = new AbortController();
-    fetch('/api/admin/machine/share', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'prepare', week, profile }),
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.tag) setTag(data.tag);
-        else setError(data.error || 'Bonus unavailable.');
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setError('Bonus unavailable. Reopen to retry.');
-      });
-    return () => controller.abort();
-  }, [week, profile, score.shared]);
   async function publish() {
-    if (submitting.current || !link || !tag) return;
+    if (submitting.current || !link || score.shared) return;
     submitting.current = true;
     setBusy(true);
     setError('');
@@ -143,62 +122,53 @@ export function WeekCard({
             Download PNG
           </a>
         )}
-        {tag || score.shared || error ? (
-          <a
-            href={
-              'https://x.com/intent/tweet?' +
-              new URLSearchParams({ text: tag ? text + ' · ' + tag : text })
-            }
-            onClick={() => setPosted(true)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Share on X ↗
-          </a>
-        ) : (
-          <span>Preparing X…</span>
-        )}
+
+        <a
+          href={'https://x.com/intent/tweet?' + new URLSearchParams({ text })}
+          onClick={() => setPosted(true)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Share on X ↗
+        </a>
       </div>
       {png && (
         <p>Download the card first, then attach it to your draft on X.</p>
       )}
       {score.shared ? (
-        <p>UglyBot shared your post. Bonus spin claimed.</p>
+        <p>UglyBot shared your link. Bonus spin claimed.</p>
       ) : (
-        tag && (
-          <details open={posted} className="weekClaim">
-            <summary>Share your post in Discord · +1 free spin</summary>
-            <p>
-              Keep {tag} in your public post. One simulated Collector spin per
-              demo profile each week.
-            </p>
-            <label>
-              Your X post link
-              <input
-                type="url"
-                value={url}
-                disabled={busy}
-                placeholder="https://x.com/name/status/…"
-                onChange={(e) => {
-                  setUrl(e.target.value);
-                  setError('');
-                }}
-              />
-            </label>
-            {url && !link && <p>Paste a direct X or Twitter status link.</p>}
-            <p>
-              UglyBot will post this link in the real Discord channel{' '}
-              <b>{machineChannel}</b>.
-            </p>
-            <button
-              className="mxcta"
-              disabled={!link || busy}
-              onClick={publish}
-            >
-              {busy ? 'Checking delivery…' : 'Post to Discord & claim spin'}
-            </button>
-          </details>
-        )
+        <details open={posted} className="weekClaim">
+          <summary>Share your X link in Discord · +1 free spin</summary>
+          <p>
+            Paste an X link to earn one simulated Collector spin per demo
+            profile each week.
+          </p>
+          <label>
+            Your X link
+            <input
+              type="url"
+              maxLength={512}
+              value={url}
+              disabled={busy}
+              placeholder="https://x.com/name/status/…"
+              onChange={(e) => {
+                setUrl(e.target.value);
+                setError('');
+              }}
+            />
+          </label>
+          {url && !link && (
+            <p>Use an https://x.com or https://twitter.com link.</p>
+          )}
+          <p>
+            UglyBot will post this link in the real Discord channel{' '}
+            <b>{machineChannel}</b>.
+          </p>
+          <button className="mxcta" disabled={!link || busy} onClick={publish}>
+            {busy ? 'Checking delivery…' : 'Post to Discord & claim spin'}
+          </button>
+        </details>
       )}
       {error && <p role="alert">{error}</p>}
     </dialog>
