@@ -104,10 +104,9 @@ export function WeekCard({
       </header>
       {!complete && (
         <p className="weekProgress">
-          {score.paid + score.free === 0
-            ? 'No Collector spins yet.'
-            : 'Collector spins only.'}{' '}
-          Finish your weekly Collector and free spins to unlock sharing.
+          {score.paid + score.free === 0 && 'No spins yet. '}
+          Both modes count. Finish all paid and free Collector spins to unlock
+          sharing. $CHARM ONLY spins are optional.
         </p>
       )}
       <canvas

@@ -32,7 +32,7 @@ function load(src: string) {
 }
 
 // The visible preview and download use the exact same pixels. Only local
-// art and aggregate Collector results go into the image.
+// art and combined spin results go into the image.
 export async function drawCard(
   canvas: HTMLCanvasElement,
   score: WeekScore,
@@ -166,7 +166,7 @@ export async function drawCard(
     'WEEK ' +
       fmt(score.week) +
       '  •  ' +
-      (score.partial ? 'RECORDED SPINS' : 'COLLECTOR'),
+      (score.partial ? 'RECORDED SPINS' : 'ALL MODES'),
     600,
     428,
     47,

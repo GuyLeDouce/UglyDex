@@ -955,7 +955,7 @@ it('waits for weekly gifts, regular free spins, all risk banks and paid Collecto
     spent: 30000,
   });
 });
-it('isolates Collector spin winnings from wallets, exchanges, unlimited play, other players and weeks', () => {
+it('isolates combined spin winnings from wallets, exchanges, other players and weeks', () => {
   const g = afterGift(),
     p = g.players[0];
   const last = spin(g, 0, 0, 32, 1)!;
@@ -971,11 +971,18 @@ it('isolates Collector spin winnings from wallets, exchanges, unlimited play, ot
   });
   const snapshot = structuredClone(s);
   expect(convert(g, 0, 0)).toBeTruthy();
-  spin(g, 0, 1, 1);
   expect(scoreFor(p, g.week)).toEqual(snapshot);
+  spin(g, 0, 1, 1);
+  expect(scoreFor(p, g.week)).toMatchObject({
+    won: 150500,
+    spent: 5500,
+    paid: 2,
+  });
   expect(scoreFor(g.players[1], g.week).won).toBe(0);
   expect(shareText(s)).toContain('Simulated');
-  expect(shareText(s)).toContain('150,000 $CHARM won');
+  expect(shareText(scoreFor(p, g.week))).toContain(
+    '150,500 $CHARM won (145,000 net)',
+  );
   advance(g);
   expect(collectorComplete(p)).toBe(false);
   expect(scoreFor(p, g.week)).toMatchObject({
@@ -990,7 +997,12 @@ it('restores legacy receipts once and keeps the full score beyond the history li
   const g = afterGift(),
     p = g.players[0];
   spin(g, 0, 0, 0);
-  const old = structuredClone(p.score);
+  const old = {
+    ...p.score!,
+    paid: 106,
+    spent: p.score!.spent + 105 * 500,
+    won: p.score!.won + 105 * 50,
+  };
   p.score = undefined;
   for (let i = 0; i < 105; i++) spin(g, 0, 1, 0);
   expect(p.history).toHaveLength(100);
@@ -998,4 +1010,46 @@ it('restores legacy receipts once and keeps the full score beyond the history li
   expect(scoreFor(JSON.parse(JSON.stringify(p)), g.week)).toEqual(old);
   p.score = undefined;
   expect(scoreFor(p, g.week).partial).toBe(true);
+});
+it('counts paid and free $CHARM ONLY results without gating Collector sharing', () => {
+  const g = afterGift(),
+    p = g.players[0];
+  p.tickets[1] = 2;
+  spin(g, 0, 1, 7);
+  expect(collectorComplete(p)).toBe(false);
+  spin(g, 0, 0, 0);
+  expect(collectorComplete(p)).toBe(true);
+  const before = structuredClone(scoreFor(p, g.week));
+  expect(before).toMatchObject({ paid: 2, unlocked: 5 });
+  spin(g, 0, 1, 0);
+  expect(collectorComplete(p)).toBe(true);
+  expect(scoreFor(p, g.week)).toMatchObject({
+    won: before.won + 50,
+    spent: before.spent,
+    free: 1,
+  });
+  expect(shareText(before)).toContain('All modes');
+});
+it('backfills saved Collector scores once and preserves the share flag', () => {
+  const g = afterGift(),
+    p = g.players[0];
+  spin(g, 0, 0, 0);
+  const legacy = { ...p.score!, shared: true, includesCharmOnly: undefined };
+  spin(g, 0, 1, 1);
+  p.score = legacy;
+  const expected = {
+    ...legacy,
+    includesCharmOnly: true,
+    paid: 2,
+    won: legacy.won + 500,
+    spent: legacy.spent + 500,
+  };
+  expect(scoreFor(p, g.week)).toEqual(expected);
+  spin(g, 0, 1, 0);
+  expect(scoreFor(p, g.week)).toEqual({
+    ...expected,
+    paid: 3,
+    won: expected.won + 50,
+    spent: expected.spent + 500,
+  });
 });
