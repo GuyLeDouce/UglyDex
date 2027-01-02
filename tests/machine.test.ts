@@ -2,6 +2,7 @@ import { weeklyGift } from '@/app/admin/machine/prizes';
 import { expect, it, vi } from 'vitest';
 import {
   fresh,
+  replay,
   welcome,
   modify,
   migrateV48,
@@ -750,4 +751,40 @@ it('buys cosmetic mods once, switches by slot and keeps founder access separate'
   modify(g, 0, 0);
   modify(g, 0, 0);
   expect(p.balance).toBe(45000);
+});
+
+it('counts every welcome and weekly replay and stops before charging Classic', () => {
+  const g = fresh();
+  welcome(g, 39);
+  for (let left = 13; left > 0; left--) {
+    expect(replay(g, 39, 0)).toMatchObject({
+      total: left,
+      weekly: Math.max(0, left - 5),
+      banked: Math.min(5, left),
+      label: 'Play free spin · ' + left + ' left',
+    });
+    expect(spin(g, 39, 0, 0)?.cost).toBe(0);
+  }
+  expect(replay(g, 39, 0)).toMatchObject({
+    total: 0,
+    label: '',
+    reason: 'Free spins complete',
+  });
+  expect(g.players[39].used).toBe(0);
+  expect(spin(g, 39, 0, 0)?.cost).toBe(5000);
+  expect(replay(g, 39, 0).label).toContain('5,000');
+});
+it('counts new five-turn awards once on the last free replay in either mode', () => {
+  for (const mode of [0, 1] as const) {
+    const g = fresh(),
+      p = g.players[0];
+    p.weeklyFree = false;
+    p.weeklyExtra = 0;
+    p.bonus[mode] = 1;
+    p.tickets[mode] = 2;
+    spin(g, 0, mode, mode ? 5 : 2);
+    expect(replay(g, 0, mode).total).toBe(5);
+    for (let i = 0; i < 5; i++) spin(g, 0, mode, 0);
+    expect(replay(g, 0, mode).label).toBe('');
+  }
 });

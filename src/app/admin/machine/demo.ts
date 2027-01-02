@@ -242,12 +242,30 @@ function boostedCash(p: Player, table: Prize[]) {
       )
     : table;
 }
+export function freeTurns(p: Player, mode: Mode) {
+  const weekly = mode === 0 ? Number(p.weeklyFree) + p.weeklyExtra : 0;
+  return { weekly, banked: p.bonus[mode], total: weekly + p.bonus[mode] };
+}
+// Never replace a free replay with a paid spin under the same finger.
+export function replay(g: Game, id: number, mode: Mode) {
+  const p = g.players[id];
+  const turns = freeTurns(p, mode);
+  const finished = p.history[0]?.cost === 0 && !turns.total;
+  const reason = finished ? 'Free spins complete' : block(g, id, mode, classic);
+  return {
+    ...turns,
+    reason,
+    label: reason
+      ? ''
+      : turns.total
+        ? 'Play free spin · ' + turns.total + ' left'
+        : (mode ? 'Spin again' : 'Spin again · Classic') +
+          ' · ' +
+          money(fees[mode]),
+  };
+}
 export function price(p: Player, mode: Mode, t: Upgrade) {
-  return (mode === 0 && (p.weeklyFree || p.weeklyExtra)) || p.bonus[mode]
-    ? 0
-    : mode
-      ? fees[1]
-      : costs[t];
+  return freeTurns(p, mode).total ? 0 : mode ? fees[1] : costs[t];
 }
 export function block(g: Game, id: number, mode: Mode, t: Upgrade = classic) {
   const p = g.players[id],
