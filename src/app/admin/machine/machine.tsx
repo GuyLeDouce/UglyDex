@@ -393,8 +393,8 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                     : g.used < boostLength
                       ? 'First Three Boost'
                       : 'Standard'}{' '}
-                · {info.symbol}% SQUIG · {info.free}% FREE ·{' '}
-                {info.max >= 1000000 ? '1M' : info.max / 1000 + 'K'} max
+                · {info.symbol}% SQUIG · {info.free}% FREE · {info.max / 1000}K
+                max
               </div>
             )}
             {!charm && (
@@ -477,7 +477,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 : charm
                   ? 'No monthly cap · No SQUIG symbols'
                   : tier === 3
-                    ? '1–10 symbols · 1M $CHARM jackpot'
+                    ? 'Extreme Jackpot · ' + money(info.max)
                     : g.firstHit
                       ? 'First single hit · +1 symbol'
                       : tier !== classic

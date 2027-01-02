@@ -316,7 +316,10 @@ it('targets 30–40% cash profits, more multi-prizes and finite free chains', ()
       expect(s.win).toBeGreaterThanOrEqual(30);
       expect(s.win).toBeLessThanOrEqual(40);
       if (i === 3) {
-        expect(s.max).toBe(1000000);
+        expect(s.max).toBe(750000);
+        expect(t.filter((p) => p.jackpot)).toMatchObject([
+          { value: 750000, weight: 5000, count: 10, tickets: 5 },
+        ]);
         expect(s.symbol).toBe(100);
       } else {
         expect(s.multi).toBeGreaterThanOrEqual(35);

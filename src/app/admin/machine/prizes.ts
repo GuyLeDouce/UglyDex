@@ -103,7 +103,7 @@ const extreme = [
   prize(3, 30000, 10000, 2, 0, false, true),
   prize(3, 45000, 15000, 3, 2, false, true),
   prize(3, 70000, 0, 5, 3, false, true),
-  prize(3, 5000, 1000000, 10, 5, true, true),
+  prize(3, 5000, 750000, 10, 5, true, true),
 ];
 export function collector(boost: boolean, t: number) {
   if (t === 3) return extreme;
