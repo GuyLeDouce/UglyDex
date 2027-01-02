@@ -1,4 +1,4 @@
-// V4.6 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
+// V4.7 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
 // Nothing here is a wallet, a reservation, or a claim against live inventory.
 export const tiers = ['1–5', '6–15', '16–30', '31–50', '51–100', '101+'];
 export const levels = ['Common', 'Uncommon', 'Rare', 'Legendary'];
@@ -18,10 +18,23 @@ export const fees = [5000, 500];
 export const boostLength = 3;
 export type Mode = 0 | 1;
 export const names = ['Collector', '$CHARM only'];
-export const cap = 4;
-export const startingReserve = 1000000;
-import { collector, draw, unlimited, type Prize } from './prizes';
-export { draw, summary, unlimited } from './prizes';
+export const defaultCap = 4;
+export const maxCap = 12;
+export function setCap(g: Game, n: number) {
+  if (!Number.isInteger(n) || n < g.stats.redeemed || n > maxCap) return false;
+  g.cap = n;
+  return true;
+}
+export const startingReserve = 5000000;
+import {
+  monthlyGift,
+  freeCollector,
+  collector,
+  draw,
+  unlimited,
+  type Prize,
+} from './prizes';
+export { freeCollector, draw, summary, unlimited } from './prizes';
 export const packages = [
   'Low',
   'Classic',
@@ -78,6 +91,9 @@ const month = () => ({
   income: 0,
   payouts: 0,
   converted: 0,
+  monthly: 0,
+  guarantees: 0,
+  cosmetics: 0,
   exchanges: [0, 0, 0, 0],
 });
 export type Result = {
@@ -89,18 +105,52 @@ export type Result = {
   bundle?: Bundle;
   upgrade?: Upgrade;
   legacyName?: string;
-  kind: Prize['kind'] | 'redeem' | 'exchange';
+  kind: Prize['kind'] | 'redeem' | 'exchange' | 'award' | 'style';
   mode: Mode;
   cost: number;
   month: number;
   balance: number;
   forced: boolean;
 };
+const perks = () => ({
+  monthlyFree: true,
+  dry: 0,
+  hit: false,
+  turns: 0,
+  legend: false,
+  jackpot: false,
+  styles: [] as number[],
+  style: -1,
+});
+export const styles = ['Acid bloom', 'Ice storm', 'Solar flare'];
+export function styleMachine(g: Game, id: number, style: number) {
+  const p = g.players[id];
+  if (!p || !Number.isInteger(style) || style < -1 || style >= styles.length)
+    return;
+  if (style >= 0 && !p.styles.includes(style)) {
+    if (p.symbols < 1) return;
+    p.symbols--;
+    g.stats.cosmetics++;
+    p.styles.push(style);
+    if (p.symbols < brackets[p.request]) p.request = -1;
+    record(g, id, {
+      title: styles[style],
+      detail: '1 SQUIG · Cabinet finish',
+      kind: 'style',
+      mode: 0,
+      cost: 0,
+      level: 1,
+      forced: false,
+    });
+  }
+  p.style = style;
+}
 export function fresh() {
   const players = [12, 8, 7, 3, 6, 4].flatMap((n, i) =>
     Array.from({ length: n }, () => ({
       limit: boostLength * (i + 1),
       used: 0,
+      ...perks(),
       balance: 120000,
       symbols: 0,
       extremeUsed: false,
@@ -115,6 +165,7 @@ export function fresh() {
   return {
     players,
     reserve: startingReserve,
+    cap: defaultCap,
     month: 1,
     stats: month(),
     previous: [] as ReturnType<typeof month>[],
@@ -131,14 +182,20 @@ export type Player = Game['players'][number];
 export function odds(p: Player, mode: Mode, t: Upgrade = classic) {
   return mode
     ? unlimited
-    : p.bonus[0]
-      ? standard
-      : p.used >= boostLength
-        ? offers[t].standard
-        : offers[t].boosted;
+    : p.monthlyFree
+      ? monthlyGift
+      : p.bonus[0]
+        ? freeCollector
+        : p.used >= boostLength
+          ? offers[t].standard
+          : offers[t].boosted;
 }
 export function price(p: Player, mode: Mode, t: Upgrade) {
-  return p.bonus[mode] ? 0 : mode ? fees[1] : costs[t];
+  return (mode === 0 && p.monthlyFree) || p.bonus[mode]
+    ? 0
+    : mode
+      ? fees[1]
+      : costs[t];
 }
 export function block(g: Game, id: number, mode: Mode, t: Upgrade = classic) {
   const p = g.players[id],
@@ -181,6 +238,7 @@ export function spin(
   const prize = table[forced < 0 ? draw(table) : forced];
   if (!prize) return null;
   const cost = price(p, mode, t);
+  const monthly = mode === 0 && p.monthlyFree;
   const first = p.firstHit && !prize.guaranteed;
   const count = prize.count + Number(first && prize.count === 1);
   if (cost) {
@@ -192,9 +250,15 @@ export function spin(
       if (prize.value > cost) s.wins++;
     }
   } else {
-    p.bonus[mode]--;
+    if (monthly) {
+      p.monthlyFree = false;
+      g.stats.monthly++;
+    } else p.bonus[mode]--;
     s.free++;
   }
+  p.turns++;
+  if (prize.level === 3) p.legend = true;
+  if (prize.jackpot) p.jackpot = true;
   if (forced >= 0) s.forced++;
   s.inflow += cost;
   s.outflow += prize.value;
@@ -210,10 +274,13 @@ export function spin(
   s.tickets += prize.tickets;
   if (count) {
     p.firstHit = false;
+    p.hit = true;
+    p.dry = 0;
     p.symbols += count;
     s.squigs += count;
   }
   const detail = [
+    monthly && 'Monthly free spin',
     spins && '+' + spins + ' free spins',
     'Net ' + money(prize.value - cost),
   ]
@@ -253,7 +320,7 @@ export function redeem(g: Game, id: number, b: number) {
     items = inventory(g, b);
   if (
     !items.length ||
-    g.stats.redeemed >= cap ||
+    g.stats.redeemed >= g.cap ||
     p.symbols < cost ||
     ahead(g, id)
   )
@@ -286,6 +353,28 @@ export function restock(g: Game, b: number) {
   });
 }
 export function advance(g: Game) {
+  // Close the old month before rolling over. Participation means at least
+  // one Collector turn. The monthly free turn is always used first.
+  g.players.forEach((p, id) => {
+    p.dry = p.monthlyFree || p.hit ? 0 : p.dry + 1;
+    if (p.dry === 3) {
+      p.symbols++;
+      p.dry = 0;
+      g.stats.guarantees++;
+      g.stats.modes[0].squigs++;
+      record(g, id, {
+        kind: 'award',
+        level: 2,
+        mode: 0,
+        cost: 0,
+        forced: false,
+        title: '+1 SQUIG',
+        detail: 'Three active months without a SQUIG drop',
+      });
+    }
+    p.monthlyFree = true;
+    p.hit = false;
+  });
   g.previous = [g.stats, ...g.previous.slice(0, 11)];
   g.month++;
   g.stats = month();
@@ -346,7 +435,7 @@ export function ahead(g: Game, id: number) {
   );
 }
 export function settle(g: Game) {
-  while (g.stats.redeemed < cap) {
+  while (g.stats.redeemed < g.cap) {
     const eligible = g.players
       .map((p, id) => ({ p, id }))
       .filter(
@@ -522,5 +611,20 @@ export function migrateV45(g: Game) {
     delete legacy.protectedIssued;
     delete legacy.protectedSpent;
   }
+  return g;
+}
+
+export function migrateV46(g: Game) {
+  g.cap = defaultCap;
+  g.reserve += startingReserve - 1000000;
+  for (const m of [g.stats, ...g.previous])
+    Object.assign(m, { monthly: 0, guarantees: 0, cosmetics: 0 });
+  for (const p of g.players)
+    Object.assign(p, perks(), {
+      hit: p.history.some((r) => r.month === g.month && !!r.symbolCount),
+      turns: p.history.filter((r) => r.bundle).length,
+      legend: p.history.some((r) => r.bundle && r.level === 3),
+      jackpot: p.history.some((r) => r.bundle?.jackpot),
+    });
   return g;
 }

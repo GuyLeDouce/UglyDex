@@ -4,10 +4,12 @@ import { percent } from './prizes';
 import { Portal, useMachineSound } from './effects';
 import { Creature } from './creature';
 import { Exchange } from './exchange';
+import { Cabinet } from './cabinet';
 import { Dashboard } from './dashboard';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   fresh,
+  creditIncome,
   spin,
   tiers,
   money,
@@ -31,6 +33,9 @@ import {
   order,
   migrateV43,
   migrateV45,
+  migrateV46,
+  maxCap,
+  setCap,
   redeem,
   names,
   advance,
@@ -41,10 +46,11 @@ import './machine.css';
 import './collection.css';
 import './exchange.css';
 const colors = ['#d5d7ed', '#45f48d', '#42baff', '#ffc73a'];
-const key = 'uglydex:machine:v4:demo:6';
+const key = 'uglydex:machine:v4:demo:7';
 const panels = [
   'Prizes & odds',
   'History',
+  'Cabinet',
   'Admin controls',
 
   'Economy',
@@ -70,11 +76,12 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   const [before, remember] = useState<Game['players'][number] | null>(null);
   const g = before ?? game.players[id],
     mode: Mode = charm ? 1 : 0;
-  const tier = charm || g.bonus[mode] ? classic : upgrade;
+  const monthly = !charm && g.monthlyFree;
+  const tier = charm || monthly || g.bonus[mode] ? classic : upgrade;
   const table = odds(g, mode, tier),
     cost = charm ? fees[1] : costs[tier],
     info = summary(table, cost),
-    free = g.bonus[mode],
+    free = g.bonus[mode] + Number(monthly),
     result = game.players[id].history[0];
   const reason = before ? '' : block(game, id, mode, tier);
   const locked = !ready || phase !== 'ready' || !!reason;
@@ -86,41 +93,29 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   useEffect(() => {
     const task = window.setTimeout(() => {
       try {
-        const current = sessionStorage.getItem(key);
-        const v45 = sessionStorage.getItem('uglydex:machine:v4:demo:5');
-        const v43 = sessionStorage.getItem('uglydex:machine:v4:demo:4');
-        const v42 = sessionStorage.getItem('uglydex:machine:v4:demo:3');
-        const prior = sessionStorage.getItem('uglydex:machine:v4:demo:2');
-        const data =
-          current ??
-          v45 ??
-          v43 ??
-          v42 ??
-          prior ??
-          sessionStorage.getItem('uglydex:machine:v4:demo:1');
+        const versions = [
+          key,
+          ...[6, 5, 4, 3, 2, 1].map((v) => 'uglydex:machine:v4:demo:' + v),
+        ];
+        const index = versions.findIndex(
+          (k) => sessionStorage.getItem(k) !== null,
+        );
+        const data = index < 0 ? null : sessionStorage.getItem(versions[index]);
         if (data) {
           const state = JSON.parse(data);
           if (
             state.game?.players?.[state.id] &&
             state.game.players.length === 40
           ) {
-            update(
-              current
-                ? state.game
-                : migrateV45(
-                    v45
-                      ? state.game
-                      : migrateV43(
-                          v43
-                            ? state.game
-                            : v42
-                              ? migrateV42(state.game)
-                              : upgradeLedger(
-                                  prior ? state.game : migrateV4(state.game),
-                                ),
-                        ),
-                  ),
-            );
+            const version = 7 - index;
+            const restored = state.game;
+            if (version === 1) migrateV4(restored);
+            if (version <= 2) upgradeLedger(restored);
+            if (version === 3) migrateV42(restored);
+            if (version <= 4) migrateV43(restored);
+            if (version <= 5) migrateV45(restored);
+            if (version <= 6) migrateV46(restored);
+            update(restored);
             if (
               state.progress &&
               state.game.players[state.id].history[0]?.bundle
@@ -175,7 +170,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   const next = game.players[id];
   const againLabel = block(game, id, mode, classic)
     ? ''
-    : next.bonus[mode]
+    : next.bonus[mode] || (!mode && next.monthlyFree)
       ? 'Play free spin'
       : (mode ? 'Spin again' : 'Spin again · Classic') +
         ' · ' +
@@ -251,6 +246,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   } as CSSProperties;
   return (
     <section
+      data-finish={g.style}
       style={styles}
       className={'mmx ' + phase + (tier === 3 ? ' extreme' : '')}
       aria-label="Malformed Machine simulation"
@@ -308,7 +304,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
           <div className="mxintro">
             <div className="mxlock">
               ◈　ADMIN PREVIEW　 /　{' '}
-              {charm ? '$CHARM ONLY' : 'V4.6 · COLLECTOR'}
+              {charm ? '$CHARM ONLY' : 'V4.7 · COLLECTOR'}
             </div>
             <h1>
               Malformed <span>Machine</span>
@@ -373,7 +369,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                             ? g.extremeUsed
                               ? 'Used'
                               : '1–10 ◉'
-                            : win + '% win'}
+                            : Number(win.toFixed(2)) + '% win'}
                         </small>
                       </button>
                     );
@@ -391,12 +387,30 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 {tier === 3
                   ? 'Extreme'
                   : free
-                    ? 'Free · Classic'
+                    ? monthly
+                      ? 'Monthly gift'
+                      : 'Free spin'
                     : g.used < boostLength
                       ? 'First Three Boost'
                       : 'Standard'}{' '}
-                · {info.symbol}% SQUIG · {info.free}% FREE · {info.max / 1000}K
-                max
+                · {info.symbol}% SQUIG · {info.free}% FREE ·{' '}
+                {info.max >= 1000000 ? '1M' : info.max / 1000 + 'K'} max
+              </div>
+            )}
+            {!charm && (
+              <div className="v47track">
+                <span>
+                  {g.hit
+                    ? 'SQUIG drop this month'
+                    : g.monthlyFree
+                      ? 'Play to count this month'
+                      : 'Month active'}
+                </span>
+                <span title="Consecutive completed months without a drop">
+                  {g.dry === 2 && !g.hit
+                    ? 'If no drop, +1 at month end'
+                    : g.dry + ' / 3 dry months'}
+                </span>
               </div>
             )}
             <div className="mxstats">
@@ -452,7 +466,9 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 ? 'Hold on…'
                 : reason ||
                   (free
-                    ? 'Free spin · ' + free + ' left'
+                    ? monthly
+                      ? 'Monthly spin · FREE'
+                      : 'Free spin · ' + free + ' left'
                     : 'Turn crank · ' + money(cost))}
             </button>
             <div className="mxnote" aria-live="polite">
@@ -461,7 +477,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 : charm
                   ? 'No monthly cap · No SQUIG symbols'
                   : tier === 3
-                    ? '1–10 symbols · All cash payouts below fee'
+                    ? '1–10 symbols · 1M $CHARM jackpot'
                     : g.firstHit
                       ? 'First single hit · +1 symbol'
                       : tier !== classic
@@ -501,6 +517,8 @@ export default function Machine({ art }: { art: Record<string, string> }) {
         <h2>{panel === 'Economy' ? 'Admin economy' : panel}</h2>
         {panel === 'Economy' ? (
           <Dashboard game={game} change={change} />
+        ) : panel === 'Cabinet' ? (
+          <Cabinet game={game} id={id} change={change} art={art} />
         ) : panel === 'Admin controls' ? (
           <>
             <label>
@@ -540,6 +558,31 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               Every collector starts at zero SQUIG symbols. Changing profiles
               keeps their progress.
             </p>
+            <label>
+              Monthly Squig cap · {game.stats.redeemed} redeemed
+              <select
+                aria-label="Monthly Squig cap"
+                value={game.cap}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  change((d) => setCap(d, n));
+                }}
+              >
+                {Array.from({ length: maxCap + 1 }, (_, n) => (
+                  <option key={n} value={n} disabled={n < game.stats.redeemed}>
+                    {n === 0
+                      ? '0 · Pause redemptions'
+                      : n === 4
+                        ? '4 · Default'
+                        : n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p>
+              Shared by all 40 profiles in this tab. Applies now and carries
+              over. You can’t lower it below this month’s redemptions.
+            </p>
             <button className="v4action" onClick={() => menu('Economy')}>
               Economic dashboard
             </button>
@@ -547,8 +590,9 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               Advance to month {game.month + 1}
             </button>
             <p>
-              Advance resets all paid allowances and the redemption cap. A full
-              reset clears all 40 profiles and restores the starting inventory.
+              Advance renews the monthly gift, paid turns and redemption slots.
+              A full reset clears all 40 profiles and restores the starting
+              inventory.
             </p>
             <button
               className="mxreset"
@@ -567,6 +611,27 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             >
               Reset entire simulation
             </button>
+            <button
+              className="v4action"
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    'Replace this tab’s simulation with fresh profiles funded only by one month of estimated income?',
+                  )
+                )
+                  return;
+                const d = fresh();
+                d.cap = game.cap;
+                for (const p of d.players) p.balance = 0;
+                creditIncome(d);
+                update(d);
+                select(classic);
+                force(-1);
+                dialog.current?.close();
+              }}
+            >
+              Reset with monthly income only
+            </button>
           </>
         ) : panel === 'History' ? (
           <>
@@ -583,7 +648,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                         ? packages[r.upgrade]
                         : names[r.mode])}{' '}
                     ·{' '}
-                    {r.kind === 'redeem' || r.kind === 'exchange'
+                    {['redeem', 'exchange', 'award', 'style'].includes(r.kind)
                       ? r.detail
                       : r.cost
                         ? money(r.cost)
@@ -599,17 +664,29 @@ export default function Machine({ art }: { art: Record<string, string> }) {
         ) : (
           <>
             <p>
-              {charm ? '$CHARM only' : packages[tier]} · {money(cost)} per paid
-              spin. One roll awards the complete bundle. Every three FREE
-              symbols award five spins in that mode. Banked spins play first and
-              can earn more symbols.
+              {free
+                ? 'Free spin'
+                : (charm ? '$CHARM only' : packages[tier]) +
+                  ' · ' +
+                  money(cost) +
+                  ' per paid spin'}
+              . One roll awards the complete bundle. Every three FREE symbols
+              award five spins in that mode. Banked spins play first and can
+              earn more symbols.
             </p>
             <p>
               {charm
                 ? 'No monthly cap or SQUIG awards.'
-                : 'First three paid turns boost SQUIG odds except on Extreme. All SQUIG symbols can be exchanged for $CHARM or redeemed for Squigs. Risk resets to Classic after one spin. Free spins use Classic standard odds. Win means the payout exceeds the fee.'}
+                : 'First three paid turns boost SQUIG odds except on Extreme. All SQUIG symbols can be exchanged for $CHARM or redeemed for Squigs. Risk resets to Classic after one spin. The monthly free turn is extra and expires at month end. The monthly gift includes at least 100 $CHARM. Earned spins use separate odds. Win means the payout exceeds the fee.'}
             </p>
             {!charm && (
+              <p>
+                Play Collector in three consecutive months without a SQUIG drop
+                to earn one symbol when month three closes. A drop or a missed
+                month resets the streak. Check History for awards.
+              </p>
+            )}
+            {!charm && !free && (
               <div className="mxline">
                 <b>Bundle</b>
                 <b>Boost / Standard</b>
@@ -624,7 +701,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                   {label(p, g.firstHit)}
                 </div>
                 <b>
-                  {charm
+                  {charm || free
                     ? percent(p.weight) + '%'
                     : percent(offers[tier].boosted[i].weight) +
                       '% / ' +

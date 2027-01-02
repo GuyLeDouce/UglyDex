@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import {
   ahead,
   brackets,
-  cap,
   inventory,
   money,
   ranges,
@@ -28,6 +27,7 @@ export function Exchange({
   const [cash, setCash] = useState(false);
   const [slot, choose] = useState(0);
   const [frame, tick] = useState(0);
+  const cap = game.cap;
   const p = game.players[id],
     left = cap - game.stats.redeemed;
   const stock = inventory(game, slot),
