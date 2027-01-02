@@ -238,7 +238,7 @@ button .v4dots .lit {
 }
 .mxoffers {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 .mmx .mxoffers button {
@@ -330,4 +330,54 @@ button .v4dots .lit {
   .mxoffers {
     gap: 3px;
   }
+}
+.mmx .mxoffers button:disabled {
+  opacity: 0.58;
+}
+@media (max-width: 450px) {
+  .mxoffers {
+    gap: 3px;
+  }
+  .mmx .mxoffers button small {
+    font-size: 9px;
+  }
+  .mmx .mxoffers button b {
+    font-size: 1.08em;
+  }
+  .mmx .mxoffers button {
+    font-size: 12px;
+  }
+}
+.vmeters {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 16px;
+  border-radius: 16px;
+  background: #0a0717;
+}
+.vmeters div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  align-items: center;
+}
+.vmeters progress {
+  width: 100%;
+  height: 9px;
+  grid-column: 1/-1;
+  accent-color: #78ffce;
+  border: none;
+  background: #352455;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.vmeters progress::-webkit-progress-bar {
+  background: #352455;
+}
+.vmeters progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #8360ff, #7fffd1);
+}
+.vmeters div:last-child progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #d059fa, #ffce62);
 }
