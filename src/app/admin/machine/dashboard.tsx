@@ -3,7 +3,7 @@ import { useState } from 'react';
 import {
   advance,
   brackets,
-  cap,
+  freeCollector,
   inventory,
   money,
   names,
@@ -33,13 +33,15 @@ export function Dashboard({
   change: (fn: (draft: Game) => void) => void;
 }) {
   const [batch, setBatch] = useState<Upgrade | 'mixed'>(classic);
+  const cap = g.cap;
   const m = g.stats,
     [c, u] = m.modes;
   const net = c.inflow + u.inflow - c.outflow - u.outflow - m.payouts;
   const due = g.players.reduce((n, p) => n + liability(p), 0);
   const queued = g.players.filter((p) => p.request >= 0);
   const selected = batch === 'mixed' ? null : offers[batch];
-  const free = summary(offers[classic].standard, 0);
+  const free = summary(freeCollector, 0);
+  const standard = summary(offers[classic].standard, 0);
   const cashOnly = summary(unlimited, 500);
   const chain = (free.expectedTickets * 5) / 3;
   const waiting = g.players.filter((p) => p.symbols >= 5);
@@ -95,6 +97,14 @@ export function Dashboard({
           ['SQUIG symbols issued', c.squigs],
           ['Spent on Squigs', m.spent],
           ['Symbols held', total],
+          ['Monthly free turns used', m.monthly],
+          ['Streak awards last month', g.previous[0]?.guarantees ?? 0],
+          [
+            'Streak awards pending',
+            g.players.filter((p) => p.dry === 2 && !p.monthlyFree && !p.hit)
+              .length,
+          ],
+          ['Cabinet symbols spent', m.cosmetics],
           ['Collectors holding 5+', waiting.length],
           ['Listing value redeemed', fmt(m.listingValue)],
           ['Net since launch', fmt(g.reserve - startingReserve)],
@@ -214,8 +224,14 @@ export function Dashboard({
         spin generates {chain.toFixed(2)} further turns on average. Forecast
         includes repeat wins with sufficient reserve, excludes symbol exchanges
         and Squigs. Standard Classic averages{' '}
-        {money(Math.round(free.expectedCash / (1 - chain)))} per paid spin.
-        $CHARM Only averages{' '}
+        {money(
+          Math.round(
+            standard.expectedCash +
+              (((standard.expectedTickets * 5) / 3) * free.expectedCash) /
+                (1 - chain),
+          ),
+        )}{' '}
+        per paid spin. $CHARM Only averages{' '}
         {money(
           Math.round(
             cashOnly.expectedCash / (1 - (cashOnly.expectedTickets * 5) / 3),
@@ -299,9 +315,10 @@ export function Dashboard({
       )}
       <p>
         Uses remaining affordable Collector turns and free spins, then processes
-        requests. Starting balance is 120K per demo. Optional income uses
-        rounded 30-day tier averages at 0.025 per UglyPoint daily, with private
-        scores estimated.
+        requests. Reset with monthly income only in Admin controls to test
+        without the 120K opening balance. Optional income uses rounded 30-day
+        tier averages at 0.025 per UglyPoint daily, with private scores
+        estimated.
       </p>
       <button
         className="v4action"
@@ -321,7 +338,8 @@ export function Dashboard({
       </button>
       <p>
         Advancing forfeits unused paid plays. It renews the First Three Boost
-        and shared cap. Symbols, free spins, inventory and balances carry over.
+        and monthly free turn. The selected cap, symbols, earned free spins,
+        inventory and balances carry over.
       </p>
       {g.previous.length > 0 && (
         <>

@@ -223,7 +223,9 @@ export function Collect({
       <h2>
         {done
           ? b.jackpot
-            ? 'Holy fkn Ugly!'
+            ? r.upgrade === 3
+              ? 'Extreme Jackpot!'
+              : 'Holy fkn Ugly!'
             : 'Collected!'
           : 'Crack & Collect'}
       </h2>

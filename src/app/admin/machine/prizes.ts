@@ -17,21 +17,22 @@ type Row = [
   squigs?: number,
   free?: number,
 ];
+// Row 1 is a cash win. Higher-fee tiers trade hit rate for larger amounts.
 const common: Row[] = [
-  [700, 1],
-  [240, 2],
-  [20, 0, 0, 1],
-  [20, 1, 0, 1],
-  [15, 2, 0, 1],
-  [5, 0, 0, 2],
+  [360, 1],
+  [190, 3],
+  [50, 0, 0, 1],
+  [220, 1, 0, 1],
+  [150, 2, 0, 1],
+  [30, 0, 0, 2],
 ];
 const uncommon: Row[] = [
-  [320, 2],
-  [370, 3],
-  [50, 0, 0, 1],
-  [130, 2, 0, 1],
-  [25, 0, 0, 2],
-  [35, 3, 0, 2],
+  [180, 2],
+  [360, 3],
+  [25, 0, 0, 1],
+  [110, 2, 0, 1],
+  [15, 0, 0, 2],
+  [240, 3, 0, 2],
   [35, 0, 1],
   [25, 0, 1, 1],
   [10, 2, 1],
@@ -59,13 +60,13 @@ const legend: Row[] = [
   [5, 5, 10, 5],
 ];
 const pools = [common, uncommon, rare, legend];
-// Low, Classic, High, Extreme, Starter. Keep V4.4 jackpot ceilings.
+// Low, Classic, High, Extreme, Starter. Extreme uses its own guaranteed table.
 const values = [
-  [0, 200, 850, 2800, 10000, 25000],
-  [0, 500, 2000, 5500, 25000, 100000],
-  [0, 1500, 6000, 13000, 50000, 200000],
+  [0, 200, 850, 2800, 12500, 50000],
+  [0, 500, 2000, 5500, 35000, 150000],
+  [0, 1500, 6000, 13000, 75000, 350000],
   [0, 2500, 5000, 10000, 15000, 15000],
-  [0, 50, 125, 550, 2500, 5000],
+  [0, 50, 125, 550, 5000, 15000],
 ];
 const rarity = [
   [505, 460, 32, 3],
@@ -96,13 +97,13 @@ function prize(
 }
 // Keep Extreme at 85/15 and raise five-symbol drops to 7%.
 const extreme = [
-  prize(2, 450000, 2500, 1, 0, false, true),
-  prize(2, 250000, 5000, 1, 0, false, true),
+  prize(2, 350000, 2500, 1, 0, false, true),
+  prize(2, 350000, 32500, 1, 0, false, true),
   prize(2, 150000, 0, 1, 1, false, true),
   prize(3, 30000, 10000, 2, 0, false, true),
   prize(3, 45000, 15000, 3, 2, false, true),
   prize(3, 70000, 0, 5, 3, false, true),
-  prize(3, 5000, 15000, 10, 5, true, true),
+  prize(3, 5000, 750000, 10, 5, true, true),
 ];
 export function collector(boost: boolean, t: number) {
   if (t === 3) return extreme;
@@ -114,21 +115,13 @@ export function collector(boost: boolean, t: number) {
     weights[2] += extra - (t === 4 ? 1 : 8);
     weights[3] += t === 4 ? 1 : 8;
   }
-  // FREE always pays five Classic spins per three stars. Limit star
-  // frequency at the lower fees without removing any capsule combination.
-  const ticketDivisor = t === 4 ? 16 : t === 0 ? 4 : 1;
   return pools.flatMap((rows, level) => {
     const adjusted = rows.map(([weight]) => weight);
-    rows.forEach(([weight, , count, stars], index) => {
-      if (!stars || ticketDivisor === 1) return;
-      const target = rows.findIndex(
-        ([, , symbols, free]) => !free && (symbols ?? 0) === (count ?? 0),
-      );
-      if (target < 0) return; // Keep unique jackpots intact.
-      const shift = weight - Math.ceil(weight / ticketDivisor);
-      adjusted[index] -= shift;
-      adjusted[target] += shift;
-    });
+    if (level === 0) {
+      const shift = [-5, 40, 70, 0, 110][t];
+      adjusted[0] -= shift;
+      adjusted[1] += shift;
+    }
     return rows.map(([, denom, count, tickets], index) =>
       prize(
         level,
@@ -141,17 +134,41 @@ export function collector(boost: boolean, t: number) {
     );
   });
 }
+// Earned free turns use a separate pool to limit repeat spin chains.
+// Keeping the same row order lets admins exercise every capsule variant.
+const freeWeights = [
+  [680, 200, 20, 50, 40, 10],
+  [390, 380, 40, 100, 20, 50, 10, 6, 4],
+];
+export const freeCollector = pools.flatMap((rows, level) =>
+  rows.map(([weight, denom, count, tickets], i) =>
+    prize(
+      level,
+      [945, 53, 1, 1][level] * (freeWeights[level]?.[i] ?? weight),
+      level === 0 && i === 1 ? 150 : values[4][denom],
+      count,
+      tickets,
+      denom === 5,
+    ),
+  ),
+);
+// A monthly turn cannot generate another monthly turn.
+export const monthlyGift = freeCollector.map((p, i) => ({
+  ...p,
+  weight: p.level === 0 ? 945 * [360, 200, 40, 220, 150, 30][i] : p.weight,
+  value: Math.max(100, p.value),
+}));
 // Unlimited never issues SQUIGs. Keep its free-spin ladder independent.
 export const unlimited = [
-  prize(0, 478000, 100),
-  prize(0, 250000, 500),
-  prize(1, 140000, 750),
-  prize(2, 40000, 2000),
-  prize(3, 5000, 8000, 0, 2, true),
-  prize(1, 60000, 0, 0, 1),
-  prize(0, 10000, 100, 0, 1),
-  prize(1, 10000, 500, 0, 1),
-  prize(1, 5000, 0, 0, 2),
+  prize(0, 400000, 50),
+  prize(0, 100000, 500),
+  prize(1, 270000, 550),
+  prize(2, 22000, 1000),
+  prize(3, 1000, 25000, 0, 2, true),
+  prize(1, 40000, 0, 0, 1),
+  prize(0, 110000, 50, 0, 1),
+  prize(1, 40000, 625, 0, 1),
+  prize(1, 15000, 0, 0, 2),
   prize(2, 2000, 2000, 0, 2),
 ];
 export const percent = (weight: number) => weight / (scale / 100);
