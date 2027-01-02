@@ -1,6 +1,6 @@
 import { machineChannel, postLink } from '@/domain/machine-share';
 import { useEffect, useRef, useState } from 'react';
-import { drawCard } from './scorecard';
+import { cardPng, drawCard } from './scorecard';
 import { shareText, type WeekScore } from './weekly';
 
 export function WeekCard({
@@ -86,8 +86,9 @@ export function WeekCard({
     let active = true;
     modal.showModal();
     drawCard(surface, score, title)
-      .then(() => {
-        if (active) setPng(surface.toDataURL('image/png'));
+      .then(() => cardPng(surface))
+      .then((url) => {
+        if (active) setPng(url);
       })
       .catch(() => {
         if (active) setFailed(true);
