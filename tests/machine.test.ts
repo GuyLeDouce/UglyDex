@@ -1,3 +1,8 @@
+import {
+  collectorComplete,
+  scoreFor,
+  shareText,
+} from '@/app/admin/machine/weekly';
 import { weeklyGift } from '@/app/admin/machine/prizes';
 import { expect, it, vi } from 'vitest';
 import {
@@ -919,4 +924,78 @@ it('quotes a switch without spending and blocks unavailable repeats', () => {
   p.used = p.limit;
   expect(replay(g, 39, 0, 4).label).toBe('');
   expect(replay(g, 39, 1).label).toBe('Spin again · 500 $CHARM');
+});
+
+it('waits for weekly gifts, regular free spins, all risk banks and paid Collector turns', () => {
+  const g = afterGift(),
+    p = g.players[0];
+  expect(collectorComplete(p)).toBe(false);
+  spin(g, 0, 0, 5, 3);
+  expect(p.used).toBe(p.limit);
+  expect(collectorComplete(p)).toBe(false);
+  for (let i = 0; i < 5; i++) spin(g, 0, 0, 0, 2);
+  expect(collectorComplete(p)).toBe(true);
+  p.bonus[0] = 1;
+  p.tickets[0] = 2;
+  spin(g, 0, 0, 2);
+  expect(p.bonus[0]).toBe(5);
+  expect(collectorComplete(p)).toBe(false);
+  for (let i = 0; i < 5; i++) spin(g, 0, 0, 0);
+  p.weeklyFree = true;
+  p.weeklyExtra = 1;
+  spin(g, 0, 0, 0);
+  expect(collectorComplete(p)).toBe(false);
+  spin(g, 0, 0, 0);
+  p.bonus[1] = 5;
+  expect(collectorComplete(p)).toBe(true);
+  expect(scoreFor(p, g.week)).toMatchObject({
+    paid: 1,
+    free: 13,
+    unlocked: 10,
+    spent: 30000,
+  });
+});
+it('isolates Collector spin winnings from wallets, exchanges, unlimited play, other players and weeks', () => {
+  const g = afterGift(),
+    p = g.players[0];
+  const last = spin(g, 0, 0, 32, 1)!;
+  const s = scoreFor(p, g.week);
+  expect(s).toMatchObject({
+    won: last.bundle!.value,
+    spent: 5000,
+    stars: 5,
+    symbols: 10,
+    unlocked: 5,
+    paid: 1,
+    free: 0,
+  });
+  const snapshot = structuredClone(s);
+  expect(convert(g, 0, 0)).toBeTruthy();
+  spin(g, 0, 1, 1);
+  expect(scoreFor(p, g.week)).toEqual(snapshot);
+  expect(scoreFor(g.players[1], g.week).won).toBe(0);
+  expect(shareText(s)).toContain('Simulated');
+  expect(shareText(s)).toContain('150,000 $CHARM won');
+  advance(g);
+  expect(collectorComplete(p)).toBe(false);
+  expect(scoreFor(p, g.week)).toMatchObject({
+    won: 0,
+    free: 0,
+    spent: 0,
+    paid: 0,
+    symbols: 0,
+  });
+});
+it('restores legacy receipts once and keeps the full score beyond the history limit', () => {
+  const g = afterGift(),
+    p = g.players[0];
+  spin(g, 0, 0, 0);
+  const old = structuredClone(p.score);
+  p.score = undefined;
+  for (let i = 0; i < 105; i++) spin(g, 0, 1, 0);
+  expect(p.history).toHaveLength(100);
+  expect(scoreFor(p, g.week)).toEqual(old);
+  expect(scoreFor(JSON.parse(JSON.stringify(p)), g.week)).toEqual(old);
+  p.score = undefined;
+  expect(scoreFor(p, g.week).partial).toBe(true);
 });
