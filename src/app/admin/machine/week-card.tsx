@@ -1,7 +1,7 @@
 import { machineChannel, postLink } from '@/domain/machine-share';
 import { useEffect, useRef, useState } from 'react';
 import { cardPng, drawCard } from './scorecard';
-import { shareText, type WeekScore } from './weekly';
+import { shareText, tweetText, type WeekScore } from './weekly';
 
 export function WeekCard({
   score,
@@ -25,7 +25,9 @@ export function WeekCard({
   const [error, setError] = useState('');
   const [posted, setPosted] = useState(false);
   const submitting = useRef(false);
+  const [offset, setOffset] = useState(0);
   const text = shareText(score);
+  const draft = tweetText(score, profile, offset);
   const link = postLink(url);
   const week = score.week;
   async function publish() {
@@ -124,7 +126,9 @@ export function WeekCard({
         )}
 
         <a
-          href={'https://x.com/intent/tweet?' + new URLSearchParams({ text })}
+          href={
+            'https://x.com/intent/tweet?' + new URLSearchParams({ text: draft })
+          }
           onClick={() => setPosted(true)}
           target="_blank"
           rel="noopener noreferrer"
@@ -135,6 +139,17 @@ export function WeekCard({
       {png && (
         <p>Download the card first, then attach it to your draft on X.</p>
       )}
+      <details className="weekClaim">
+        <summary>Preview X draft</summary>
+        <p aria-live="polite">{draft}</p>
+        <button
+          className="mxcta"
+          type="button"
+          onClick={() => setOffset((n) => n + 1)}
+        >
+          Try another draft
+        </button>
+      </details>
       {score.shared ? (
         <p>UglyBot shared your link. Bonus spin claimed.</p>
       ) : (
