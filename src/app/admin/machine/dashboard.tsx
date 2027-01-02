@@ -7,6 +7,11 @@ import {
   money,
   names,
   classic,
+  order,
+  liability,
+  rates,
+  settle,
+  creditIncome,
   offers,
   summary,
   packages,
@@ -26,10 +31,14 @@ export function Dashboard({
   game: Game;
   change: (fn: (draft: Game) => void) => void;
 }) {
-  const [batch, setBatch] = useState<Upgrade>(classic);
+  const [batch, setBatch] = useState<Upgrade | 'mixed'>(classic);
   const m = g.stats,
     [c, u] = m.modes;
-  const net = c.inflow + u.inflow - c.outflow - u.outflow;
+  const net = c.inflow + u.inflow - c.outflow - u.outflow - m.payouts;
+  const locked = g.players.reduce((n, p) => n + p.protected, 0),
+    due = g.players.reduce((n, p) => n + liability(p), 0);
+  const queued = g.players.filter((p) => p.request >= 0);
+  const selected = batch === 'mixed' ? null : offers[batch];
   const waiting = g.players.filter((p) => p.symbols >= 5);
   const total = g.players.reduce((n, p) => n + p.symbols, 0);
   const fmt = (n: number) => n.toLocaleString('en-US');
@@ -39,14 +48,53 @@ export function Dashboard({
         Month {g.month} · Simulated community · Includes {c.forced + u.forced}{' '}
         forced turns
       </p>
+      <div className="vmeters">
+        {(
+          [
+            ['Monthly Squigs', m.redeemed, cap],
+            ['Paid turns', c.paid, g.players.reduce((n, p) => n + p.limit, 0)],
+            ['Potential exchanges / reserve', due, g.reserve],
+          ] as const
+        ).map(([name, used, limit]) => (
+          <div key={name}>
+            <small>{name}</small>
+            <span>
+              {fmt(used)} / {fmt(limit)}
+            </span>
+            <progress
+              aria-label={name}
+              value={Math.min(used, limit)}
+              max={limit || 1}
+            />
+          </div>
+        ))}
+      </div>
       <div className="v4tiles">
         {[
           ['Demo reserve', fmt(g.reserve)],
           ['Net $CHARM retained', fmt(net)],
+          ['Exchange paid', fmt(m.payouts)],
+          ['Outstanding $CHARM value', fmt(due)],
+          ['Reserve after exchanges', fmt(g.reserve - due)],
+          ['Queued requests', queued.length],
+          [
+            'Extreme used',
+            g.players.filter((p) => p.extremeUsed).length + ' / 40',
+          ],
+          [
+            'Unique winners · all months',
+            g.players.filter((p) => p.redemptions > 0).length,
+          ],
+          ['Protected held', locked],
+          ['Exchangeable held', total - locked],
+          ['Protected issued', m.protectedIssued],
+          ['Protected spent', m.protectedSpent],
+          ['Converted to $CHARM', m.converted],
+          ['Demo income', fmt(m.income)],
           ['Participation', m.active.length + ' / ' + g.players.length],
           ['Redemptions', m.redeemed + ' / ' + cap],
           ['SQUIG symbols issued', c.squigs],
-          ['Symbols redeemed', m.spent],
+          ['Spent on Squigs', m.spent],
           ['Symbols held', total],
           ['Collectors holding 5+', waiting.length],
           ['Listing value redeemed', fmt(m.listingValue)],
@@ -63,12 +111,40 @@ export function Dashboard({
         from monthly issuance. Positive net means currency removed from player
         balances. NFT value is shown separately.
       </p>
-      {g.reserve + costs[3] < summary(offers[3].standard, costs[3]).max && (
+      <h3>Malformed Exchange</h3>
+      <p>
+        Outstanding value uses each profile’s best available bundles. Protected
+        symbols, including all pre-V4.4 balances, are for Squigs only. Net
+        retained includes conversions and excludes demo income.
+      </p>
+      {due > g.reserve && (
         <p role="alert">
-          Extreme unavailable. A spin requires enough funds for its maximum
-          payout.
+          Reserve cannot cover every exchange. Short by {money(due - g.reserve)}
+          .
         </p>
       )}
+      {rates.map(([n, amount], i) => (
+        <div key={n} className="mxline">
+          <span>
+            ◉ × {n} → {money(amount)}
+          </span>
+          <b>{m.exchanges[i]} paid</b>
+        </div>
+      ))}
+      <p>
+        Queue priority goes to the fewest lifetime wins. Ties are drawn
+        randomly. Empty brackets stay queued.
+      </p>
+      <button
+        className="v4action"
+        disabled={
+          !queued.some((p) => inventory(g, p.request).length) ||
+          m.redeemed >= cap
+        }
+        onClick={() => change(settle)}
+      >
+        Process queue · {queued.length}
+      </button>
       <div className="v4grid">
         <b>Month {g.month}</b>
         <b>Collector</b>
@@ -113,6 +189,7 @@ export function Dashboard({
             <div>
               {cost} icons · {ranges[b]}
               <small>
+                {queued.filter((p) => p.request === b).length} queued ·{' '}
                 {count ? count + ' available' : 'OUT OF STOCK'} ·{' '}
                 {g.players.filter((p) => p.symbols >= cost).length} eligible ·
                 Up to {capacity} now
@@ -134,33 +211,61 @@ export function Dashboard({
       </p>
       <h3>Run a community test</h3>
       <p>
-        V4.3 paid Collector turns ·{' '}
-        {packages.map((name, i) => name + ' ' + c.packages[i]).join(' · ')}. Net
+        V4.4 paid Collector turns ·{' '}
+        {order.map((i) => packages[i] + ' ' + c.packages[i]).join(' · ')}. Net
         currency wins {c.wins}.
       </p>
       <label>
         Batch risk per paid spin
         <select
           value={batch}
-          onChange={(e) => setBatch(+e.target.value as Upgrade)}
+          onChange={(e) =>
+            setBatch(
+              e.target.value === 'mixed'
+                ? 'mixed'
+                : (+e.target.value as Upgrade),
+            )
+          }
         >
-          {packages.map((name, i) => (
-            <option key={name} value={i}>
-              {name} · {money(costs[i])}
+          <option value="mixed">Mixed risks + Exchange</option>
+          {order.map((i) => (
+            <option key={i} value={i}>
+              {packages[i]} · {money(costs[i])}
             </option>
           ))}
         </select>
       </label>
+      {batch === 'mixed' || !selected ? (
+        <p>
+          Extreme first when affordable. Then 25% Low, 60% Classic, 15% High,
+          stepping down to Starter as needed. Ten collectors pursue $CHARM. The
+          rest target the four vault brackets. Half of blocked requests try a
+          cash fallback with earned symbols.
+        </p>
+      ) : (
+        <p>
+          Net win · {summary(selected.boosted, costs[batch]).win}% boosted /{' '}
+          {summary(selected.standard, costs[batch]).win}% standard · Max{' '}
+          {money(summary(selected.standard, costs[batch]).max)}.{' '}
+          {batch === 3
+            ? 'One paid turn per collector. Guaranteed 1–10 SQUIG.'
+            : ''}{' '}
+          Single-risk batches target 5 or 10 symbols.
+        </p>
+      )}
       <p>
-        Net win chance · {summary(offers[batch].boosted, costs[batch]).win}%
-        boosted / {summary(offers[batch].standard, costs[batch]).win}% standard
-        · Jackpot {money(summary(offers[batch].standard, costs[batch]).max)}
+        Uses remaining affordable Collector turns and free spins, then processes
+        requests. Starting balance is 120K per demo. Optional income uses
+        rounded 30-day tier averages at 0.025 per UglyPoint daily, with private
+        scores estimated.
       </p>
-      <p>
-        Use remaining affordable Collector spins and bonuses across all 40
-        profiles, then try redemptions in random order. 28 profiles target five
-        symbols and 12 target ten. No income or refill is assumed.
-      </p>
+      <button
+        className="v4action"
+        disabled={!!m.income}
+        onClick={() => change(creditIncome)}
+      >
+        {m.income ? 'Demo income credited' : '+ Credit monthly income'}
+      </button>
       <button
         className="v4action"
         onClick={() => change((d) => simulate(d, batch))}
@@ -180,10 +285,16 @@ export function Dashboard({
           {g.previous.map((s, i) => (
             <div key={i} className="mxline">
               <span>
-                Month {g.month - 1 - i} · {s.redeemed} Squigs
+                Month {g.month - 1 - i} · {s.redeemed} Squigs · {fmt(s.payouts)}{' '}
+                exchanged
               </span>
               <b>
-                {fmt(s.modes.reduce((n, t) => n + t.inflow - t.outflow, 0))}
+                {fmt(
+                  s.modes.reduce(
+                    (n, t) => n + t.inflow - t.outflow,
+                    -s.payouts,
+                  ),
+                )}
               </b>
             </div>
           ))}

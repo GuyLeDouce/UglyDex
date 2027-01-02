@@ -1,4 +1,4 @@
-// V4.3 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
+// V4.4 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
 // Nothing here is a wallet, a reservation, or a claim against live inventory.
 export const tiers = ['1–5', '6–15', '16–30', '31–50', '51–100', '101+'];
 export const levels = ['Common', 'Uncommon', 'Rare', 'Legendary'];
@@ -27,10 +27,17 @@ const cash = (value: number, weight: number, level: number) => ({
   kind: 'cash' as const,
 });
 const ticket = { value: 0, weight: 60, level: 1, kind: 'free' as const };
-export const packages = ['Low', 'Classic', 'High', 'Extreme'] as const;
-export type Upgrade = 0 | 1 | 2 | 3;
+export const packages = [
+  'Low',
+  'Classic',
+  'High',
+  'Extreme',
+  'Starter',
+] as const;
+export type Upgrade = 0 | 1 | 2 | 3 | 4;
+export const order: Upgrade[] = [4, 0, 1, 2, 3];
 export const classic = 1;
-export const costs = [2500, fees[0], 10000, 30000];
+export const costs = [2600, fees[0], 10000, 30000, 500];
 // Cash prizes ordered by payout. The floor absorbs the difference when
 // First Three Boost multiplies the two SQUIG weights by five.
 const profiles = [
@@ -55,18 +62,46 @@ const profiles = [
     single: [6000, 16],
     triple: 10000,
   },
-  {
-    cash: [10000, 17000, 25000, 50000, 90000, 175000, 500000],
-    weights: [230, 130, 80, 40, 17, 3],
-    free: [15000, 100],
-    single: [20000, 17],
-    triple: 50000,
-  },
 ] as const;
-const collector = (boost: boolean, t: Upgrade) => {
+type Prize = { value: number; weight: number; level: number } & (
+  | { kind: 'cash' | 'free' }
+  | { kind: 'squig'; count: number; ticket?: boolean; guaranteed?: boolean }
+);
+const extreme: Prize[] = [
+  [450, 2500, 1],
+  [250, 5000, 1],
+  [150, 0, 1],
+  [80, 10000, 2],
+  [50, 15000, 3],
+  [15, 0, 5],
+  [5, 0, 10],
+].map(([weight, value, count]) => ({
+  kind: 'squig',
+  guaranteed: true,
+  weight,
+  value,
+  count,
+  level: count === 1 ? 2 : 3,
+  ticket: value === 0 && count === 1,
+}));
+const collector = (boost: boolean, t: Upgrade): Prize[] => {
+  if (t === 3) return extreme;
+  if (t === 4) {
+    const w = boost ? 20 : 4;
+    return [
+      cash(100, 479 - w, 0),
+      cash(250, 180, 0),
+      cash(550, 300, 1),
+      cash(1000, 30, 1),
+      cash(2500, 5, 2),
+      cash(5000, 1, 3),
+      { ...ticket, level: 2, weight: 5, value: 100 },
+      { kind: 'squig', value: 100, weight: w, count: 1, level: 2 },
+    ];
+  }
   const profile = profiles[t],
     multiplier = boost ? 5 : 1;
-  const levels = t === 3 ? [2, 2, 2, 3, 3, 3, 3] : [0, 0, 1, 1, 2, 2, 3];
+  const levels = [0, 0, 1, 1, 2, 2, 3];
   const other = [
     ...profile.weights.map((weight, i) =>
       cash(profile.cash[i + 1], weight, levels[i + 1]),
@@ -75,7 +110,7 @@ const collector = (boost: boolean, t: Upgrade) => {
       ...ticket,
       value: profile.free[0],
       weight: profile.free[1],
-      level: t === 3 ? 2 : 1,
+      level: 1,
     },
     {
       value: profile.single[0],
@@ -114,14 +149,24 @@ export const unlimited = [
   cash(8000, 5, 3),
   ticket,
 ];
-type Prize = (typeof standard)[number] | (typeof unlimited)[number];
+const hasTicket = (p: Prize) =>
+  p.kind === 'free' || (p.kind === 'squig' && !!p.ticket);
 export function label(p: Prize, first = false) {
   if (p.kind === 'cash') return money(p.value);
-  const count = p.kind === 'squig' ? (p.count === 1 && first ? 2 : p.count) : 0;
+  const count =
+    p.kind === 'squig'
+      ? p.count === 1 && first && !p.guaranteed
+        ? 2
+        : p.count
+      : 0;
   const icon = count
     ? count + ' SQUIG symbol' + (count === 1 ? '' : 's')
     : 'FREE symbol';
-  return icon + (p.value ? ' + ' + money(p.value) : '');
+  return (
+    icon +
+    (count && hasTicket(p) ? ' + FREE symbol' : '') +
+    (p.value ? ' + ' + money(p.value) : '')
+  );
 }
 export function summary(table: Prize[], cost: number) {
   const pct = (match: (p: Prize) => boolean) =>
@@ -133,7 +178,7 @@ export function summary(table: Prize[], cost: number) {
     rare: pct((p) => p.level === 2),
     win: pct((p) => p.value > cost),
     symbol: pct((p) => p.kind === 'squig'),
-    free: pct((p) => p.kind === 'free'),
+    free: pct(hasTicket),
     max: Math.max(...table.map((p) => p.value)),
   };
 }
@@ -158,6 +203,12 @@ const month = () => ({
   redeemed: 0,
   spent: 0,
   listingValue: 0,
+  protectedIssued: 0,
+  protectedSpent: 0,
+  income: 0,
+  payouts: 0,
+  converted: 0,
+  exchanges: [0, 0, 0, 0],
 });
 export type Result = {
   title: string;
@@ -167,7 +218,7 @@ export type Result = {
   symbolCount?: number;
   upgrade?: Upgrade;
   legacyName?: string;
-  kind: Prize['kind'] | 'redeem';
+  kind: Prize['kind'] | 'redeem' | 'exchange';
   mode: Mode;
   cost: number;
   month: number;
@@ -181,6 +232,10 @@ export function fresh() {
       used: 0,
       balance: 120000,
       symbols: 3,
+      protected: 3,
+      extremeUsed: false,
+      redemptions: 0,
+      request: -1,
       firstHit: true,
       tickets: [0, 0],
       bonus: [0, 0],
@@ -219,6 +274,8 @@ export function block(g: Game, id: number, mode: Mode, t: Upgrade = classic) {
   const p = g.players[id],
     cost = price(p, mode, t);
   if (!mode && cost && p.used >= p.limit) return 'Monthly plays used';
+  if (!mode && cost && t === 3 && p.extremeUsed)
+    return 'Extreme used this month';
   if (p.balance < cost) return 'Low demo balance';
   if (
     g.reserve + cost <
@@ -254,7 +311,15 @@ export function spin(
   const prize = table[forced < 0 ? draw(table) : forced];
   if (!prize) return null;
   const cost = price(p, mode, t);
-  const first = p.firstHit;
+  const first = p.firstHit && !(prize.kind === 'squig' && prize.guaranteed);
+  // One fifth of boosted hits are the ordinary transferable odds. The
+  // other four fifths are bonus odds and only redeemable for a Squig.
+  const boostedOnly =
+    prize.kind === 'squig' &&
+    cost > 0 &&
+    t < 3 &&
+    p.used < boostLength &&
+    Math.random() < 0.8;
   const count =
     prize.kind === 'squig'
       ? first && prize.count === 1
@@ -264,6 +329,7 @@ export function spin(
   if (cost) {
     s.paid++;
     if (!mode) {
+      if (t === 3) p.extremeUsed = true;
       p.used++;
       s.packages[t]++;
       if (prize.value > cost) s.wins++;
@@ -279,7 +345,7 @@ export function spin(
   g.reserve += cost - prize.value;
   let detail =
     'Net ' + (prize.value > cost ? '+' : '') + money(prize.value - cost);
-  if (prize.kind === 'free') {
+  if (hasTicket(prize)) {
     s.tickets++;
     p.tickets[mode]++;
     if (p.tickets[mode] === 3) {
@@ -287,11 +353,20 @@ export function spin(
       p.bonus[mode] += 5;
       detail = '+5 free spins · ' + names[mode];
     } else detail = p.tickets[mode] + ' / 3 collected · ' + names[mode];
-  } else if (count) {
+  }
+  if (count && prize.kind === 'squig') {
+    const locked = boostedOnly ? count : count - prize.count;
+    p.protected += locked;
+    g.stats.protectedIssued += locked;
     p.firstHit = false;
     p.symbols += count;
     s.squigs += count;
-    detail = p.symbols + ' SQUIG symbols collected';
+    detail =
+      (prize.ticket ? detail + ' · ' : '') +
+      p.symbols +
+      ' total · ' +
+      p.protected +
+      ' protected';
   }
   if (!mode && cost && prize.kind !== 'cash')
     detail += ' · Net ' + money(prize.value - cost);
@@ -317,7 +392,18 @@ export function redeem(g: Game, id: number, b: number) {
   const p = g.players[id],
     cost = brackets[b],
     items = inventory(g, b);
-  if (!items.length || g.stats.redeemed >= cap || p.symbols < cost) return null;
+  if (
+    !items.length ||
+    g.stats.redeemed >= cap ||
+    p.symbols < cost ||
+    ahead(g, id)
+  )
+    return null;
+  const used = Math.min(cost, p.protected);
+  p.protected -= used;
+  g.stats.protectedSpent += used;
+  p.redemptions++;
+  p.request = -1;
   const item = items[Math.floor(Math.random() * items.length)];
   p.symbols -= cost;
   g.stats.redeemed++;
@@ -347,26 +433,164 @@ export function advance(g: Game) {
   g.previous = [g.stats, ...g.previous.slice(0, 11)];
   g.month++;
   g.stats = month();
-  for (const p of g.players) p.used = 0;
-}
-export function simulate(g: Game, t: Upgrade = classic) {
-  const order = g.players.map((_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
-  }
-  for (const id of order) {
-    // Stop even when a custom random source produces an endless free-spin chain.
-    for (let n = 0; n < 500 && !block(g, id, 0, t); n++) spin(g, id, 0, -1, t);
-  }
-  for (const id of order) {
-    const b = id % 10 < 7 ? 0 : 1;
-    while (g.stats.redeemed < cap && g.players[id].symbols >= brackets[b]) {
-      if (!redeem(g, id, b)) break;
-    }
+  for (const p of g.players) {
+    p.used = 0;
+    p.extremeUsed = false;
   }
 }
 
+export const rates = [
+  [1, 5000],
+  [3, 17500],
+  [5, 32500],
+  [10, 75000],
+] as const;
+export const available = (p: Player) => p.symbols - p.protected;
+export function liability(p: Player) {
+  let n = available(p),
+    value = 0;
+  for (const [cost, payout] of [...rates].reverse()) {
+    value += Math.floor(n / cost) * payout;
+    n %= cost;
+  }
+  return value;
+}
+export function convert(g: Game, id: number, b: number) {
+  const rate = rates[b],
+    p = g.players[id];
+  if (!rate || !p || available(p) < rate[0] || g.reserve < rate[1]) return null;
+  const [cost, value] = rate;
+  p.symbols -= cost;
+  p.balance += value;
+  g.reserve -= value;
+  if (p.symbols < brackets[p.request]) p.request = -1;
+  g.stats.exchanges[b]++;
+  g.stats.payouts += value;
+  g.stats.converted += cost;
+  return record(g, id, {
+    title: '+' + money(value),
+    kind: 'exchange',
+    mode: 0,
+    cost: 0,
+    level: b >= 2 ? 3 : 2,
+    detail: cost + ' exchangeable spent · ' + p.symbols + ' left',
+    forced: false,
+  });
+}
+export function request(g: Game, id: number, b: number) {
+  const p = g.players[id];
+  if (b === -1 || p.symbols >= brackets[b]) p.request = b;
+}
+export function ahead(g: Game, id: number) {
+  const p = g.players[id];
+  return g.players.some(
+    (q) =>
+      q.redemptions < p.redemptions &&
+      q.symbols >= brackets[q.request] &&
+      inventory(g, q.request).length > 0,
+  );
+}
+export function settle(g: Game) {
+  while (g.stats.redeemed < cap) {
+    const eligible = g.players
+      .map((p, id) => ({ p, id }))
+      .filter(
+        ({ p }) =>
+          p.symbols >= brackets[p.request] && inventory(g, p.request).length,
+      );
+    if (!eligible.length) break;
+    const min = Math.min(...eligible.map(({ p }) => p.redemptions));
+    const pool = eligible.filter(({ p }) => p.redemptions === min);
+    const { p, id } = pool[Math.floor(Math.random() * pool.length)];
+    if (!redeem(g, id, p.request)) break;
+  }
+}
+export function simulate(g: Game, t: Upgrade | 'mixed' = classic) {
+  const ids = g.players.map((_, i) => i);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  for (const id of ids) {
+    const p = g.players[id];
+    for (let n = 0; n < 500; n++) {
+      let risk = t;
+      if (risk === 'mixed') {
+        const r = Math.random();
+        risk =
+          !p.extremeUsed && !p.used && p.balance >= 30000
+            ? 3
+            : r < 0.25
+              ? 0
+              : r < 0.85
+                ? 1
+                : 2;
+        while (risk !== 4 && costs[risk] > p.balance)
+          risk = risk === 0 ? 4 : risk === 2 ? 1 : 0;
+      }
+      if (!spin(g, id, 0, -1, risk)) break;
+    }
+  }
+  for (const id of ids) {
+    const p = g.players[id];
+    if (p.request >= 0) continue;
+    // Stable community preferences across months, independent of tier order.
+    const goal = (id * 17 + 11) % 40;
+    if (t === 'mixed' && goal < 10) {
+      const rate = goal < 2 ? 0 : goal < 6 ? 1 : goal < 8 ? 2 : 3;
+      while (convert(g, id, rate)) {
+        /* spend whole bundles */
+      }
+    } else
+      request(
+        g,
+        id,
+        t === 'mixed'
+          ? goal < 30
+            ? 0
+            : goal < 36
+              ? 1
+              : goal < 38
+                ? 2
+                : 3
+          : id % 10 < 7
+            ? 0
+            : 1,
+      );
+  }
+  settle(g);
+  if (t === 'mixed')
+    for (const id of ids) {
+      const p = g.players[id];
+      if (p.request < 0 || Math.random() >= 0.5) continue;
+      while (available(p) >= 5 && convert(g, id, available(p) >= 10 ? 3 : 2)) {
+        /* optional currency fallback */
+      }
+    }
+}
+export function migrateV43(g: Game) {
+  for (const p of g.players) {
+    p.protected = p.symbols;
+    p.request = -1;
+    p.redemptions = p.history.filter((r) => r.kind === 'redeem').length;
+    p.extremeUsed = p.history.some(
+      (r) => r.month === g.month && r.upgrade === 3,
+    );
+  }
+  for (const m of [g.stats, ...g.previous]) {
+    Object.assign(m, {
+      protectedIssued: 0,
+      protectedSpent: 0,
+      income: 0,
+      payouts: 0,
+      converted: 0,
+      exchanges: [0, 0, 0, 0],
+    });
+    for (const s of m.modes)
+      s.packages = packages.map((_, i) => s.packages?.[i] ?? 0);
+  }
+  return g;
+}
 // Keep previously earned symbols, inventory, free spins and history in the
 // same tab. Round a partial pair up to avoid increasing the spend ceiling.
 export function migrateV4(g: Game) {
@@ -402,4 +626,17 @@ export function migrateV42(g: Game) {
   s.packages = packages.map(() => 0);
   s.wins = 0;
   return g;
+}
+
+// Rounded 30-day earnings from the Jan 1 public holding tiers. Private
+// scores estimated at the observed mean. Only anonymous tier means ship.
+export function creditIncome(g: Game) {
+  if (g.stats.income) return;
+  for (const p of g.players) {
+    const amount = [1142, 4866, 9878, 20191, 32817, 111922][
+      p.limit / boostLength - 1
+    ];
+    p.balance += amount;
+    g.stats.income += amount;
+  }
 }

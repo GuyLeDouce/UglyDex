@@ -1,0 +1,329 @@
+.vault {
+  --glow: #79ffce;
+  --edge: #49336e;
+  min-height: calc(100svh - 80px);
+  padding: 18px clamp(12px, 3vw, 50px) 40px;
+  background:
+    radial-gradient(ellipse at 26% 45%, #51218177, transparent 52%),
+    repeating-linear-gradient(115deg, #ffffff03 0 1px, transparent 1px 20px),
+    #0d091c;
+}
+.vault.gold {
+  --glow: #ffda60;
+}
+.vnav,
+.vlimit,
+.vtabs,
+.vbalances,
+.vchoices button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vnav,
+.vbody {
+  max-width: 1160px;
+  margin: auto;
+}
+.mmx .vnav button,
+.mmx .vqueued button {
+  color: var(--mint);
+  padding: 10px 0;
+}
+.vnav {
+  border-bottom: 1px solid var(--edge);
+  font-size: clamp(14px, 2vw, 21px);
+}
+.vnav span {
+  color: #ffe68d;
+}
+.vbody {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4%;
+  align-items: center;
+  margin-top: 26px;
+}
+.vdisplay {
+  text-align: center;
+  container-type: inline-size;
+}
+.vdisplay h1 {
+  font-size: 12cqw;
+  line-height: 0.93;
+}
+.vdisplay h1 span {
+  color: var(--glow);
+}
+.vportal {
+  position: relative;
+  width: min(72%, 42svh, 395px);
+  aspect-ratio: 1;
+  margin: 11% auto 6%;
+  isolation: isolate;
+  container-type: inline-size;
+}
+.vportal > div {
+  position: absolute;
+}
+.vsun {
+  inset: -19%;
+  background: repeating-conic-gradient(
+    #c185ff33 0 4deg,
+    transparent 5deg 15deg
+  );
+  mask-image: radial-gradient(black, transparent 70%);
+  z-index: -1;
+}
+.vring,
+.vbezel,
+.vwindow {
+  border-radius: 50%;
+}
+.vring {
+  inset: 0;
+  background: repeating-conic-gradient(
+    var(--glow) 0 4deg,
+    #1d1236 5deg 10deg,
+    #ab77eb 11deg 13deg,
+    #251435 14deg 30deg
+  );
+  box-shadow: 0 0 40px #a038ff88;
+  outline: 2px solid #b275fb;
+  outline-offset: 5px;
+}
+.vbezel {
+  inset: 4%;
+  background: conic-gradient(
+    #51326e,
+    #dfb1ff,
+    #3b245f,
+    #120d29,
+    #a174cd,
+    #51326e
+  );
+  border: 4px solid #140a23;
+  box-shadow: inset 0 0 0 2px #fff5;
+}
+.vwindow {
+  inset: 10%;
+  border: 1.6cqw solid #190f32;
+  background: radial-gradient(#ffca32, #ff8121 62%, #963314 63%);
+  background-size: cover;
+  background-position: center;
+  display: grid;
+  place-items: center;
+  font-size: 55cqw;
+  text-shadow: 0 3cqw #aa4625;
+  box-shadow:
+    0 0 0 0.9cqw var(--glow),
+    inset 0 0 6cqw #160e34;
+}
+.veyes,
+.vplate {
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  border: 1cqw solid #180d2c;
+  background: linear-gradient(#a356d2, #512687);
+  box-shadow:
+    inset 0 1cqw #f1abff,
+    0 1cqw #230c39;
+  border-radius: 10cqw;
+}
+.veyes {
+  top: -5%;
+  padding: 1.5cqw 3cqw;
+  gap: 1cqw;
+}
+.veyes i {
+  width: 10cqw;
+  aspect-ratio: 1;
+  background:
+    radial-gradient(circle at 60% 35%, white 0 9%, transparent 10%),
+    radial-gradient(#110822 25%, var(--glow) 27% 46%, #fff 48%);
+  border-radius: 50%;
+  border: 1cqw solid #1c102d;
+}
+.veyes i:nth-child(2) {
+  scale: 1.22;
+  translate: 0 -1cqw;
+}
+.vplate {
+  bottom: -3%;
+  padding: 2.4cqw 6cqw;
+  font-size: 7cqw;
+  white-space: nowrap;
+}
+.vcaption,
+.vault p,
+.vault summary {
+  font:
+    600 13px/1.5 var(--font-montserrat),
+    sans-serif;
+  color: #e2d4ff;
+}
+.vdesk {
+  border: 2px solid #714b9c;
+  border-radius: 26px;
+  padding: clamp(12px, 2vw, 26px);
+  background: linear-gradient(145deg, #2b1944, #110d22);
+  box-shadow:
+    0 8px 0 #080612,
+    inset 0 2px #c09bea66;
+}
+.vbalances {
+  text-align: center;
+  font-size: 30px;
+}
+.vbalances div {
+  flex: 1;
+}
+.vbalances small,
+.vchoices small,
+.vnav small {
+  font-size: clamp(9px, 1vw, 12px);
+  letter-spacing: 0;
+}
+.vbalances div:nth-child(2) small {
+  color: #e5aeff;
+}
+.vbalances div:last-child small {
+  color: #ffe68d;
+}
+.vlimit {
+  margin: 12px 0 18px;
+  color: #f2e5ff;
+}
+.vlimit div {
+  display: flex;
+  gap: 5px;
+}
+.vlimit i {
+  width: 14px;
+  height: 18px;
+  transform: skew(-12deg);
+  border-radius: 3px;
+  background: #45375f;
+}
+.vlimit i.lit {
+  background: #78ffcf;
+  box-shadow: 0 0 10px #78ffcf66;
+}
+.mmx .vtabs button {
+  flex: 1;
+  background: #100a20;
+  border-radius: 12px;
+  padding: 12px 0;
+  font-size: 19px;
+}
+.mmx .vtabs button[aria-pressed='true'],
+.mmx .vault .mxcta:enabled {
+  background: var(--glow);
+  color: #180d2d;
+}
+.mmx .vchoices button {
+  border: 1px solid #664d88;
+  border-radius: 12px;
+  padding: 13px 12px;
+  margin-top: 8px;
+  width: 100%;
+  font-size: clamp(16px, 1.65vw, 21px);
+  background: #120b20;
+}
+.mmx .vchoices button[aria-pressed='true'] {
+  border-color: var(--glow);
+  box-shadow: inset 0 0 22px #a279ff44;
+  color: var(--glow);
+}
+.vchoices b {
+  font-weight: 400;
+  color: #ffdc82;
+}
+.mmx .vault .mxcta {
+  width: 100%;
+  margin: 16px 0 4px;
+  font-size: clamp(18px, 1.8vw, 23px);
+  padding: 14px 8px;
+}
+.vault summary {
+  color: var(--mint);
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vsun,
+  .vring {
+    animation: vturn 32s linear infinite;
+  }
+  .vsun {
+    animation-direction: reverse;
+  }
+  .vwindow,
+  .vdesk {
+    animation: varrive 0.38s ease-out;
+  }
+  .veyes i {
+    animation: vblink 4s infinite;
+  }
+  .veyes i:nth-child(2) {
+    animation-delay: 0.14s;
+  }
+  @keyframes vturn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes varrive {
+    from {
+      opacity: 0;
+      transform: scale(0.86) translateY(5%);
+    }
+  }
+  @keyframes vblink {
+    0%,
+    42%,
+    48%,
+    100% {
+      transform: scaleY(1);
+    }
+    45% {
+      transform: scaleY(0.06);
+    }
+  }
+}
+@media (max-width: 760px) {
+  .vbody {
+    display: block;
+    margin-top: 14px;
+  }
+  .vdisplay > small {
+    display: none;
+  }
+  .vdisplay h1,
+  .vdisplay h1 span {
+    display: inline;
+    font-size: 8.5cqw;
+  }
+  .vportal {
+    width: min(52%, 25svh);
+    margin: 7% auto 5%;
+  }
+  .vcaption {
+    margin-bottom: 14px;
+    font-size: 11px;
+  }
+  .vlimit {
+    font-size: 14px;
+    margin: 6px 0 10px;
+  }
+  .mmx .vchoices button {
+    padding: 10px 8px;
+  }
+  .vault {
+    padding-top: 6px;
+  }
+  .vnav small {
+    font-size: 8px;
+  }
+}
