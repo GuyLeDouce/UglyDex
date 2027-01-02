@@ -12,7 +12,6 @@ vi.mock('@/server/auth', () => ({
   requireOrigin: (r: Request) => {
     if (r.headers.get('origin') !== 'https://uglydex.com') throw Error();
   },
-  authHash: () => 'ab1234567890',
   rateLimit: vi.fn(),
 }));
 const mocks = vi.hoisted(() => ({
@@ -46,11 +45,6 @@ function setup() {
   vi.stubEnv('AGENT_DISCORD_GUILD_ID', '123456789012345678');
   vi.stubEnv('AGENT_DISCORD_BOT_TOKEN', 'test');
   const mock = vi.fn(async (path: string) => {
-    if (path.startsWith('https://publish.x.com/oembed?'))
-      return Response.json({
-        url,
-        html: '<blockquote><p>Malformed Machine Simulated UGLY-AB1234567890</p></blockquote>',
-      });
     if (path.endsWith('/messages'))
       return Response.json({ channel_id: machineChannel, id: '456' });
     return Response.json({
@@ -62,40 +56,46 @@ function setup() {
   vi.stubGlobal('fetch', mock);
   return mock;
 }
-it('canonicalizes X links and rejects arbitrary hosts, profiles and extra paths', () => {
+it('canonicalizes X links and rejects unrelated hosts and malformed links', () => {
   expect(postLink(url.replace('x.com', 'twitter.com') + '?s=20')).toEqual({
     url,
     id: '1234567890123456789',
   });
   for (const input of [
-    url + '/photo/1',
+    'https://x.com@evil.test/status/1',
     url.replace('x.com', 'x.com.bad'),
     url.replace('https', 'http'),
-    'https://x.com/admin',
+    'https://x.com/one https://example.org',
   ])
     expect(postLink(input)).toBeNull();
 });
-it('only prepares a code on open and rejects non-admin, foreign-origin and wrong-channel requests', async () => {
+it('rejects preparation, non-admin, foreign-origin and wrong-channel requests', async () => {
   const mock = setup();
-  expect((await send({ action: 'prepare' })).status).toBe(200);
+  expect((await send({ action: 'prepare' })).status).toBe(400);
   expect((await send(publish, 'https://other.test')).status).toBe(403);
   vi.mocked(adminActor).mockResolvedValueOnce(null);
   expect((await send(publish)).status).toBe(403);
   expect((await send({ ...publish, channel: '111' })).status).toBe(400);
   expect(mock).not.toHaveBeenCalled();
 });
-it('rejects a post without the recap code before talking to Discord', async () => {
-  const mock = setup().mockResolvedValueOnce(
-    Response.json({ url, html: '<p>Malformed Machine simulated</p>' }),
+it('accepts X links without checking tweet contents or contacting X', async () => {
+  const mock = setup();
+  expect(postLink(url + '/photo/1?s=20')).toEqual(postLink(url));
+  expect(postLink('https://mobile.x.com/i/status/123')?.id).toBe('123');
+  expect((await send({ ...publish, url: 'https://x.com/example' })).ok).toBe(
+    true,
   );
-  expect((await send(publish)).ok).toBe(false);
-  expect(mock).toHaveBeenCalledTimes(1);
+  expect(mock.mock.calls.map(([path]) => path)).toEqual([
+    'https://discord.com/api/v10/channels/' + machineChannel,
+    'https://discord.com/api/v10/channels/' + machineChannel + '/messages',
+  ]);
 });
 it('posts one clean link without mentions to the pinned channel and blocks repeats', async () => {
   const mock = setup();
   expect(await (await send({ ...publish, url: url + '?s=20' })).json()).toEqual(
     { sent: true },
   );
+  expect(mock).toHaveBeenCalledTimes(2);
   expect(mock).toHaveBeenCalledWith(
     'https://discord.com/api/v10/channels/' + machineChannel + '/messages',
     expect.objectContaining({
@@ -116,12 +116,6 @@ it('posts one clean link without mentions to the pinned channel and blocks repea
 });
 it('refuses unconfirmed delivery', async () => {
   setup()
-    .mockResolvedValueOnce(
-      Response.json({
-        url,
-        html: '<p>Malformed Machine Simulated UGLY-AB1234567890</p>',
-      }),
-    )
     .mockResolvedValueOnce(
       Response.json({
         id: machineChannel,
