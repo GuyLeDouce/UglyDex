@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function Preview() {
   if (!(await adminActor())) notFound();
   const images = await Promise.all(
-    ['cabinet', ...pool.map(String), 'crank', 'pop', 'rare', 'legend'].map(
+    [...pool.map(String), 'crank', 'pop', 'rare', 'legend'].map(
       async (name) => {
         const audio = ['crank', 'pop', 'rare', 'legend'].includes(name);
         const bytes = await readFile(

@@ -53,17 +53,7 @@ function Medal({ kind }: { kind: Token }) {
           </>
         )}
         {coin ? (
-          <text
-            x="50"
-            y="72"
-            textAnchor="middle"
-            fill="#fff8b8"
-            stroke="#8c440e"
-            strokeWidth="2.5"
-            fontSize="66"
-          >
-            $
-          </text>
+          <image href="/claim/charm-coin.webp" width="100" height="100" />
         ) : (
           <>
             <path d="M18 45Q50 21 82 45L75 62Q50 71 25 62Z" fill="#2a1145" />

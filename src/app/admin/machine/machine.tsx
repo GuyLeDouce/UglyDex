@@ -58,6 +58,8 @@ import './collection.css';
 import './exchange.css';
 const colors = ['#d5d7ed', '#45f48d', '#42baff', '#ffc73a'];
 import './upgrades.css';
+import './reloaded.css';
+import { Shell } from './shell';
 const schema = 10;
 function start(id: number, incomeOnly = false) {
   const d = fresh();
@@ -276,7 +278,6 @@ export default function Machine({ art }: { art: Record<string, string> }) {
     else dialog.current.scrollTop = 0;
   }
   const styles = {
-    '--cabinet': 'url("' + art.cabinet + '")',
     '--tone': colors[result?.level ?? 0],
   } as CSSProperties;
   return (
@@ -284,7 +285,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
       data-finish={g.style}
       data-mod={g.equipped.join(' ')}
       style={styles}
-      className={'mmx ' + phase + (tier === 3 ? ' extreme' : '')}
+      className={'mmx reload ' + phase + (tier === 3 ? ' extreme' : '')}
       aria-label="Malformed Machine simulation"
     >
       {vault ? (
@@ -304,54 +305,63 @@ export default function Machine({ art }: { art: Record<string, string> }) {
         />
       ) : (
         <div className="mxstage">
-          <div className="mxart">
-            {g.equipped.includes(5) && (
-              <span
-                className="customFace"
-                role="img"
-                aria-label={'Squig #' + g.portrait}
-                style={{ backgroundImage: 'url(' + art[g.portrait] + ')' }}
-              />
-            )}
-            <Creature rolling={phase === 'rolling'} />
-            <div className="mxglow" />
-            <button
-              type="button"
-              ref={crank}
-              className="mxhandle"
-              tabIndex={-1}
-              disabled={locked}
-              aria-label="Turn machine handle"
-              onClick={() => play()}
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
-              }}
-              onPointerMove={(e) => {
-                if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-                const b = e.currentTarget.getBoundingClientRect();
-                const angle = Math.atan2(
-                  e.clientY - b.y - b.height / 2,
-                  e.clientX - b.x - b.width / 2,
-                );
-                e.currentTarget.style.setProperty(
-                  '--angle',
-                  angle + 0.45 + 'rad',
-                );
-              }}
-              onLostPointerCapture={() =>
-                crank.current?.style.removeProperty('--angle')
-              }
-            >
+          <div className="sqStage">
+            <div className="sqBurst" aria-hidden="true" />
+            <div className="sqCrew" aria-hidden="true">
               <i />
-            </button>
-            <div className="mxhatch">
-              <i className="mxball" />
+              <i />
+            </div>
+            <div className="mxart">
+              <Shell />
+              {g.equipped.includes(5) && (
+                <span
+                  className="customFace"
+                  role="img"
+                  aria-label={'Squig #' + g.portrait}
+                  style={{ backgroundImage: 'url(' + art[g.portrait] + ')' }}
+                />
+              )}
+              <Creature rolling={phase === 'rolling'} />
+              <div className="mxglow" />
+              <button
+                type="button"
+                ref={crank}
+                className="mxhandle"
+                tabIndex={-1}
+                disabled={locked}
+                aria-label="Turn machine handle"
+                onClick={() => play()}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }}
+                onPointerMove={(e) => {
+                  if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                  const b = e.currentTarget.getBoundingClientRect();
+                  const angle = Math.atan2(
+                    e.clientY - b.y - b.height / 2,
+                    e.clientX - b.x - b.width / 2,
+                  );
+                  e.currentTarget.style.setProperty(
+                    '--angle',
+                    angle + 0.45 + 'rad',
+                  );
+                }}
+                onLostPointerCapture={() =>
+                  crank.current?.style.removeProperty('--angle')
+                }
+              >
+                <i />
+              </button>
+              <div className="mxhatch">
+                <i className="mxball" />
+              </div>
             </div>
           </div>
           <div className="mxintro">
+            <div className="sqBrand" role="img" aria-label="Squigs Reloaded" />
             <div className="mxlock">
               ◈　ADMIN PREVIEW　 /　{' '}
-              {charm ? '$CHARM ONLY' : 'V4.9.3 · COLLECTOR'}
+              {charm ? '$CHARM ONLY' : 'V4.10 · COLLECTOR'}
             </div>
             <h1>
               Malformed <span>Machine</span>
@@ -488,6 +498,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             <div className="mxstats">
               <div>
                 <small>Demo balance</small>
+                <i className="sqCoin" aria-hidden="true" />
                 {money(g.balance)}
               </div>
               <div>
@@ -578,7 +589,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                   window.scrollTo(0, 0);
                 }}
               >
-                ✦ Lucky Dip
+                <i className="sqDip" aria-hidden="true" /> Lucky Dip
                 <small>
                   {game.stats.closed
                     ? 'View result'
@@ -591,7 +602,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 disabled={!ready || phase !== 'ready'}
                 onClick={() => menu('Modification Shop')}
               >
-                Modification Shop
+                <i className="sqMods" aria-hidden="true" /> Modification Shop
                 <small>{g.equipped.length + ' equipped'}</small>
               </button>
             </div>
@@ -636,7 +647,10 @@ export default function Machine({ art }: { art: Record<string, string> }) {
         >
           ×
         </button>
-        <h2>{panel === 'Economy' ? 'Admin economy' : panel}</h2>
+        <div className="sqBanner" data-page={panel}>
+          <i aria-hidden="true" />
+          <h2>{panel === 'Economy' ? 'Admin economy' : panel}</h2>
+        </div>
         {panel === 'Economy' ? (
           <Dashboard game={game} change={change} />
         ) : panel === 'Modification Shop' ? (
@@ -809,6 +823,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
           </>
         ) : (
           <>
+            <h3>Spin rewards</h3>
             <p>
               {free
                 ? bank === undefined
@@ -825,21 +840,26 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               Stars earned on free turns award regular free spins. Weekly spins
               play before banked spins. Both can earn more symbols.
             </p>
+            <h3>Weekly play</h3>
             <p>
               {charm
                 ? 'No weekly cap or SQUIG awards.'
                 : 'Each week, up to three paid turns boost SQUIG odds except on Extreme. All SQUIG symbols can be exchanged for $CHARM or redeemed for Squigs. Spin again keeps your paid tier and fee. Switch tiers on the receipt before spinning. Newly earned free spins take priority. Extreme can only be paid once per week. Each tier gets 3–8 weekly free turns that expire at reset. Welcome grants 500 $CHARM and five banked spins once per demo profile. The weekly gift includes at least 100 $CHARM. Regular free spins use separate odds. Win means the payout exceeds the fee.'}
             </p>
             {!charm && (
-              <p>
-                First Two · Play Collector at least once. If no symbol drops,
-                get one at week close until you’ve earned two in total. Then
-                earn one every two dry active weeks until five, then every
-                three. Skipping pauses progress. Spending never resets it. Each
-                extra Squig adds 1% to paid Collector cash, up to 25%, excluding
-                jackpots.
-              </p>
+              <>
+                <h3>First Two</h3>
+                <p>
+                  Play Collector at least once. If no symbol drops, get one at
+                  week close until you’ve earned two in total. Then earn one
+                  every two dry active weeks until five, then every three.
+                  Skipping pauses progress. Spending never resets it. Each extra
+                  Squig adds 1% to paid Collector cash, up to 25%, excluding
+                  jackpots.
+                </p>
+              </>
             )}
+            <h3>Capsule odds</h3>
             {!charm && !free && (
               <div className="mxline">
                 <b>Bundle</b>
@@ -849,7 +869,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             {table.map((p, i) => (
               <div key={i} className="mxline">
                 <div>
-                  <small style={{ color: colors[p.level] }}>
+                  <small className={'sqRarity r' + p.level}>
                     {levels[p.level]}
                   </small>
                   {label(p, g.firstHit)}

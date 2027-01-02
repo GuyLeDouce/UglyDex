@@ -1,0 +1,1012 @@
+/* Reloaded print palette. Scoped to the admin cabinet and its dialogs. */
+.mmx.reload {
+  --ink: #19162b;
+  --paper: #fffaeb;
+  --pink: #ffa3be;
+  --lemon: #ffda41;
+  --pool: #8cddff;
+  --lime: #91edbd;
+  --lilac: #c4acff;
+  --mint: var(--ink);
+  --cream: var(--ink);
+  --edge: var(--ink);
+  --stroke: 2px solid var(--ink);
+  --stamp: 0 3px 0 var(--ink);
+  --burst: polygon(
+    0 27%,
+    26% 32%,
+    15% 6%,
+    42% 22%,
+    53% 0,
+    61% 24%,
+    91% 8%,
+    79% 34%,
+    100% 39%,
+    82% 54%,
+    98% 73%,
+    71% 70%,
+    76% 100%,
+    52% 78%,
+    30% 96%,
+    31% 73%,
+    2% 83%,
+    19% 58%,
+    0 52%,
+    20% 43%
+  );
+  background-color: #aaa5ff;
+  background-image:
+    radial-gradient(#625bc633 1.1px, transparent 1.3px),
+    linear-gradient(135deg, #beb5ff, #949bfa);
+  background-size:
+    9px 9px,
+    cover;
+  color: var(--ink);
+}
+.reload .mxstage {
+  max-width: 1320px;
+  grid-template-columns: 53% 47%;
+  grid-template-rows: auto auto;
+  align-content: center;
+  padding: 28px 3% 46px;
+  gap: 16px 0;
+}
+.sqStage {
+  position: relative;
+  isolation: isolate;
+  grid-row: 1/3;
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+.sqBurst {
+  position: absolute;
+  inset: -3% -2%;
+  background: #d3cfff;
+  clip-path: var(--burst);
+  z-index: -2;
+}
+.sqCrew {
+  position: absolute;
+  inset: 0 -2% 9%;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: 0 0 50% 50% / 0 0 13% 13%;
+}
+.sqCrew i {
+  position: absolute;
+  bottom: -3%;
+  width: 46%;
+  aspect-ratio: 1;
+  background: center bottom / contain no-repeat;
+  filter: drop-shadow(2px 2px 0 #fffef1) drop-shadow(-2px -2px 0 #fffef1);
+  transform-origin: bottom;
+}
+.sqStage .sqCrew i:first-child {
+  left: 2%;
+  background-image: url('/arcade/210.webp');
+  rotate: -9deg;
+}
+.sqStage .sqCrew i:last-child {
+  right: 2%;
+  background-image: url('/arcade/328.webp');
+  rotate: 10deg;
+}
+.reload .mxart {
+  background: none;
+  mask-image: none;
+  width: 72%;
+  margin: 0;
+  grid-row: auto;
+}
+.sqShell {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.reload .mxeyes i {
+  border: clamp(2px, 0.32cqw, 4px) solid var(--ink);
+  background: white;
+  box-shadow: inset 0 -3px #d6d3f5;
+}
+.reload .mxeyes b {
+  width: 37%;
+  background: radial-gradient(circle at 33% 28%, white 0 10%, var(--ink) 13%);
+}
+.reload .mxeyes {
+  filter: none;
+}
+.reload .mxglow {
+  background: linear-gradient(
+    115deg,
+    transparent 14%,
+    #fff5 14% 19%,
+    transparent 19% 21%,
+    #fff4 21% 23%,
+    transparent 23%
+  );
+  box-shadow: inset 0 8px #25184740;
+}
+.reload .mxhandle i:before,
+.reload .mxhandle i:after {
+  border: clamp(2px, 0.32cqw, 4px) solid var(--ink);
+  background: var(--lemon);
+  box-shadow: inset 0 -4px #f59438;
+}
+.reload .mxhandle i:after {
+  background:
+    radial-gradient(circle at 33% 26%, white 0 11%, transparent 12%), #ff826d;
+}
+.reload .mxball {
+  border: 2px solid var(--ink);
+  background:
+    radial-gradient(ellipse at 30% 15%, white 0 5%, transparent 6%),
+    linear-gradient(var(--tone) 45%, var(--ink) 45% 55%, var(--paper) 55%);
+  box-shadow:
+    inset 0 -0.16em #2e166132,
+    0 3px #15162c66;
+}
+.reload .mxball:before,
+.reload .mxball:after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  inset: 33% 36%;
+  background: radial-gradient(var(--ink) 0 29%, white 32% 55%, var(--ink) 57%);
+  box-shadow: none;
+}
+.reload .mxball:before {
+  translate: -91% 12%;
+}
+.reload .mxball:after {
+  translate: 91% 12%;
+}
+.reload .mxorb .mxball {
+  border: 5px solid var(--ink);
+  filter: drop-shadow(0 8px 0 #17142655);
+}
+.reload .mxorb .mxball:before {
+  translate: none;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.reload .mxorb .mxball:after {
+  translate: none;
+  inset: 32% 8%;
+  border-radius: 0;
+  background:
+    radial-gradient(
+      circle at 17% 50%,
+      var(--ink) 0 7%,
+      white 8% 16%,
+      var(--ink) 17% 19%,
+      transparent 20%
+    ),
+    radial-gradient(
+      circle at 83% 50%,
+      var(--ink) 0 7%,
+      white 8% 16%,
+      var(--ink) 17% 19%,
+      transparent 20%
+    );
+}
+.reload .mxintro,
+.reload .mxconsole {
+  margin-inline: 4% 0;
+  width: 96%;
+}
+.reload .mxintro {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  align-items: center;
+  padding: 0;
+}
+.sqBrand {
+  width: 100%;
+  aspect-ratio: 166/96;
+  background: url('/brand/squigs-reloaded.webp') center/contain no-repeat;
+  rotate: -6deg;
+  filter: drop-shadow(0 3px #201534);
+}
+.reload .sqBrand {
+  grid-row: 1/3;
+}
+.reload .mxlock {
+  font-size: clamp(10px, 1cqw, 12px);
+  letter-spacing: 0.1em;
+}
+.reload h1,
+.reload dialog h2,
+.reload .dip49 h2 {
+  color: var(--lemon);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.105em var(--ink);
+  text-shadow:
+    0 0.065em var(--ink),
+    0.035em 0.105em var(--ink);
+  letter-spacing: 0.005em;
+  line-height: 0.95;
+}
+.reload .mxintro h1 {
+  font-size: min(4.85cqw, 62px);
+  margin: 4px 0 6px;
+  rotate: -2deg;
+}
+.reload h1 span {
+  color: white;
+  font-size: 1.06em;
+}
+.reload .mxconsole,
+.reload .vdesk,
+.reload dialog.mxpanel {
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 26px;
+  padding: clamp(14px, 1.7cqw, 22px);
+  box-shadow:
+    0 7px 0 var(--ink),
+    inset 0 -5px #efdfc5;
+}
+.reload .mxconsole {
+  position: relative;
+}
+.reload :is(button, select, summary):focus-visible {
+  outline: 3px solid #075ee9;
+  outline-offset: 3px;
+}
+.reload button:enabled {
+  transition: translate 0.13s ease;
+}
+.reload
+  :is(
+    .mxmodes button,
+    .mxmute,
+    .mxoffers button,
+    .m49nav button,
+    .v4action,
+    .v47finish,
+    .vtabs button,
+    .vchoices button,
+    .ccActions button,
+    .ccAll,
+    .mod49,
+    .mxclose,
+    .vnav button
+  ) {
+  color: var(--ink);
+  background: white;
+  border: var(--stroke);
+  box-shadow: var(--stamp);
+  border-radius: 14px;
+}
+.reload .mxmodes button {
+  font-size: clamp(14px, 1.5cqw, 18px);
+}
+.reload .mxmodes button[aria-pressed='true']:not(.mxmute),
+.reload .vtabs button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+  box-shadow: 0 3px #8c7ec1;
+}
+.reload .mxmute[aria-pressed='true'] {
+  background: var(--lime);
+}
+.reload .mxmute[aria-pressed='false'] {
+  background: #e4e0ed;
+  color: #413659;
+}
+.reload .mxrisk,
+.reload .mxexclusive,
+.reload .mxchance,
+.reload .v47track,
+.reload .mxrisk b {
+  color: var(--ink);
+  font-size: clamp(12px, 1.16cqw, 15px);
+}
+.reload .mxchance {
+  padding: 10px 0 6px;
+  color: #443666;
+}
+.reload .mxrisk {
+  margin: 10px 0;
+}
+.reload .mxoffers button {
+  background: white;
+  padding: 7px 0;
+  gap: 3px;
+  border-radius: 11px;
+  font-size: clamp(13px, 1.35cqw, 17px);
+}
+.reload .mxoffers button b {
+  color: inherit;
+  font-size: 1.1em;
+}
+.reload .mxoffers button:last-child {
+  background: var(--pink);
+  color: var(--ink);
+}
+.reload .mxoffers button[aria-pressed='true'],
+.reload .mxoffers button:last-child[aria-pressed='true'] {
+  background: var(--lemon);
+  box-shadow: 0 4px var(--ink);
+  translate: 0 -2px;
+}
+.reload .mxstats {
+  background: #fff;
+  border: var(--stroke);
+  border-radius: 18px;
+  font-size: clamp(20px, 2cqw, 28px);
+  padding: 12px;
+}
+.reload .mxstats small {
+  color: #4a3b64;
+  font-size: clamp(10px, 1cqw, 12px);
+}
+.reload .mxstats > div:nth-child(2) {
+  border-left: 2px dashed #bcb0ca;
+  padding-left: 4px;
+}
+.sqCoin {
+  display: inline-block;
+  vertical-align: -0.17em;
+  width: 1.15em;
+  aspect-ratio: 1;
+  margin-right: 0.18em;
+  background: url('/claim/charm-coin.webp') center/contain no-repeat;
+}
+.reload .v4progress {
+  margin-top: 10px;
+  gap: 8px;
+}
+.reload .v4progress > div,
+.reload .v4progress button {
+  background: #bcf6dc;
+  color: var(--ink);
+  border: var(--stroke);
+  gap: 4px;
+  padding: 7px 0;
+  font-size: clamp(15px, 1.42cqw, 19px);
+  border-radius: 12px;
+}
+.reload .v4progress button {
+  background: #e4d5ff;
+  box-shadow: var(--stamp);
+}
+.reload .v4dots i {
+  width: clamp(19px, 2.1cqw, 27px);
+  font-size: 16px;
+  background: #fff9;
+  color: #23193a61;
+  border: 1.5px solid #221b396b;
+}
+.reload .v4dots i.lit {
+  background: var(--lemon);
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: 0 2px var(--ink);
+}
+.reload .mxcta,
+.reload .vault .mxcta:enabled,
+.reload dialog .mxcta {
+  background: var(--lemon);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  box-shadow:
+    0 5px var(--ink),
+    inset 0 -5px #f19939,
+    inset 0 3px #fff39a;
+  border-radius: 18px;
+  padding: 15px 8px;
+  line-height: 1.1;
+}
+.reload .mxconsole .mxcta {
+  font-size: clamp(19px, 2.1cqw, 27px);
+  margin: 14px 0 13px;
+}
+.reload .mxnote {
+  font-size: clamp(14px, 1.38cqw, 18px);
+  margin-bottom: 11px;
+}
+.reload .m49nav button {
+  position: relative;
+  overflow: hidden;
+  background: var(--pool);
+  text-align: left;
+  padding: 11px 4px 11px 16%;
+  font-size: clamp(16px, 1.58cqw, 21px);
+  line-height: 1.03;
+}
+.reload .m49nav button:first-child {
+  color: var(--ink);
+  background: var(--pink);
+  border-color: var(--ink);
+}
+.reload .m49nav button small {
+  color: #362746;
+  font-size: 11px;
+}
+.reload .m49nav i {
+  position: absolute;
+  inset: 4% auto 0 -2%;
+  width: 36%;
+  background: bottom center/contain no-repeat;
+  pointer-events: none;
+}
+.reload .m49nav .sqDip {
+  background-image: url('/arcade/212.webp');
+}
+.reload .m49nav .sqMods {
+  background-image: url('/arcade/2748.webp');
+}
+.reload .m49tier,
+.reload .mxhint {
+  color: #483e5b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.reload .m49tier {
+  margin: 13px 0 8px;
+}
+.reload .mxlinks {
+  gap: 6px;
+  border-top: 2px dashed #cec5c2;
+  padding: 4px 0;
+  justify-content: space-around;
+}
+.reload .mxlinks button {
+  color: #30274d;
+  font-size: clamp(13px, 1.32cqw, 17px);
+}
+.reload .mxhint {
+  font-size: 11px;
+}
+.reload .customFace {
+  top: 64%;
+  left: 21%;
+  width: 16%;
+  rotate: -10deg;
+  box-shadow: none;
+  border: var(--stroke);
+}
+@media (hover: hover) {
+  .reload
+    :is(
+      .mxmodes button,
+      .mxoffers button,
+      .m49nav button,
+      .v4action,
+      .v47finish,
+      .vtabs button,
+      .vchoices button,
+      .ccActions button,
+      .ccAll,
+      .mod49,
+      .mxcta,
+      .v4progress button
+    ):enabled:hover {
+    translate: 0 -2px;
+    border-color: var(--ink);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sqSpark {
+    animation: sqTwinkle 2.5s ease-in-out infinite;
+  }
+  @keyframes sqTwinkle {
+    50% {
+      opacity: 0.42;
+    }
+  }
+  .rolling .sqCrew i {
+    animation: sqJump 0.45s ease-in-out 4;
+  }
+  @keyframes sqJump {
+    50% {
+      translate: 0 -5%;
+    }
+  }
+}
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .reload .mxstage {
+    max-width: 720px;
+    padding: 14px 0 88px;
+    gap: 0;
+  }
+  .reload .mxintro,
+  .reload .mxconsole {
+    width: 94%;
+    margin: 0;
+  }
+  .reload .mxintro {
+    grid-template-columns: 25% 75%;
+  }
+  .reload .mxintro h1 {
+    font-size: 6.45cqw;
+    white-space: nowrap;
+  }
+  .reload .mxintro h1 span {
+    display: inline;
+    font-size: 1em;
+  }
+  .sqStage {
+    width: min(94%, 49svh);
+    margin: 5px auto 0;
+  }
+  .reload .mxart {
+    width: 64%;
+  }
+  .reload .mxconsole {
+    padding: 12px 10px 16px;
+    border-radius: 20px;
+  }
+  .reload .mxstats {
+    font-size: clamp(16px, 4.9cqw, 23px);
+    padding: 9px;
+  }
+  .reload .v4progress > div,
+  .reload .v4progress button {
+    padding: 5px 0;
+    gap: 3px;
+  }
+  .reload .mxlinks button {
+    font-size: clamp(12px, 3.35cqw, 16px);
+  }
+  .reload .mxconsole .mxcta {
+    margin: 11px 0 12px;
+    padding: 12px 4px;
+  }
+  .reload .m49nav button {
+    font-size: clamp(14px, 4.1cqw, 18px);
+  }
+  .reload .m49nav button small {
+    font-size: 10px;
+  }
+}
+
+/* Field guides, collectibles and controls */
+.mmx.reload[data-mod~='2'] {
+  background-image:
+    radial-gradient(#6563cc33 1px, transparent 1.4px),
+    linear-gradient(125deg, #89ffda, #9ba0ff, #ffa9d3, #8affe0);
+  background-size:
+    9px 9px,
+    240% 240%;
+}
+.reload dialog::backdrop {
+  background: #1c1448bf;
+  backdrop-filter: blur(5px);
+}
+.reload dialog.mxpanel {
+  color: var(--ink);
+}
+.reload dialog.mxpanel :is(p, small, label, select),
+.reload dialog select,
+.reload .mxline b {
+  color: #382d52;
+}
+.reload dialog select {
+  background: white;
+  border: var(--stroke);
+  font-size: 16px;
+}
+.reload dialog hr,
+.reload .mxline {
+  border-top: 2px dashed #c2b7c5;
+}
+.reload .mxclose {
+  z-index: 2;
+  background: white;
+}
+.sqBanner {
+  --face: url('/arcade/210.webp');
+  display: flex;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  min-height: 80px;
+  overflow: hidden;
+  background: var(--pool);
+  border: var(--stroke);
+  border-radius: 15px;
+  margin: 0 0 18px;
+  padding: 9px 44px 9px 25%;
+}
+.sqBanner:before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 -5%;
+  width: 46%;
+  clip-path: var(--burst);
+  background: #ffffff70;
+  z-index: -1;
+}
+.sqBanner i {
+  position: absolute;
+  bottom: -5%;
+  left: 0;
+  width: 25%;
+  height: 100%;
+  background: var(--face) center bottom/contain no-repeat;
+}
+.sqBanner[data-page='Modification Shop'] {
+  --face: url('/arcade/2748.webp');
+}
+.sqBanner[data-page='Cabinet'] {
+  --face: url('/arcade/328.webp');
+  background: var(--pink);
+}
+.sqBanner[data-page='History'] {
+  --face: url('/arcade/1497.webp');
+  background: var(--lemon);
+}
+.sqBanner[data-page='Prizes & odds'] {
+  --face: url('/arcade/212.webp');
+  background: var(--lime);
+}
+.sqBanner[data-page='Economy'] {
+  --face: url('/claim/charm-coin.webp');
+  background: var(--lilac);
+}
+.reload .sqBanner h2 {
+  margin: 0;
+  color: white;
+  rotate: -2deg;
+  line-height: 1.05;
+}
+.reload .mxpanel .sqRarity {
+  display: block;
+  width: fit-content;
+  color: var(--ink);
+  font-size: 10px;
+  border: 1px solid;
+  border-radius: 6px;
+  padding: 3px 6px;
+  background: var(--pool);
+}
+.reload .sqRarity.r1 {
+  background: var(--lime);
+}
+.reload .sqRarity.r2 {
+  background: var(--lilac);
+}
+.reload .sqRarity.r3 {
+  background: var(--lemon);
+}
+.reload
+  .mxpanel
+  :is(.mod49, .v47finish, .v47badges div, .v4tiles div, .faces49 button) {
+  background: white;
+  color: var(--ink);
+  border: var(--stroke);
+  box-shadow: var(--stamp);
+}
+.reload .mxpanel :is(.mod49, .v47finish, .faces49 button)[aria-pressed='true'],
+.reload .v47badges [data-won='true'] {
+  background: var(--lime);
+  border-color: var(--ink);
+  box-shadow: var(--stamp);
+}
+.reload .mxpanel :is(.v47finish, .mod49) b,
+.reload .v47finish span {
+  color: var(--ink);
+}
+.reload .mxpanel .v47finish span {
+  background: var(--wash, var(--lilac));
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+.reload .mod49 i {
+  border: var(--stroke);
+  background-color: var(--lilac);
+}
+.reload .mxpanel .mod49:disabled {
+  opacity: 0.78;
+  background: #e8e3ef;
+}
+.reload .v4tiles div:nth-child(3n + 1) {
+  background: #ffed9e;
+}
+.reload .v4tiles div:nth-child(3n + 2) {
+  background: #d1f1ff;
+}
+.reload .v4tiles div:nth-child(3n) {
+  background: #d2f9df;
+}
+.reload .v4grid,
+.reload .vmeters {
+  color: var(--ink);
+  background: white;
+  border: var(--stroke);
+  border-radius: 12px;
+  padding: 10px;
+}
+.reload .v4dash h3 {
+  border-bottom: 2px solid;
+  padding-bottom: 6px;
+}
+.reload .mxpanel .v4action {
+  background: var(--pool);
+  color: var(--ink);
+  margin-block: 5px;
+}
+.reload .mxpanel .v4action:enabled:hover {
+  background: var(--lime);
+}
+/* Exchange */
+.reload .vault {
+  --glow: var(--lime);
+  background:
+    radial-gradient(#c8537133 1px, transparent 1.4px) 0 0/9px 9px,
+    #ffb79f;
+  overflow: hidden;
+  padding-bottom: 80px;
+}
+.reload .vault.gold {
+  --glow: var(--lemon);
+}
+.reload .vnav {
+  padding: 6px 0 14px;
+  border-bottom: 2px dashed #7b394b;
+}
+.reload .vnav button {
+  padding: 10px;
+}
+.reload
+  .vault
+  :is(
+    .vnav span,
+    .vdesk,
+    .vcaption,
+    p,
+    summary,
+    .vlimit,
+    .dipCount,
+    .vchoices b,
+    small
+  ) {
+  color: var(--ink);
+  text-shadow: none;
+}
+.reload .vdisplay .sqBrand {
+  width: 24%;
+  margin: 0 auto 8px;
+}
+.reload .vdisplay h1 {
+  font-size: 9cqw;
+  rotate: -2deg;
+}
+.reload .vdisplay h1 span {
+  font-size: 1em;
+  color: white;
+}
+.reload .vportal {
+  width: min(57%, 38svh);
+  margin: 10% auto 6%;
+}
+.reload .vsun {
+  background: #ffe8bc;
+  mask: none;
+  clip-path: var(--burst);
+  inset: -16% -32%;
+  animation: none;
+  z-index: -2;
+}
+.vportal .sqCrew {
+  inset: -10% -39% 8%;
+}
+.vportal .sqCrew i:first-child {
+  background-image: url('/arcade/1497.webp');
+  left: 0;
+  rotate: -11deg;
+}
+.vportal .sqCrew i:last-child {
+  background-image: url('/arcade/212.webp');
+  right: 0;
+  rotate: 11deg;
+}
+.reload .vring {
+  background: repeating-conic-gradient(
+    var(--ink) 0deg 9deg,
+    var(--glow) 9deg 18deg
+  );
+  border: var(--stroke);
+  box-shadow: none;
+  outline: none;
+}
+.reload .vbezel {
+  border: var(--stroke);
+  background: var(--lilac);
+}
+.reload .vwindow {
+  background-color: var(--pool);
+  box-shadow: none;
+  text-shadow: none;
+}
+.reload .vwindow .sqCoin {
+  width: 85%;
+  margin: 0;
+}
+.reload .veyes,
+.reload .vplate {
+  background: var(--glow);
+  box-shadow: 0 1cqw var(--ink);
+}
+.reload .vlimit i {
+  background: white;
+  border: var(--stroke);
+}
+.reload .vlimit i.lit {
+  background: var(--lime);
+  box-shadow: none;
+}
+.reload .vchoices button[aria-pressed='true'] {
+  background: var(--glow);
+  color: var(--ink);
+  box-shadow: var(--stamp);
+  border-color: var(--ink);
+}
+.reload .dip49 {
+  background: #ffe0ec;
+  border: var(--stroke);
+  padding: 12px;
+}
+.reload .dip49 h2 {
+  font-size: clamp(24px, 6vw, 35px);
+}
+@media (max-width: 760px) {
+  .reload .vportal {
+    width: min(53%, 24svh);
+    margin: 7% auto 5%;
+  }
+  .reload .vdisplay .sqBrand {
+    width: 19%;
+  }
+  .reload .vdisplay h1 {
+    font-size: 8cqw;
+  }
+  .reload .vbalances {
+    font-size: clamp(19px, 6vw, 26px);
+  }
+}
+
+/* Crack & Collect */
+.reload .mxreveal {
+  --mint: var(--lime);
+  color: var(--paper);
+  background:
+    radial-gradient(#ffffff14 1px, transparent 1.4px) 0 0/8px 8px,
+    radial-gradient(ellipse at center, #7451ac, #312767 76%);
+  border: 3px solid var(--ink);
+  box-shadow:
+    0 6px var(--ink),
+    inset 0 0 0 2px var(--tone);
+}
+.reload .mxepic {
+  background:
+    radial-gradient(#ffffff12 1.3px, transparent 1.5px) 0 0/10px 10px,
+    radial-gradient(ellipse, #1973c6, #252263 70%);
+  border: 0;
+  box-shadow: none;
+}
+.reload .mxlegend {
+  background:
+    radial-gradient(#ffffff14 1.3px, transparent 1.5px) 0 0/10px 10px,
+    radial-gradient(ellipse, #ec8448, #74265f 48%, #311447 75%);
+}
+.reload
+  .mxreveal
+  :is(.mxshow small, .mxprize strong, .ccSwitch, .ccNotice, .ccBoard > small) {
+  color: var(--paper);
+  text-shadow: 0 2px 2px var(--ink);
+}
+.reload .mxreveal h2 {
+  color: var(--lemon);
+  rotate: -2deg;
+}
+.reload .ccBoard {
+  text-shadow: none;
+}
+.reload .ccMeter,
+.reload .ccReceipt {
+  color: var(--ink);
+  border: var(--stroke);
+  background: var(--paper);
+  box-shadow: var(--stamp);
+}
+.reload .ccMeter {
+  background: var(--lemon);
+}
+.reload .ccMeter:nth-child(2) {
+  background: var(--lilac);
+}
+.reload .ccMeter:last-child {
+  background: var(--lime);
+}
+.reload .ccMeter small,
+.reload .ccReceipt > div,
+.reload .ccReceipt b {
+  color: var(--ink);
+}
+.reload .ccReceipt > div:last-child {
+  border-top: 2px dashed #9e8da7;
+}
+.reload .ccReceipt b {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #ffeb9c;
+}
+.reload .ccMilestones strong,
+.reload .ccItem b {
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--stroke);
+  border-radius: 10px;
+  box-shadow: var(--stamp);
+}
+.reload .ccMilestones strong,
+.reload .ccAll {
+  background: var(--lime);
+}
+.reload .ccMedal.coin {
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 3px 0 var(--ink));
+}
+.reload .ccMedal.squig {
+  border: var(--stroke);
+  box-shadow: 0 3px var(--ink);
+}
+.reload .ccActions button {
+  color: var(--ink);
+}
+.reload .ccActions .ccReady {
+  background: var(--lime);
+}
+.reload dialog .ccSwitch select {
+  background: white;
+  color: var(--ink);
+}
+.reload .mxpanel p {
+  margin-block: 8px 14px;
+}
+.reload .mxpanel > h3 {
+  font-size: 21px;
+  line-height: 1.2;
+  margin: 18px 0 8px;
+}
+.reload .v47badges {
+  margin-bottom: 18px;
+}
+.reload .mxepic .mxshow:after {
+  inset: -12% 0;
+}
+.reload .mxepic .ccBoard :is(h2, .ccNotice, small:not(.ccMeter small)) {
+  text-shadow:
+    0 2px var(--ink),
+    0 0 5px var(--ink);
+}
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .reload .mxlock {
+    font-size: clamp(9px, 2.55cqw, 13px);
+  }
+  .reload .mxrisk,
+  .reload .mxchance,
+  .reload .v47track {
+    font-size: clamp(12px, 2.7cqw, 15px);
+  }
+  .reload .mxlinks button {
+    font-size: clamp(11px, 3.25cqw, 16px);
+  }
+  .reload .mxoffers button {
+    font-size: clamp(11px, 3.25cqw, 17px);
+  }
+  .reload .mxmodes button {
+    font-size: clamp(13px, 3.6cqw, 19px);
+  }
+  .reload .sqBurst {
+    inset: -3% 0;
+  }
+}

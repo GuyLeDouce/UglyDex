@@ -88,12 +88,16 @@ export function Exchange({
       </div>
       <div className="vbody">
         <div className="vdisplay">
-          <small>◈　SIMULATED VAULT　◈</small>
+          <div className="sqBrand" role="img" aria-label="Squigs Reloaded" />
           <h1>
             Malformed <span>Exchange</span>
           </h1>
           <div className="vportal" aria-hidden="true">
             <div className="vsun" />
+            <div className="sqCrew">
+              <i />
+              <i />
+            </div>
             <div className="vring" />
             <div className="vbezel" />
             <div
@@ -105,7 +109,7 @@ export function Exchange({
                   : undefined
               }
             >
-              {cash ? '$' : !item ? '?' : null}
+              {cash ? <i className="sqCoin" /> : !item ? '?' : null}
             </div>
             <div className="veyes">
               <i />
