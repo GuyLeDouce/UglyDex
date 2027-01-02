@@ -104,11 +104,11 @@ export async function drawCard(
       c.fillStyle = '#1658bf33';
       c.fill();
     }
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 12; i++) {
     c.save();
     c.translate(
       i % 2 ? 1180 - ((i * 83) % 232) : 20 + ((i * 83) % 232),
-      50 + ((i * 97) % 440),
+      38 + ((i * 97) % 68),
     );
     c.rotate(i * 1.3);
     box(-8, -18, 16, 36, 4, [yellow, '#ff6ab1', '#fff', '#57ffb8'][i % 4], 3);
@@ -118,13 +118,18 @@ export async function drawCard(
   c.beginPath();
   c.roundRect(0, 0, size, 503, 95);
   c.clip();
-  c.drawImage(left, -70, 165, 460, 460);
-  c.drawImage(right, 810, 165, 460, 460);
+  // Keep each portrait at its native aspect ratio and align the faces beside the title.
+  const portrait = (img: HTMLImageElement, center: number, height: number) => {
+    const width = (height * img.naturalWidth) / img.naturalHeight;
+    c.drawImage(img, center - width / 2, 500 - height, width, height);
+  };
+  portrait(left, 154, 375);
+  portrait(right, 1046, 313);
   c.restore();
   c.save();
   c.translate(600, 195);
   c.rotate(-0.045);
-  c.drawImage(logo, -390, -156, 780, 312);
+  c.drawImage(logo, -320, -128, 640, 256);
   c.restore();
   box(56, 448, 1088, 625, 52, ink);
   box(56, 434, 1088, 625, 52, '#fffdf2', 10);
