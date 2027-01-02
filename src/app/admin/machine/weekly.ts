@@ -144,3 +144,32 @@ export function tweetText(s: WeekScore, profile: number, offset = 0) {
   const index = (s.week - 1 + profile + offset) % choices.length;
   return choices[index] + '\n\n@SquigsNFT · UglyDex · Simulated';
 }
+
+// Standalone examples only. Never read or update a collector's ledger.
+const examples = [
+  ['Big win', [12500, 35000, 150000]],
+  ['Profit', [5250, 5950, 8750]],
+  ['Break even', [5000, 5000, 5000]],
+  ['Small loss', [4800, 4250, 3500]],
+  ['Wrecked', [2200, 1350, 600]],
+  ['Free spins only', [450, 750, 1500]],
+  ['Recorded spins', [1250, 4500, 10500]],
+] as const;
+
+export const tweetGallery = examples.flatMap(([label, payouts]) =>
+  payouts.map((won, i) => {
+    const freeOnly = label === 'Free spins only';
+    const score: WeekScore = {
+      week: 1,
+      spent: freeOnly ? 0 : 5000,
+      won,
+      paid: freeOnly ? 0 : 1,
+      free: 3 + i,
+      symbols: i,
+      stars: 2 - i,
+      unlocked: 0,
+      partial: label === 'Recorded spins',
+    };
+    return { label, score, draft: tweetText(score, 0, i) };
+  }),
+);
