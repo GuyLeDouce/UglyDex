@@ -282,3 +282,22 @@
     }
   }
 }
+
+.mmx dialog .ccSwitch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px auto 0;
+  width: 95%;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.mmx dialog .ccSwitch select {
+  min-width: 0;
+  width: auto;
+  flex: 1;
+  margin: 0;
+  padding: 9px 6px;
+  font-size: 13px;
+}
