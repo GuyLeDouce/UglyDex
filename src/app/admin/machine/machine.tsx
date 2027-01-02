@@ -17,6 +17,8 @@ import {
   summary,
   costs,
   packages,
+  classic,
+  migrateV42,
   upgradeLedger,
   type Upgrade,
   boostLength,
@@ -34,7 +36,7 @@ import {
 import './machine.css';
 import './collection.css';
 const colors = ['#d5d7ed', '#45f48d', '#42baff', '#ffc73a'];
-const key = 'uglydex:machine:v4:demo:3';
+const key = 'uglydex:machine:v4:demo:4';
 const panels = [
   'Prizes & odds',
   'History',
@@ -47,7 +49,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   const [ready, init] = useState(false);
   const [saved, persist] = useState(true);
   const [id, choose] = useState(39);
-  const [upgrade, select] = useState<Upgrade>(0);
+  const [upgrade, select] = useState<Upgrade>(classic);
   const [charm, setCharm] = useState(false);
   const [forced, force] = useState(-1);
   const [phase, set] = useState<'ready' | 'rolling' | 'drop' | 'open'>('ready');
@@ -61,7 +63,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   const [before, remember] = useState<Game['players'][number] | null>(null);
   const g = before ?? game.players[id],
     mode: Mode = charm ? 1 : 0;
-  const tier = charm || g.bonus[mode] ? 0 : upgrade;
+  const tier = charm || g.bonus[mode] ? classic : upgrade;
   const table = odds(g, mode, tier),
     cost = charm ? fees[1] : costs[tier],
     info = summary(table, cost),
@@ -78,9 +80,11 @@ export default function Machine({ art }: { art: Record<string, string> }) {
     const task = window.setTimeout(() => {
       try {
         const current = sessionStorage.getItem(key);
+        const v42 = sessionStorage.getItem('uglydex:machine:v4:demo:3');
         const prior = sessionStorage.getItem('uglydex:machine:v4:demo:2');
         const data =
           current ??
+          v42 ??
           prior ??
           sessionStorage.getItem('uglydex:machine:v4:demo:1');
         if (data) {
@@ -92,7 +96,9 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             update(
               current
                 ? state.game
-                : upgradeLedger(prior ? state.game : migrateV4(state.game)),
+                : v42
+                  ? migrateV42(state.game)
+                  : upgradeLedger(prior ? state.game : migrateV4(state.game)),
             );
             choose(state.id);
             setCharm(state.charm);
@@ -119,7 +125,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   function change(fn: (draft: Game) => void) {
     const draft = structuredClone(game);
     fn(draft);
-    select(0);
+    select(classic);
     update(draft);
     force(-1);
   }
@@ -161,7 +167,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
     set('open');
   }
   function back() {
-    select(0);
+    select(classic);
     fx.stop();
     reveal.current?.close();
     set('ready');
@@ -178,7 +184,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   return (
     <section
       style={styles}
-      className={'mmx ' + phase}
+      className={'mmx ' + phase + (tier === 3 ? ' extreme' : '')}
       aria-label="Malformed Machine simulation"
     >
       <div className="mxstage">
@@ -220,7 +226,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
         </div>
         <div className="mxintro">
           <div className="mxlock">
-            ◈　ADMIN PREVIEW　 /　 {charm ? '$CHARM ONLY' : 'V4.2 · COLLECTOR'}
+            ◈　ADMIN PREVIEW　 /　 {charm ? '$CHARM ONLY' : 'V4.3 · COLLECTOR'}
           </div>
           <h1>
             Malformed <span>Machine</span>
@@ -236,7 +242,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 onClick={() => {
                   if (charm !== !!i) {
                     force(-1);
-                    select(0);
+                    select(classic);
                     setCharm(!!i);
                   }
                 }}
@@ -247,31 +253,45 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             {toggleSound}
           </div>
           {!charm && !free && (
-            <div
-              role="group"
-              aria-label="Next spin price in $CHARM"
-              className="mxoffers"
-            >
-              {packages.map((name, i) => {
-                const price = costs[i],
-                  win = summary(odds(g, 0, i as Upgrade), price).win;
-                return (
-                  <button
-                    key={name}
-                    disabled={phase !== 'ready'}
-                    aria-pressed={tier === i}
-                    onClick={() => {
-                      select(i as Upgrade);
-                      force(-1);
-                    }}
-                  >
-                    {name}
-                    <b>{price.toLocaleString('en-US')}</b>
-                    <small>{win}% net win</small>
-                  </button>
-                );
-              })}
-            </div>
+            <>
+              <div className="mxrisk" aria-live="polite">
+                <b>{packages[tier]} risk</b>
+                <span>
+                  {info.loss}% loss chance · Up to −
+                  {info.maxLoss.toLocaleString('en-US')}
+                </span>
+              </div>
+              <div
+                role="group"
+                aria-label="Collector risk for next paid spin"
+                className="mxoffers"
+              >
+                {packages.map((name, i) => {
+                  const price = costs[i],
+                    win = summary(odds(g, 0, i as Upgrade), price).win;
+                  return (
+                    <button
+                      key={name}
+                      disabled={phase !== 'ready'}
+                      aria-pressed={tier === i}
+                      onClick={() => {
+                        select(i as Upgrade);
+                        force(-1);
+                      }}
+                    >
+                      {name}
+                      <b>{price.toLocaleString('en-US')}</b>
+                      <small>{win}% net win</small>
+                    </button>
+                  );
+                })}
+              </div>
+              {tier === 3 && (
+                <div className="mxexclusive">
+                  {info.rare}% Rare · {info.legendary}% Legendary only
+                </div>
+              )}
+            </>
           )}
           {!charm && (
             <div className="mxchance">
@@ -344,7 +364,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 ? 'No monthly cap · No SQUIG symbols'
                 : g.firstHit
                   ? 'First SQUIG hit · Rare ×2 or Legendary ×3'
-                  : tier
+                  : tier !== classic
                     ? 'One spin only · Resets to Classic'
                     : 'Symbol prizes also pay $CHARM'}
           </div>
@@ -443,7 +463,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               <select
                 value={id}
                 onChange={(e) => {
-                  select(0);
+                  select(classic);
                   choose(+e.target.value);
                   force(-1);
                 }}
@@ -478,7 +498,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                     'Reset all simulated collectors, stock and history in this tab?',
                   )
                 ) {
-                  select(0);
+                  select(classic);
                   update(fresh());
                   force(-1);
                   dialog.current?.close();
@@ -498,9 +518,10 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                   {r.title}
                   <small>
                     M{r.month} ·{' '}
-                    {r.upgrade !== undefined
-                      ? packages[r.upgrade]
-                      : names[r.mode]}{' '}
+                    {r.legacyName ??
+                      (r.upgrade !== undefined
+                        ? packages[r.upgrade]
+                        : names[r.mode])}{' '}
                     ·{' '}
                     {r.kind === 'redeem'
                       ? r.detail
@@ -524,7 +545,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             <p>
               {charm
                 ? 'No monthly cap or SQUIG awards.'
-                : 'Your first three paid spins each month get boosted odds. Upgrades apply to one paid spin. Free spins use Classic standard odds. A net win means the currency payout exceeds the entire fee. Symbol awards are separate.'}
+                : 'Your first three paid spins each month get boosted odds. Risk resets to Classic after one paid spin. Higher risk raises the fee, potential loss and jackpot. Rare balls can still lose $CHARM. Free spins use Classic standard odds. A net win means the currency payout exceeds the entire fee. Symbol awards are separate.'}
             </p>
             {!charm && (
               <div className="mxline">

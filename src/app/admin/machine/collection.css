@@ -238,7 +238,7 @@ button .v4dots .lit {
 }
 .mxoffers {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
 .mmx .mxoffers button {
@@ -284,5 +284,50 @@ button .v4dots .lit {
   }
   .mxchance {
     padding: 6px 0;
+  }
+}
+.mxrisk,
+.mxexclusive {
+  font-size: clamp(12px, 1.2cqw, 18px);
+  color: #ffcedb;
+}
+.mxrisk {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0;
+}
+.mxrisk b {
+  color: #fff;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.mxexclusive {
+  color: #ffd478;
+  margin-top: 6px;
+}
+.mmx .mxoffers button:last-child {
+  background: linear-gradient(125deg, #133a6a, #542746);
+  color: #fff1b1;
+}
+.mmx .mxoffers button:last-child[aria-pressed='true'] {
+  box-shadow:
+    inset 0 0 0 1px #ffe389,
+    0 0 12px #ffbf3044;
+}
+.mmx.extreme .mxglass .mxball {
+  --tone: #42baff !important;
+}
+.mmx.extreme .mxglass .mxball:nth-child(7n) {
+  --tone: #ffc73a !important;
+}
+@media (max-width: 380px) {
+  .mmx .mxoffers button small {
+    font-size: 9px;
+  }
+  .mxoffers {
+    gap: 3px;
   }
 }

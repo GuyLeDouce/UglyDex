@@ -4,6 +4,7 @@ import {
   offers,
   costs,
   summary,
+  migrateV42,
   upgradeLedger,
   fees,
   migrateV4,
@@ -186,35 +187,75 @@ it('keeps earned progress and rounds odd V4 usage up on upgrade', () => {
     bonus: [2, 1],
   });
 });
-it('shows exact net win rates after the full fee on all offers', () => {
-  for (const t of [0, 1, 2] as const) {
+it('matches every roll to the displayed risk, including Extreme rarity and symbol awards', () => {
+  expect(costs).toEqual([2500, 5000, 10000, 30000]);
+  for (const t of [0, 1, 2, 3] as const) {
     for (const table of [offers[t].boosted, offers[t].standard]) {
+      const boost = table === offers[t].boosted;
       const outcomes = Array.from(
         { length: 1000 },
         (_, i) => table[draw(table, i / 1000)],
       );
-      expect(outcomes.every(Boolean)).toBe(true);
-      expect(table.reduce((s, r) => s + r.weight, 0)).toBe(1000);
-      expect(outcomes.filter((o) => o.value > costs[t])).toHaveLength(
-        350 + t * 50,
-      );
-      expect(summary(table, costs[t])).toMatchObject({
-        win: 35 + t * 5,
-        max: 100000 + t * 50000,
-        free: 6 + t * 2,
+      for (const prize of table) {
+        expect(prize.weight).toBeGreaterThan(0);
+        expect(outcomes.filter((p) => p === prize)).toHaveLength(prize.weight);
+      }
+      const info = summary(table, costs[t]);
+      expect(info).toMatchObject({
+        win: [50, 35, 24, boost ? 15 : 14.2][t],
+        loss: [
+          boost ? 49 : 49.8,
+          boost ? 64 : 64.8,
+          boost ? 75 : 75.8,
+          boost ? 85 : 85.8,
+        ][t],
+        maxLoss: [1250, 3500, 6500, 20000][t],
+        max: [25000, 100000, 200000, 500000][t],
+        free: [2, 6, 8, 10][t],
       });
-      expect(outcomes.filter((o) => o.kind === 'squig').length).toBe(
-        (17 + t) * (table === offers[t].boosted ? 5 : 1),
+      expect(outcomes.filter((p) => p.kind === 'squig')).toHaveLength(
+        [17, 17, 18, 19][t] * (boost ? 5 : 1),
       );
+      if (t === 3) {
+        expect(outcomes.every((p) => p.level === 2 || p.level === 3)).toBe(
+          true,
+        );
+        expect(info.legendary).toBe(info.win);
+      }
     }
   }
+});
+it('reserves the full Extreme jackpot and uses Classic for free plays', () => {
+  const g = fresh();
+  g.reserve = 469999;
+  expect(spin(g, 0, 0, 6, 3)).toBeNull();
+  g.reserve++;
+  expect(spin(g, 0, 0, 6, 3)).toMatchObject({
+    cost: 30000,
+    level: 3,
+    balance: 590000,
+  });
+  expect(g.reserve).toBe(0);
+  g.reserve = startingReserve;
+  g.players[0].bonus[0] = 1;
+  expect(spin(g, 0, 0, 0, 3)).toMatchObject({ cost: 0, level: 0 });
+  expect(g.stats.modes[0].packages).toEqual([0, 0, 0, 1]);
+});
+it('keeps V4.2 history and progress separate from risk counts', () => {
+  const g = fresh();
+  spin(g, 0, 0, 8, 2);
+  const p = migrateV42(g).players[0];
+  expect(p.history[0].legacyName).toBe('Max');
+  expect(p.firstHit).toBe(false);
+  expect(p.symbols).toBe(5);
+  expect(g.stats.modes[0].packages).toEqual([0, 0, 0, 0]);
 });
 it('pays the cash kicker and starter pair once, including across months', () => {
   const g = fresh(),
     p = g.players[0];
   expect(spin(g, 0, 0, 8, 2)).toMatchObject({
     symbolCount: 2,
-    balance: 120000,
+    balance: 116000,
     cost: 10000,
   });
   expect(p.symbols).toBe(5);
@@ -222,10 +263,10 @@ it('pays the cash kicker and starter pair once, including across months', () => 
   advance(g);
   expect(spin(g, 0, 0, 8, 1)).toMatchObject({
     symbolCount: 1,
-    balance: 117500,
-    cost: 7500,
+    balance: 113500,
+    cost: 5000,
   });
-  expect(g.stats.modes[0].packages).toEqual([0, 1, 0]);
+  expect(g.stats.modes[0].packages).toEqual([0, 1, 0, 0]);
   expect(p.symbols).toBe(1);
 });
 it('protects the reserve and never upgrades bonus or unlimited spins', () => {

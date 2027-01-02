@@ -6,6 +6,9 @@ import {
   inventory,
   money,
   names,
+  classic,
+  offers,
+  summary,
   packages,
   costs,
   type Upgrade,
@@ -23,7 +26,7 @@ export function Dashboard({
   game: Game;
   change: (fn: (draft: Game) => void) => void;
 }) {
-  const [batch, setBatch] = useState<Upgrade>(0);
+  const [batch, setBatch] = useState<Upgrade>(classic);
   const m = g.stats,
     [c, u] = m.modes;
   const net = c.inflow + u.inflow - c.outflow - u.outflow;
@@ -60,9 +63,10 @@ export function Dashboard({
         from monthly issuance. Positive net means currency removed from player
         balances. NFT value is shown separately.
       </p>
-      {g.reserve < 100000 && (
+      {g.reserve + costs[3] < summary(offers[3].standard, costs[3]).max && (
         <p role="alert">
-          Low reserve. A spin requires enough funds for its maximum payout.
+          Extreme unavailable. A spin requires enough funds for its maximum
+          payout.
         </p>
       )}
       <div className="v4grid">
@@ -130,12 +134,12 @@ export function Dashboard({
       </p>
       <h3>Run a community test</h3>
       <p>
-        V4.2 paid Collector turns ·{' '}
+        V4.3 paid Collector turns ·{' '}
         {packages.map((name, i) => name + ' ' + c.packages[i]).join(' · ')}. Net
         currency wins {c.wins}.
       </p>
       <label>
-        Batch price per paid spin
+        Batch risk per paid spin
         <select
           value={batch}
           onChange={(e) => setBatch(+e.target.value as Upgrade)}
@@ -147,6 +151,11 @@ export function Dashboard({
           ))}
         </select>
       </label>
+      <p>
+        Net win chance · {summary(offers[batch].boosted, costs[batch]).win}%
+        boosted / {summary(offers[batch].standard, costs[batch]).win}% standard
+        · Jackpot {money(summary(offers[batch].standard, costs[batch]).max)}
+      </p>
       <p>
         Use remaining affordable Collector spins and bonuses across all 40
         profiles, then try redemptions in random order. 28 profiles target five

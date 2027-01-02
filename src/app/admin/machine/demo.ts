@@ -1,4 +1,4 @@
-// V4.1 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
+// V4.3 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
 // Nothing here is a wallet, a reservation, or a claim against live inventory.
 export const tiers = ['1–5', '6–15', '16–30', '31–50', '51–100', '101+'];
 export const levels = ['Common', 'Uncommon', 'Rare', 'Legendary'];
@@ -27,31 +27,66 @@ const cash = (value: number, weight: number, level: number) => ({
   kind: 'cash' as const,
 });
 const ticket = { value: 0, weight: 60, level: 1, kind: 'free' as const };
-export const packages = ['Classic', 'Plus', 'Max'] as const;
-export type Upgrade = 0 | 1 | 2;
-export const costs = [fees[0], 7500, 10000];
+export const packages = ['Low', 'Classic', 'High', 'Extreme'] as const;
+export type Upgrade = 0 | 1 | 2 | 3;
+export const classic = 1;
+export const costs = [2500, fees[0], 10000, 30000];
+// Cash prizes ordered by payout. The floor absorbs the difference when
+// First Three Boost multiplies the two SQUIG weights by five.
+const profiles = [
+  {
+    cash: [1250, 1800, 2750, 3500, 5000, 10000, 25000],
+    weights: [150, 430, 50, 15, 4, 1],
+    free: [1500, 20],
+    single: [1500, 15],
+    triple: 2500,
+  },
+  {
+    cash: [1500, 2500, 6000, 10000, 20000, 50000, 100000],
+    weights: [220, 260, 70, 15, 4, 1],
+    free: [2000, 60],
+    single: [2500, 15],
+    triple: 5000,
+  },
+  {
+    cash: [3500, 6000, 13000, 20000, 40000, 100000, 200000],
+    weights: [220, 140, 65, 25, 8, 2],
+    free: [4000, 80],
+    single: [6000, 16],
+    triple: 10000,
+  },
+  {
+    cash: [10000, 17000, 25000, 50000, 90000, 175000, 500000],
+    weights: [230, 130, 80, 40, 17, 3],
+    free: [15000, 100],
+    single: [20000, 17],
+    triple: 50000,
+  },
+] as const;
 const collector = (boost: boolean, t: Upgrade) => {
-  const single = (boost ? 5 : 1) * (15 + t);
-  const triple = boost ? 10 : 2;
-  const factor = 2 + t;
+  const profile = profiles[t],
+    multiplier = boost ? 5 : 1;
+  const levels = t === 3 ? [2, 2, 2, 3, 3, 3, 3] : [0, 0, 1, 1, 2, 2, 3];
   const other = [
-    cash([2500, 3000, 4000][t], [220, 175, 130][t], 0),
-    cash([6000, 9500, 11500][t], [260, 305, 370][t], 1),
-    cash(5000 * factor, [70, 75, 60][t], 1),
-    cash(10000 * factor, 15, 2),
-    cash(25000 * factor, 4, 2),
-    cash(50000 * factor, 1, 3),
-    { ...ticket, value: [2000, 2500, 5000][t], weight: 60 + 20 * t },
+    ...profile.weights.map((weight, i) =>
+      cash(profile.cash[i + 1], weight, levels[i + 1]),
+    ),
     {
-      value: [2500, 5000, 10000][t],
-      weight: single,
+      ...ticket,
+      value: profile.free[0],
+      weight: profile.free[1],
+      level: t === 3 ? 2 : 1,
+    },
+    {
+      value: profile.single[0],
+      weight: profile.single[1] * multiplier,
       level: 2,
       kind: 'squig' as const,
       count: 1,
     },
     {
-      value: costs[t],
-      weight: triple,
+      value: profile.triple,
+      weight: 2 * multiplier,
       level: 3,
       kind: 'squig' as const,
       count: 3,
@@ -59,9 +94,9 @@ const collector = (boost: boolean, t: Upgrade) => {
   ];
   return [
     cash(
-      t === 2 ? 2000 : 1500,
+      profile.cash[0],
       1000 - other.reduce((n, p) => n + p.weight, 0),
-      0,
+      levels[0],
     ),
     ...other,
   ];
@@ -70,7 +105,7 @@ export const offers = packages.map((_, idx) => ({
   boosted: collector(true, idx as Upgrade),
   standard: collector(false, idx as Upgrade),
 }));
-export const { boosted, standard } = offers[0];
+export const { boosted, standard } = offers[classic];
 export const unlimited = [
   cash(100, 450, 0),
   cash(500, 310, 0),
@@ -79,7 +114,7 @@ export const unlimited = [
   cash(8000, 5, 3),
   ticket,
 ];
-type Prize = (typeof standard)[number];
+type Prize = (typeof standard)[number] | (typeof unlimited)[number];
 export function label(p: Prize, first = false) {
   if (p.kind === 'cash') return money(p.value);
   const count = p.kind === 'squig' ? (p.count === 1 && first ? 2 : p.count) : 0;
@@ -92,6 +127,10 @@ export function summary(table: Prize[], cost: number) {
   const pct = (match: (p: Prize) => boolean) =>
     table.reduce((n, p) => n + (match(p) ? p.weight : 0), 0) / 10;
   return {
+    loss: pct((p) => p.value < cost),
+    maxLoss: cost - Math.min(...table.map((p) => p.value)),
+    legendary: pct((p) => p.level === 3),
+    rare: pct((p) => p.level === 2),
     win: pct((p) => p.value > cost),
     symbol: pct((p) => p.kind === 'squig'),
     free: pct((p) => p.kind === 'free'),
@@ -110,7 +149,7 @@ const stats = () => ({
   tickets: 0,
   squigs: 0,
   forced: 0,
-  packages: [0, 0, 0],
+  packages: packages.map(() => 0),
   wins: 0,
 });
 const month = () => ({
@@ -127,6 +166,7 @@ export type Result = {
   token?: number;
   symbolCount?: number;
   upgrade?: Upgrade;
+  legacyName?: string;
   kind: Prize['kind'] | 'redeem';
   mode: Mode;
   cost: number;
@@ -163,7 +203,7 @@ export function fresh() {
 }
 export type Game = ReturnType<typeof fresh>;
 export type Player = Game['players'][number];
-export function odds(p: Player, mode: Mode, t: Upgrade = 0) {
+export function odds(p: Player, mode: Mode, t: Upgrade = classic) {
   return mode
     ? unlimited
     : p.bonus[0]
@@ -175,7 +215,7 @@ export function odds(p: Player, mode: Mode, t: Upgrade = 0) {
 export function price(p: Player, mode: Mode, t: Upgrade) {
   return p.bonus[mode] ? 0 : mode ? fees[1] : costs[t];
 }
-export function block(g: Game, id: number, mode: Mode, t: Upgrade = 0) {
+export function block(g: Game, id: number, mode: Mode, t: Upgrade = classic) {
   const p = g.players[id],
     cost = price(p, mode, t);
   if (!mode && cost && p.used >= p.limit) return 'Monthly plays used';
@@ -205,7 +245,7 @@ export function spin(
   id: number,
   mode: Mode,
   forced = -1,
-  t: Upgrade = 0,
+  t: Upgrade = classic,
 ) {
   if (block(g, id, mode, t)) return null;
   const p = g.players[id],
@@ -253,6 +293,8 @@ export function spin(
     s.squigs += count;
     detail = p.symbols + ' SQUIG symbols collected';
   }
+  if (!mode && cost && prize.kind !== 'cash')
+    detail += ' · Net ' + money(prize.value - cost);
   return record(g, id, {
     title: label(prize, first),
     upgrade: !mode && cost ? t : undefined,
@@ -307,7 +349,7 @@ export function advance(g: Game) {
   g.stats = month();
   for (const p of g.players) p.used = 0;
 }
-export function simulate(g: Game, t: Upgrade = 0) {
+export function simulate(g: Game, t: Upgrade = classic) {
   const order = g.players.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -342,8 +384,22 @@ export function upgradeLedger(g: Game) {
       p.symbols === 3 &&
       !p.history.some((r) => r.kind === 'squig' || r.kind === 'redeem');
   for (const s of g.stats.modes) {
-    s.packages = [0, 0, 0];
+    s.packages = packages.map(() => 0);
     s.wins = 0;
   }
+  return g;
+}
+
+// Preserve original V4.2 history labels. Count only V4.3 turns in the risk breakdown.
+export function migrateV42(g: Game) {
+  for (const p of g.players)
+    for (const row of p.history)
+      if (row.upgrade !== undefined) {
+        row.legacyName = ['Classic', 'Plus', 'Max'][row.upgrade];
+        delete row.upgrade;
+      }
+  const s = g.stats.modes[0];
+  s.packages = packages.map(() => 0);
+  s.wins = 0;
   return g;
 }
