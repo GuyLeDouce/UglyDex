@@ -268,17 +268,19 @@ export function meter(p: Player, mode: Mode, t: Upgrade) {
     ? p.tickets[mode]
     : p.tierTickets[t];
 }
-// Repeat the awarded risk, even if the paid turn was Extreme. Never
-// transition a free replay directly to a paid turn.
-export function replay(g: Game, id: number, mode: Mode) {
+// Keep paid replay on its original risk. A new award takes priority,
+// but an unrelated bank never replaces a paid choice.
+export function replay(g: Game, id: number, mode: Mode, choice?: Upgrade) {
   const p = g.players[id],
     last = p.history[0];
-  const source = last?.bundle?.rewardTier ?? last?.upgrade ?? classic;
-  const risk: Upgrade = mode
-    ? classic
-    : p.tierSpins[source]
-      ? source
-      : (order.find((i) => p.tierSpins[i] > 0) ?? classic);
+  const original = last?.upgrade ?? classic;
+  const earned = last?.bundle?.spins ? last.bundle.rewardTier : undefined;
+  const resume = last?.cost
+    ? (earned ?? original)
+    : p.tierSpins[original]
+      ? original
+      : (order.find((i) => p.tierSpins[i] > 0) ?? original);
+  const risk = mode ? classic : (choice ?? resume);
   const turns = freeTurns(p, mode, risk);
   const finished = last?.cost === 0 && !turns.total;
   const reason = finished ? 'Free spins complete' : block(g, id, mode, risk);
@@ -287,14 +289,15 @@ export function replay(g: Game, id: number, mode: Mode) {
   return {
     ...turns,
     risk,
+    fee: price(p, mode, risk),
     reason,
     label: reason
       ? ''
       : turns.total
         ? prefix + ' · ' + turns.total + ' left'
-        : (mode ? 'Spin again' : 'Spin again · Classic') +
+        : (mode ? 'Spin again' : 'Spin again · ' + packages[risk]) +
           ' · ' +
-          money(fees[mode]),
+          money(price(p, mode, risk)),
   };
 }
 export function price(p: Player, mode: Mode, t: Upgrade) {

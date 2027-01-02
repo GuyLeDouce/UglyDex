@@ -879,3 +879,44 @@ it('names the next saved tier after the active bank runs out and never bills on 
   expect(spin(g, 39, 0, 0, next.risk)?.cost).toBe(0);
   expect(p.tierSpins).toEqual([1, 0, 0, 0, 0]);
 });
+
+it.each([4, 0, 1, 2] as const)(
+  'repeats paid tier %i at the displayed price, even with another bank',
+  (t) => {
+    const g = afterGift(),
+      p = g.players[39];
+    const other = t === 0 ? 1 : 0;
+    p.tierSpins[other] = 3;
+    spin(g, 39, 0, 0, t);
+    const next = replay(g, 39, 0);
+    expect(next).toMatchObject({ risk: t, fee: costs[t], total: 0 });
+    expect(next.label).toContain(costs[t].toLocaleString('en-US') + ' $CHARM');
+    expect(spin(g, 39, 0, 0, next.risk)).toMatchObject({
+      cost: costs[t],
+      upgrade: t,
+    });
+    expect(p.tierSpins[other]).toBe(3);
+  },
+);
+it('quotes a switch without spending and blocks unavailable repeats', () => {
+  const g = afterGift(),
+    p = g.players[39];
+  spin(g, 39, 0, 0, 3);
+  expect(replay(g, 39, 0)).toMatchObject({
+    risk: 3,
+    label: '',
+    reason: 'Extreme used this week',
+  });
+  const before = structuredClone(g);
+  const low = replay(g, 39, 0, 0);
+  expect(low.label).toBe('Spin again · Low · 2,600 $CHARM');
+  expect(g).toEqual(before);
+  expect(spin(g, 39, 0, 0, low.risk)?.cost).toBe(2600);
+  expect(replay(g, 39, 0).risk).toBe(0);
+  p.balance = 500;
+  expect(replay(g, 39, 0).label).toBe('');
+  expect(replay(g, 39, 0, 4).fee).toBe(500);
+  p.used = p.limit;
+  expect(replay(g, 39, 0, 4).label).toBe('');
+  expect(replay(g, 39, 1).label).toBe('Spin again · 500 $CHARM');
+});

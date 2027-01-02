@@ -7,6 +7,7 @@ import {
   type Result,
   type Bundle,
   type replay,
+  type Upgrade,
 } from './demo';
 import './collect.css';
 
@@ -107,6 +108,8 @@ export function Collect({
   visit,
   again,
   next,
+  choices,
+  onSwitch,
   sound,
 }: {
   result: Result & { bundle: Bundle };
@@ -116,6 +119,8 @@ export function Collect({
   visit: () => void;
   again: () => void;
   next: ReturnType<typeof replay>;
+  choices: ReturnType<typeof replay>[];
+  onSwitch: (tier: Upgrade) => void;
   sound: (kind: Token, n: number) => void;
 }) {
   const awardName =
@@ -374,6 +379,22 @@ export function Collect({
       </div>
       {done ? (
         <>
+          {choices.some((c) => c.label && c.risk !== next.risk) && (
+            <label className="ccSwitch">
+              Switch tier
+              <select
+                value={next.risk}
+                onChange={(e) => onSwitch(Number(e.target.value) as Upgrade)}
+              >
+                {choices.map((c) => (
+                  <option key={c.risk} value={c.risk} disabled={!c.label}>
+                    {packages[c.risk]} ·{' '}
+                    {c.reason || (c.total ? c.total + ' free' : money(c.fee))}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button className="mxcta" onClick={again} disabled={!next.label}>
             {next.label || next.reason}
           </button>

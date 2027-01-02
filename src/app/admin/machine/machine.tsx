@@ -201,7 +201,13 @@ export default function Machine({ art }: { art: Record<string, string> }) {
     }
     setProgress(next);
   }
-  const next = replay(game, id, mode);
+  const [switchTo, setSwitchTo] = useState<Upgrade>();
+  const next = replay(game, id, mode, switchTo);
+  const choices =
+    !mode && result?.bundle && result.cost > 0
+      ? order.map((i) => replay(game, id, mode, i))
+      : [];
+
   function play(repeat = false) {
     if (repeat ? !next.label : locked) return;
     const draft = structuredClone(game);
@@ -213,6 +219,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
       repeat ? next.risk : tier,
     );
     if (!r) return;
+    setSwitchTo(undefined);
     if (repeat) {
       reveal.current?.close();
       select(next.risk);
@@ -256,6 +263,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
     set('open');
   }
   function back() {
+    setSwitchTo(undefined);
     save(null);
     select(next.risk);
     fx.stop();
@@ -343,7 +351,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
           <div className="mxintro">
             <div className="mxlock">
               ◈　ADMIN PREVIEW　 /　{' '}
-              {charm ? '$CHARM ONLY' : 'V4.9.2 · COLLECTOR'}
+              {charm ? '$CHARM ONLY' : 'V4.9.3 · COLLECTOR'}
             </div>
             <h1>
               Malformed <span>Machine</span>
@@ -558,7 +566,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                           : g.firstHit
                             ? 'First single hit · +1 symbol'
                             : tier !== classic
-                              ? 'One spin only · Resets to Classic'
+                              ? 'Replay keeps this tier · Switch after collecting'
                               : 'Crack the capsule · Collect each prize'}
             </div>
             <div className="m49nav">
@@ -820,7 +828,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             <p>
               {charm
                 ? 'No weekly cap or SQUIG awards.'
-                : 'Each week, up to three paid turns boost SQUIG odds except on Extreme. All SQUIG symbols can be exchanged for $CHARM or redeemed for Squigs. Replay selects the earned tier first, then other saved tiers. Paid risk resets to Classic. Each tier gets 3–8 weekly free turns that expire at reset. Welcome grants 500 $CHARM and five banked spins once per demo profile. The weekly gift includes at least 100 $CHARM. Regular free spins use separate odds. Win means the payout exceeds the fee.'}
+                : 'Each week, up to three paid turns boost SQUIG odds except on Extreme. All SQUIG symbols can be exchanged for $CHARM or redeemed for Squigs. Spin again keeps your paid tier and fee. Switch tiers on the receipt before spinning. Newly earned free spins take priority. Extreme can only be paid once per week. Each tier gets 3–8 weekly free turns that expire at reset. Welcome grants 500 $CHARM and five banked spins once per demo profile. The weekly gift includes at least 100 $CHARM. Regular free spins use separate odds. Win means the payout exceeds the fee.'}
             </p>
             {!charm && (
               <p>
@@ -898,6 +906,8 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             }}
             again={() => play(true)}
             next={next}
+            choices={choices}
+            onSwitch={setSwitchTo}
             sound={fx.pickup}
           />
         ) : (
