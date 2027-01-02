@@ -4,12 +4,14 @@ import { cardPng, drawCard } from './scorecard';
 import { shareText, tweetGallery, tweetText, type WeekScore } from './weekly';
 
 export function WeekCard({
+  complete,
   score,
   title,
   profile,
   credit,
   close,
 }: {
+  complete: boolean;
   score: WeekScore;
   title: string;
   profile: number;
@@ -31,7 +33,7 @@ export function WeekCard({
   const link = postLink(url);
   const week = score.week;
   async function publish() {
-    if (submitting.current || !link || score.shared) return;
+    if (!complete || submitting.current || !link || score.shared) return;
     submitting.current = true;
     setBusy(true);
     setError('');
@@ -90,7 +92,7 @@ export function WeekCard({
       }}
     >
       <header>
-        Weekly winnings
+        {complete ? 'Weekly winnings' : 'Winnings so far'}
         <button
           aria-label="Close weekly winnings"
           className="mxclose"
@@ -100,6 +102,14 @@ export function WeekCard({
           ×
         </button>
       </header>
+      {!complete && (
+        <p className="weekProgress">
+          {score.paid + score.free === 0
+            ? 'No Collector spins yet.'
+            : 'Collector spins only.'}{' '}
+          Finish your weekly Collector and free spins to unlock sharing.
+        </p>
+      )}
       <canvas
         role="img"
         aria-label={text}
@@ -125,67 +135,82 @@ export function WeekCard({
           </a>
         )}
 
-        <a
-          href={
-            'https://x.com/intent/tweet?' + new URLSearchParams({ text: draft })
-          }
-          onClick={() => setPosted(true)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Share on X ↗
-        </a>
+        {complete && (
+          <a
+            href={
+              'https://x.com/intent/tweet?' +
+              new URLSearchParams({ text: draft })
+            }
+            onClick={() => setPosted(true)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Share on X ↗
+          </a>
+        )}
       </div>
-      {png && (
-        <p>Download the card first, then attach it to your draft on X.</p>
-      )}
-      <details className="weekClaim">
-        <summary>Preview X draft</summary>
-        <p aria-live="polite">{draft}</p>
-        <button
-          className="mxcta"
-          type="button"
-          onClick={() => setOffset((n) => n + 1)}
-        >
-          Try another draft
-        </button>
-      </details>
-      {score.shared ? (
-        <p>UglyBot shared your link. Bonus spin claimed.</p>
-      ) : (
-        <details open={posted} className="weekClaim">
-          <summary>Share your X link in Discord · +1 free spin</summary>
-          <p>
-            Paste an X link to earn one simulated Collector spin per demo
-            profile each week.
-          </p>
-          <label>
-            Your X link
-            <input
-              type="url"
-              maxLength={512}
-              value={url}
-              disabled={busy}
-              placeholder="https://x.com/name/status/…"
-              onChange={(e) => {
-                setUrl(e.target.value);
-                setError('');
-              }}
-            />
-          </label>
-          {url && !link && (
-            <p>Use an https://x.com or https://twitter.com link.</p>
+      {complete ? (
+        <>
+          {png && (
+            <p>Download the card first, then attach it to your draft on X.</p>
           )}
-          <p>
-            UglyBot will post this link in the real Discord channel{' '}
-            <b>{machineChannel}</b>.
-          </p>
-          <button className="mxcta" disabled={!link || busy} onClick={publish}>
-            {busy ? 'Checking delivery…' : 'Post to Discord & claim spin'}
-          </button>
-        </details>
+          <details className="weekClaim">
+            <summary>Preview X draft</summary>
+            <p aria-live="polite">{draft}</p>
+            <button
+              className="mxcta"
+              type="button"
+              onClick={() => setOffset((n) => n + 1)}
+            >
+              Try another draft
+            </button>
+          </details>
+          {score.shared ? (
+            <p>UglyBot shared your link. Bonus spin claimed.</p>
+          ) : (
+            <details open={posted} className="weekClaim">
+              <summary>Share your X link in Discord · +1 free spin</summary>
+              <p>
+                Paste an X link to earn one simulated Collector spin per demo
+                profile each week.
+              </p>
+              <label>
+                Your X link
+                <input
+                  type="url"
+                  maxLength={512}
+                  value={url}
+                  disabled={busy}
+                  placeholder="https://x.com/name/status/…"
+                  onChange={(e) => {
+                    setUrl(e.target.value);
+                    setError('');
+                  }}
+                />
+              </label>
+              {url && !link && (
+                <p>Use an https://x.com or https://twitter.com link.</p>
+              )}
+              <p>
+                UglyBot will post this link in the real Discord channel{' '}
+                <b>{machineChannel}</b>.
+              </p>
+              <button
+                className="mxcta"
+                disabled={!link || busy}
+                onClick={publish}
+              >
+                {busy ? 'Checking delivery…' : 'Post to Discord & claim spin'}
+              </button>
+            </details>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </>
+      ) : (
+        <button className="mxcta" onClick={close}>
+          Back to machine
+        </button>
       )}
-      {error && <p role="alert">{error}</p>}
     </dialog>
   );
 }
