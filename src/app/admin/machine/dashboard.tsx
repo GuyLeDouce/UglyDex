@@ -2,6 +2,7 @@ import { unlimited } from './prizes';
 import { useState } from 'react';
 import {
   advance,
+  rewardTier,
   threshold,
   slots,
   closeDip,
@@ -53,7 +54,7 @@ export function Dashboard({
   const queued = g.players.filter((p) => p.request >= 0);
   const selected = batch === 'mixed' ? null : offers[batch];
   const free = summary(freeCollector, 0);
-  const standard = summary(offers[classic].standard, 0);
+
   const cashOnly = summary(unlimited, 500);
   const chain = (free.expectedTickets * 5) / 3;
   const waiting = g.players.filter((p) => p.symbols >= 5);
@@ -224,7 +225,7 @@ export function Dashboard({
           ),
         )}
         <div>
-          <span>Free spins banked</span>
+          <span>Regular spins banked</span>
           {[0, 1].map((i) => (
             <span key={i}>{g.players.reduce((n, p) => n + p.bonus[i], 0)}</span>
           ))}
@@ -263,20 +264,37 @@ export function Dashboard({
         across brackets. Stock starts with nine sample listings. Added stock
         uses demo IDs and sample art. No automatic restocking.
       </p>
+      <h3>Tier free spins</h3>
+      <p>
+        Paid stars stay with their risk. Extreme sets credit High. Counts show
+        grants and plays this week, plus all unspent turns.
+      </p>
+      {order.map((i) => (
+        <div key={i} className="mxline">
+          <span>
+            {packages[i]}
+            <small>
+              {g.players.reduce((a, p) => a + p.tierTickets[i], 0)} partial
+              stars
+            </small>
+          </span>
+          <b>
+            {i === 3
+              ? '→ High'
+              : m.tierIssued[i] +
+                ' issued · ' +
+                m.tierPlayed[i] +
+                ' used · ' +
+                g.players.reduce((a, p) => a + p.tierSpins[i], 0) +
+                ' left'}
+          </b>
+        </div>
+      ))}
       <h3>Crack &amp; Collect</h3>
       <p>
-        Every FREE symbol is worth 5/3 future turns over time. A free Collector
-        spin generates {chain.toFixed(2)} further turns on average. Forecast
-        includes repeat wins with sufficient reserve, excludes symbol exchanges
-        and Squigs. Standard Classic averages{' '}
-        {money(
-          Math.round(
-            standard.expectedCash +
-              (((standard.expectedTickets * 5) / 3) * free.expectedCash) /
-                (1 - chain),
-          ),
-        )}{' '}
-        per paid spin. $CHARM Only averages{' '}
+        Tier turns use standard prizes. Their stars earn regular turns, which
+        generate {chain.toFixed(2)} further turns on average. Long-run estimates
+        assume completed sets and enough reserve. $CHARM Only averages{' '}
         {money(
           Math.round(
             cashOnly.expectedCash / (1 - (cashOnly.expectedTickets * 5) / 3),
@@ -291,12 +309,18 @@ export function Dashboard({
       </p>
       {order.map((i) => {
         const profile = summary(offers[i].boosted, costs[i]);
-        const turns = (profile.expectedTickets * 5) / 3 / (1 - chain);
+        const tier = summary(offers[rewardTier(i)].standard, 0);
+        const grants = (profile.expectedTickets * 5) / 3;
+        const turns = (grants * tier.expectedTickets * 5) / 3 / (1 - chain);
         const perSymbol = rates[3][1] / rates[3][0];
         const gross =
           profile.expectedCash +
+          grants * tier.expectedCash +
           turns * free.expectedCash +
-          perSymbol * (profile.expectedSymbols + turns * free.expectedSymbols);
+          perSymbol *
+            (profile.expectedSymbols +
+              grants * tier.expectedSymbols +
+              turns * free.expectedSymbols);
         return (
           <div className="mxline" key={i}>
             <div>

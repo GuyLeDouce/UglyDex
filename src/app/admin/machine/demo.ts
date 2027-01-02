@@ -70,6 +70,7 @@ export type Bundle = {
   startTickets: number;
   startSymbols: number;
   startFree: number;
+  rewardTier?: Upgrade;
 };
 const stats = () => ({
   paid: 0,
@@ -82,7 +83,11 @@ const stats = () => ({
   packages: packages.map(() => 0),
   wins: 0,
 });
+const tierCounts = () => packages.map(() => 0);
+const banks = () => ({ tierTickets: tierCounts(), tierSpins: tierCounts() });
 const economy = () => ({
+  tierPlayed: tierCounts(),
+  tierIssued: tierCounts(),
   entries: [] as number[],
   closed: false,
   outcome: '',
@@ -162,6 +167,7 @@ export function styleMachine(g: Game, id: number, style: number) {
 function profile(limit: number, id: number) {
   const min = [1, 6, 16, 31, 51, 101][limit - 1];
   return {
+    ...banks(),
     holding: min + (id % [5, 10, 15, 20, 50, 100][limit - 1]),
     founder: id !== 0,
     welcomed: false,
@@ -221,16 +227,25 @@ export function welcome(g: Game, id: number) {
 export const threshold = (p: Player) =>
   p.earned < 2 ? 1 : p.earned < 5 ? 2 : 3;
 export const boost = (p: Player) => Math.min(25, p.holding - 1);
+export const rewardTier = (t: Upgrade): Upgrade => (t === 3 ? 2 : t);
+export function migrateV491(g: Game) {
+  for (const p of g.players) Object.assign(p, banks());
+  for (const s of [g.stats, ...g.previous])
+    Object.assign(s, { tierPlayed: tierCounts(), tierIssued: tierCounts() });
+  return g;
+}
 export function odds(p: Player, mode: Mode, t: Upgrade = classic) {
   return mode
     ? unlimited
     : p.weeklyFree
       ? weeklyGift
-      : p.weeklyExtra || p.bonus[0]
-        ? freeCollector
-        : p.used >= boostLength
-          ? boostedCash(p, offers[t].standard)
-          : boostedCash(p, offers[t].boosted);
+      : !p.weeklyExtra && p.tierSpins[t]
+        ? offers[t].standard
+        : p.weeklyExtra || p.bonus[0]
+          ? freeCollector
+          : p.used >= boostLength
+            ? boostedCash(p, offers[t].standard)
+            : boostedCash(p, offers[t].boosted);
 }
 function boostedCash(p: Player, table: Prize[]) {
   const pct = boost(p);
@@ -242,30 +257,48 @@ function boostedCash(p: Player, table: Prize[]) {
       )
     : table;
 }
-export function freeTurns(p: Player, mode: Mode) {
+export function freeTurns(p: Player, mode: Mode, t: Upgrade = classic) {
   const weekly = mode === 0 ? Number(p.weeklyFree) + p.weeklyExtra : 0;
-  return { weekly, banked: p.bonus[mode], total: weekly + p.bonus[mode] };
+  const tier = mode === 0 && !weekly && p.tierSpins[t] > 0 ? t : undefined;
+  const banked = tier === undefined ? p.bonus[mode] : p.tierSpins[tier];
+  return { weekly, banked, total: weekly + banked, tier };
 }
-// Never replace a free replay with a paid spin under the same finger.
+export function meter(p: Player, mode: Mode, t: Upgrade) {
+  return mode || freeTurns(p, mode, t).total
+    ? p.tickets[mode]
+    : p.tierTickets[t];
+}
+// Repeat the awarded risk, even if the paid turn was Extreme. Never
+// transition a free replay directly to a paid turn.
 export function replay(g: Game, id: number, mode: Mode) {
-  const p = g.players[id];
-  const turns = freeTurns(p, mode);
-  const finished = p.history[0]?.cost === 0 && !turns.total;
-  const reason = finished ? 'Free spins complete' : block(g, id, mode, classic);
+  const p = g.players[id],
+    last = p.history[0];
+  const source = last?.bundle?.rewardTier ?? last?.upgrade ?? classic;
+  const risk: Upgrade = mode
+    ? classic
+    : p.tierSpins[source]
+      ? source
+      : (order.find((i) => p.tierSpins[i] > 0) ?? classic);
+  const turns = freeTurns(p, mode, risk);
+  const finished = last?.cost === 0 && !turns.total;
+  const reason = finished ? 'Free spins complete' : block(g, id, mode, risk);
+  const prefix =
+    turns.tier === undefined ? 'Play free spin' : packages[risk] + ' free spin';
   return {
     ...turns,
+    risk,
     reason,
     label: reason
       ? ''
       : turns.total
-        ? 'Play free spin · ' + turns.total + ' left'
+        ? prefix + ' · ' + turns.total + ' left'
         : (mode ? 'Spin again' : 'Spin again · Classic') +
           ' · ' +
           money(fees[mode]),
   };
 }
 export function price(p: Player, mode: Mode, t: Upgrade) {
-  return freeTurns(p, mode).total ? 0 : mode ? fees[1] : costs[t];
+  return freeTurns(p, mode, t).total ? 0 : mode ? fees[1] : costs[t];
 }
 export function block(g: Game, id: number, mode: Mode, t: Upgrade = classic) {
   const p = g.players[id],
@@ -305,6 +338,9 @@ export function spin(
   const prize = table[index];
   if (!prize) return null;
   const cost = price(p, mode, t);
+  const { tier } = freeTurns(p, mode, t);
+  const award = cost && !mode ? rewardTier(t) : undefined;
+  const startTickets = meter(p, mode, t);
   const weekly = mode === 0 && (p.weeklyFree || p.weeklyExtra > 0);
   const extra =
     cost && !mode
@@ -328,6 +364,9 @@ export function spin(
       if (p.weeklyFree) p.weeklyFree = false;
       else p.weeklyExtra--;
       g.stats.weekly++;
+    } else if (tier !== undefined) {
+      p.tierSpins[tier]--;
+      g.stats.tierPlayed[tier]++;
     } else p.bonus[mode]--;
     s.free++;
   }
@@ -339,13 +378,18 @@ export function spin(
   s.outflow += prize.value;
   p.balance += prize.value - cost;
   g.reserve += cost - prize.value;
-  const startTickets = p.tickets[mode],
-    startSymbols = p.symbols,
-    startFree = p.bonus[mode];
+  const startSymbols = p.symbols,
+    startFree = award === undefined ? p.bonus[mode] : p.tierSpins[award];
   const total = startTickets + prize.tickets,
     spins = Math.floor(total / 3) * 5;
-  p.tickets[mode] = total % 3;
-  p.bonus[mode] += spins;
+  if (award !== undefined) {
+    p.tierTickets[t] = total % 3;
+    p.tierSpins[award] += spins;
+    g.stats.tierIssued[award] += spins;
+  } else {
+    p.tickets[mode] = total % 3;
+    p.bonus[mode] += spins;
+  }
   s.tickets += prize.tickets;
   if (count) {
     p.firstHit = false;
@@ -358,7 +402,12 @@ export function spin(
   const detail = [
     weekly && 'Weekly free spin',
     extra && 'Includes ' + money(extra) + ' holder boost',
-    spins && '+' + spins + ' free spins',
+    tier !== undefined && packages[tier] + ' free spin',
+    spins &&
+      '+' +
+        spins +
+        (award === undefined ? '' : ' ' + packages[award]) +
+        ' free spins',
     'Net ' + money(prize.value - cost),
   ]
     .filter(Boolean)
@@ -374,8 +423,9 @@ export function spin(
       startTickets,
       startSymbols,
       startFree,
+      rewardTier: award,
     },
-    upgrade: !mode && cost ? t : undefined,
+    upgrade: !mode && cost ? t : tier,
     symbolCount: count || undefined,
     detail,
     level: prize.level,
@@ -640,7 +690,8 @@ export function simulate(g: Game, t: Upgrade | 'mixed' = classic) {
         while (risk !== 4 && costs[risk] > p.balance)
           risk = risk === 0 ? 4 : risk === 2 ? 1 : 0;
       }
-      if (!spin(g, id, 0, -1, risk)) break;
+      const bank = order.find((i) => p.tierSpins[i] > 0);
+      if (!spin(g, id, 0, -1, bank ?? risk)) break;
     }
   }
   for (const id of ids) {

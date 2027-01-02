@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   brackets,
+  packages,
   levels,
   money,
   type Result,
@@ -117,6 +118,10 @@ export function Collect({
   next: ReturnType<typeof replay>;
   sound: (kind: Token, n: number) => void;
 }) {
+  const awardName =
+    r.bundle.rewardTier === undefined
+      ? ''
+      : packages[r.bundle.rewardTier] + ' ';
   const b = r.bundle,
     list = tokens(b);
   const board = useRef<HTMLDivElement>(null);
@@ -226,7 +231,12 @@ export function Collect({
   const columns = list.length <= 3 ? list.length : list.length <= 9 ? 3 : 4;
   return (
     <div ref={board} className={'ccBoard ' + (list.length > 9 ? 'dense' : '')}>
-      <small>Admin preview · {levels[r.level]} · Simulated</small>
+      <small>
+        {!r.cost && r.upgrade !== undefined
+          ? packages[r.upgrade] + ' free spin'
+          : 'Admin preview'}{' '}
+        · {levels[r.level]} · Simulated
+      </small>
       <h2>
         {done
           ? b.jackpot
@@ -252,7 +262,10 @@ export function Collect({
           </div>
         )}
         <div className="ccMeter">
-          <small>FREE symbols</small>
+          <small>
+            {r.cost && r.upgrade !== undefined ? packages[r.upgrade] + ' ' : ''}
+            FREE
+          </small>
           {(b.startTickets + stars) % 3} / 3
         </div>
       </div>
@@ -268,7 +281,7 @@ export function Collect({
               ['$CHARM', b.value],
               ['SQUIG', b.count],
               ['FREE symbols', b.tickets],
-              ['Free spins unlocked', b.spins],
+              [awardName + 'free spins unlocked', b.spins],
             ] as const
           ).map(
             ([name, value]) =>
@@ -283,7 +296,11 @@ export function Collect({
             <div>
               <span>Spins left</span>
               <b>
-                {r.mode ? '' : next.weekly + ' weekly · '}
+                {next.tier !== undefined
+                  ? packages[next.tier] + ' '
+                  : r.mode
+                    ? ''
+                    : next.weekly + ' weekly · '}
                 {next.banked} banked
               </b>
             </div>
@@ -349,7 +366,9 @@ export function Collect({
       )}
       <div className="ccMilestones" role="status">
         {unlocked > 0 && (
-          <strong key={unlocked}>+{unlocked} free spins!</strong>
+          <strong key={unlocked}>
+            +{unlocked} {awardName}free spins!
+          </strong>
         )}
         {reached && <strong>◉ {reached} · Squig milestone</strong>}
       </div>

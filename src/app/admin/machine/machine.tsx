@@ -11,6 +11,8 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   fresh,
   freeTurns,
+  meter,
+  migrateV491,
   replay,
   creditIncome,
   spin,
@@ -56,7 +58,7 @@ import './collection.css';
 import './exchange.css';
 const colors = ['#d5d7ed', '#45f48d', '#42baff', '#ffc73a'];
 import './upgrades.css';
-const schema = 9;
+const schema = 10;
 function start(id: number, incomeOnly = false) {
   const d = fresh();
   if (incomeOnly) {
@@ -100,11 +102,18 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   const g = before ?? game.players[id],
     mode: Mode = charm ? 1 : 0;
   const fx = useMachineSound(art, g.equipped.includes(1));
-  const { weekly: weekLeft, total: free } = freeTurns(g, mode);
+  const {
+    weekly: weekLeft,
+    total: free,
+    tier: bank,
+  } = freeTurns(g, mode, upgrade);
+  const canChoose =
+    !charm && !weekLeft && (!g.bonus[0] || g.tierSpins.some(Boolean));
   const weekly = weekLeft > 0;
   const target = threshold(g);
   const nextTier = [6, 16, 31, 51, 101][g.limit - 1];
-  const tier = charm || weekly || g.bonus[mode] ? classic : upgrade;
+  const tier = canChoose ? upgrade : classic;
+  const stars = meter(g, mode, tier);
   const table = odds(g, mode, tier),
     cost = charm ? fees[1] : costs[tier],
     info = summary(table, cost),
@@ -138,6 +147,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             if (version <= 6) migrateV46(restored);
             if (version <= 7) migrateV47(restored);
             if (version <= 8) migrateV48(restored);
+            if (version <= 9) migrateV491(restored);
             welcome(restored, state.id);
             update(restored);
             if (
@@ -200,12 +210,12 @@ export default function Machine({ art }: { art: Record<string, string> }) {
       id,
       mode,
       repeat ? -1 : forced,
-      repeat ? classic : tier,
+      repeat ? next.risk : tier,
     );
     if (!r) return;
     if (repeat) {
       reveal.current?.close();
-      select(classic);
+      select(next.risk);
     }
     save({ opened: false, picked: [] }, draft);
     remember(g);
@@ -247,7 +257,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   }
   function back() {
     save(null);
-    select(classic);
+    select(next.risk);
     fx.stop();
     reveal.current?.close();
     set('ready');
@@ -333,7 +343,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
           <div className="mxintro">
             <div className="mxlock">
               ◈　ADMIN PREVIEW　 /　{' '}
-              {charm ? '$CHARM ONLY' : 'V4.9 · COLLECTOR'}
+              {charm ? '$CHARM ONLY' : 'V4.9.2 · COLLECTOR'}
             </div>
             <h1>
               Malformed <span>Machine</span>
@@ -359,26 +369,36 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               ))}
               {toggleSound}
             </div>
-            {!charm && !free && (
+            {canChoose && (
               <>
                 <div className="mxrisk" aria-live="polite">
-                  <b>{packages[tier]} risk</b>
-                  <span>
-                    {tier === 3
-                      ? 'Guaranteed ◉ · Max loss '
-                      : info.loss + '% loss · Up to '}
-                    −{info.maxLoss.toLocaleString('en-US')}
-                  </span>
+                  <b>
+                    {free
+                      ? bank === undefined
+                        ? 'Regular free spin'
+                        : packages[tier] + ' free spin'
+                      : packages[tier] + ' risk'}
+                  </b>
+                  {free ? (
+                    <span>{free} left · No fee</span>
+                  ) : (
+                    <span>
+                      {tier === 3
+                        ? 'Guaranteed ◉ · Max loss '
+                        : info.loss + '% loss · Up to '}
+                      −{info.maxLoss.toLocaleString('en-US')}
+                    </span>
+                  )}
                 </div>
                 <div
                   role="group"
-                  aria-label="Collector risk for next paid spin"
+                  aria-label="Collector risk and banked spins"
                   className="mxoffers"
                 >
                   {order.map((i) => {
                     const name = packages[i];
                     const price = costs[i],
-                      win = summary(odds(g, 0, i as Upgrade), price).win;
+                      saved = g.tierSpins[i];
                     return (
                       <button
                         key={name}
@@ -392,19 +412,22 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                         }}
                       >
                         {name}
-                        <b>{price.toLocaleString('en-US')}</b>
+                        <b>
+                          {saved
+                            ? saved + ' free'
+                            : g.bonus[0]
+                              ? 'Regular'
+                              : price.toLocaleString('en-US')}
+                        </b>
                         <small>
-                          {i === 3
-                            ? g.extremeUsed
-                              ? 'Used'
-                              : '1–10 ◉'
-                            : Number(win.toFixed(2)) + '% win'}
+                          {i === 3 && g.extremeUsed ? 'Used · ' : ''}
+                          {g.tierTickets[i]}/3 ★
                         </small>
                       </button>
                     );
                   })}
                 </div>
-                {tier === 3 && (
+                {tier === 3 && !free && (
                   <div className="mxexclusive">
                     {info.rare}% Rare · {info.legendary}% Legendary · 1/week
                   </div>
@@ -413,18 +436,21 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             )}
             {!charm && (
               <div className="mxchance">
-                {tier === 3
-                  ? 'Extreme'
-                  : free
-                    ? weekly
-                      ? g.weeklyFree
-                        ? 'Weekly gift'
-                        : 'Weekly free'
-                      : 'Free spin'
-                    : g.used < boostLength
-                      ? 'First Three Boost'
-                      : 'Standard'}{' '}
-                · {info.symbol}% SQUIG · {info.free}% FREE · {info.max / 1000}K
+                {bank !== undefined
+                  ? packages[bank] + ' free'
+                  : tier === 3 && !free
+                    ? 'Extreme'
+                    : free
+                      ? weekly
+                        ? g.weeklyFree
+                          ? 'Weekly gift'
+                          : 'Weekly free'
+                        : 'Free spin'
+                      : g.used < boostLength
+                        ? 'First Three Boost'
+                        : 'Standard'}{' '}
+                · {!free && tier !== 3 ? info.win + '% win · ' : ''}
+                {info.symbol}% SQUIG · {info.free}% FREE · {info.max / 1000}K
                 max
               </div>
             )}
@@ -462,15 +488,19 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               </div>
               <div className="v4progress">
                 <div>
-                  <span>FREE</span>
+                  <span>
+                    {charm ? '' : free ? 'Regular ' : packages[tier] + ' '}FREE
+                  </span>
                   <div className="v4dots">
                     {[0, 1, 2].map((i) => (
-                      <i key={i} className={i < g.tickets[mode] ? 'lit' : ''}>
+                      <i key={i} className={i < stars ? 'lit' : ''}>
                         ★
                       </i>
                     ))}
                   </div>
-                  <small>{g.tickets[mode]}/3 · +5 spins</small>
+                  <small>
+                    {stars}/3 · +5 {tier === 3 && !free ? 'High ' : ''}spins
+                  </small>
                 </div>
                 {charm ? (
                   <div>
@@ -504,7 +534,10 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 ? 'Hold on…'
                 : reason ||
                   (free
-                    ? 'Free spin · ' + free + ' left'
+                    ? (bank === undefined ? 'Free' : packages[bank] + ' free') +
+                      ' spin · ' +
+                      free +
+                      ' left'
                     : 'Turn crank · ' + money(cost))}
             </button>
             <div className="mxnote" aria-live="polite">
@@ -516,13 +549,17 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                     ? 'Welcome · +500 $CHARM & 5 banked spins'
                     : weekly
                       ? weekLeft + ' weekly · ' + g.bonus[0] + ' banked'
-                      : tier === 3
-                        ? 'Extreme Jackpot · ' + money(info.max)
-                        : g.firstHit
-                          ? 'First single hit · +1 symbol'
-                          : tier !== classic
-                            ? 'One spin only · Resets to Classic'
-                            : 'Crack the capsule · Collect each prize'}
+                      : bank !== undefined
+                        ? 'Standard ' +
+                          packages[bank] +
+                          ' prizes · Stars earn regular spins'
+                        : tier === 3 && !free
+                          ? 'Extreme Jackpot · ' + money(info.max)
+                          : g.firstHit
+                            ? 'First single hit · +1 symbol'
+                            : tier !== classic
+                              ? 'One spin only · Resets to Classic'
+                              : 'Crack the capsule · Collect each prize'}
             </div>
             <div className="m49nav">
               <button
@@ -766,19 +803,24 @@ export default function Machine({ art }: { art: Record<string, string> }) {
           <>
             <p>
               {free
-                ? 'Free spin'
+                ? bank === undefined
+                  ? 'Free spin'
+                  : packages[bank] + ' free spin'
                 : (charm ? '$CHARM only' : packages[tier]) +
                   ' · ' +
                   money(cost) +
                   ' per paid spin'}
               . One roll awards the complete bundle. Every three FREE symbols
-              award five spins in that mode. Weekly spins play before banked
-              spins. Both can earn more symbols.
+              award five spins. Paid Collector stars stay separate by risk, even
+              across weeks. Extreme sets award High spins. Other paid sets match
+              their risk. Tier spins use standard prizes without paid boosts.
+              Stars earned on free turns award regular free spins. Weekly spins
+              play before banked spins. Both can earn more symbols.
             </p>
             <p>
               {charm
                 ? 'No weekly cap or SQUIG awards.'
-                : 'Each week, up to three paid turns boost SQUIG odds except on Extreme. All SQUIG symbols can be exchanged for $CHARM or redeemed for Squigs. Risk resets to Classic after one spin. Each tier gets 3–8 weekly free turns that expire at reset. Welcome grants 500 $CHARM and five banked spins once per demo profile. The weekly gift includes at least 100 $CHARM. Earned spins use separate odds. Win means the payout exceeds the fee.'}
+                : 'Each week, up to three paid turns boost SQUIG odds except on Extreme. All SQUIG symbols can be exchanged for $CHARM or redeemed for Squigs. Replay selects the earned tier first, then other saved tiers. Paid risk resets to Classic. Each tier gets 3–8 weekly free turns that expire at reset. Welcome grants 500 $CHARM and five banked spins once per demo profile. The weekly gift includes at least 100 $CHARM. Regular free spins use separate odds. Win means the payout exceeds the fee.'}
             </p>
             {!charm && (
               <p>

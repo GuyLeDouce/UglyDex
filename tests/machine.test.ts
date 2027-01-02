@@ -3,6 +3,8 @@ import { expect, it, vi } from 'vitest';
 import {
   fresh,
   replay,
+  migrateV491,
+  block,
   welcome,
   modify,
   migrateV48,
@@ -98,14 +100,14 @@ it('maps each exact bundle interval without rounding rare drops away', () => {
 it('keeps the boost on the first three paid turns, never on free spins', () => {
   const g = afterGift(),
     p = g.players[20];
-  p.tickets[0] = 1;
+  p.tierTickets[1] = 1;
   for (let i = 0; i < 2; i++) spin(g, 20, 0, 9);
-  expect(p.bonus[0]).toBe(5);
-  expect(odds(p, 0)).toBe(p.weeklyFree ? weeklyGift : freeCollector);
+  expect(p.tierSpins[1]).toBe(5);
+  expect(odds(p, 0)).toBe(standard);
   for (let i = 0; i < 5; i++) spin(g, 20, 0, 19);
   expect(p.symbols).toBe(6);
   expect(p.used).toBe(2);
-  expect(p.balance).toBe(114625);
+  expect(p.balance).toBe(124000);
   expect(odds(p, 0)).toBe(boosted);
   spin(g, 20, 0, 2);
   expect(odds(p, 0)).toBe(standard);
@@ -119,12 +121,14 @@ it('allows recursive free spins after exhaustion, separates modes and carries pr
     p = g.players[20];
 
   for (let i = 0; i < 6; i++) spin(g, 20, 0, 9);
-  expect(p.bonus).toEqual([7, 0]);
+  expect(p.tierSpins[1]).toBe(2);
+  expect(p.bonus).toEqual([5, 0]);
   for (let i = 0; i < 2; i++) spin(g, 20, 1, 5);
   expect(p.tickets).toEqual([0, 2]);
   advance(g);
   spin(g, 20, 1, 5);
-  expect(p.bonus).toEqual([7, 5]);
+  expect(p.tierSpins[1]).toBe(2);
+  expect(p.bonus).toEqual([5, 5]);
   expect(p.symbols).toBe(0);
   expect(g.previous[0].modes[0].free).toBe(3);
 });
@@ -231,7 +235,7 @@ it('keeps earned progress and rounds odd V4 usage up on upgrade', () => {
 it('commits one jackpot with multiple FREE crossings and ten exchangeable symbols', () => {
   const g = afterGift(),
     p = g.players[0];
-  p.tickets[0] = 2;
+  p.tierTickets[1] = 2;
   const rng = vi.spyOn(Math, 'random').mockReturnValue(0);
   try {
     const result = spin(g, 0, 0, 32);
@@ -247,8 +251,10 @@ it('commits one jackpot with multiple FREE crossings and ten exchangeable symbol
     expect(p).toMatchObject({
       balance: 265000,
       symbols: 10,
-      bonus: [10, 0],
-      tickets: [1, 0],
+      tierSpins: [0, 10, 0, 0, 0],
+      tierTickets: [0, 1, 0, 0, 0],
+      bonus: [0, 0],
+      tickets: [0, 0],
       used: 1,
     });
     expect(g.stats.modes[0]).toMatchObject({
@@ -278,7 +284,10 @@ it('settles every bundle in every mode with no separate bonus draw', () => {
           tickets: p.tickets,
         });
         expect(player.symbols).toBe(p.count);
-        expect(player.tickets[0]).toBe(p.tickets % 3);
+        expect(player.tierTickets[t]).toBe(p.tickets % 3);
+        expect(player.tierSpins[t === 3 ? 2 : t]).toBe(
+          Math.floor(p.tickets / 3) * 5,
+        );
         expect(player.balance).toBe(120000 - costs[t] + p.value);
         expect(g.reserve + player.balance).toBe(startingReserve + 120000);
       }
@@ -298,7 +307,8 @@ it('limits Extreme to once a week, pays exact counts, and combines a ticket and 
     expect(spin(g, 39, 0, i, 3)).toBeNull();
     expect(p.symbols).toBe([1, 2, 3, 5, 8, 13, 23][i]);
   }
-  expect(p.tickets[0]).toBe(2);
+  expect(p.tierTickets[3]).toBe(2);
+  expect(p.tierSpins[2]).toBe(15);
   p.bonus[0] = 1;
   expect(spin(g, 39, 0, 0, 3)).toMatchObject({ cost: 0, level: 0 });
   expect(g.stats.modes[0].packages).toEqual([0, 0, 0, 1, 0]);
@@ -457,7 +467,7 @@ it('protects the reserve and never upgrades bonus or unlimited spins', () => {
   expect(g.reserve).toBe(0);
   g.reserve = 1000000;
   p.bonus[0] = 1;
-  expect(spin(g, 0, 0, 32, 2)).toMatchObject({
+  expect(spin(g, 0, 0, 32, 0)).toMatchObject({
     cost: 0,
     bundle: { value: 15000 },
   });
@@ -466,6 +476,7 @@ it('protects the reserve and never upgrades bonus or unlimited spins', () => {
     bundle: { value: 25000 },
   });
   p.bonus[0] = 0;
+  p.tierSpins[2] = 0;
   p.balance = 9999;
   expect(spin(g, 0, 0, 1, 2)).toBeNull();
 });
@@ -787,4 +798,84 @@ it('counts new five-turn awards once on the last free replay in either mode', ()
     for (let i = 0; i < 5; i++) spin(g, 0, mode, 0);
     expect(replay(g, 0, mode).label).toBe('');
   }
+});
+
+it('keeps partial paid sets, replay prizes and unspent turns isolated across switches', () => {
+  const g = afterGift(),
+    p = g.players[39];
+  spin(g, 39, 0, 5, 0);
+  spin(g, 39, 0, 2, 2);
+  expect(p.tierTickets).toEqual([2, 0, 1, 0, 0]);
+  expect(p.tierSpins.every((n) => !n)).toBe(true);
+  spin(g, 39, 0, 2, 0);
+  spin(g, 39, 0, 5, 2);
+  expect(p.tierSpins).toEqual([5, 0, 5, 0, 0]);
+  expect(replay(g, 39, 0)).toMatchObject({ risk: 2, total: 5 });
+  for (const i of [0, 2, 0] as const) {
+    expect(odds(p, 0, i)).toBe(offers[i].standard);
+    expect(spin(g, 39, 0, 0, i)).toMatchObject({
+      cost: 0,
+      upgrade: i,
+      bundle: { value: offers[i].standard[0].value },
+    });
+  }
+  expect(p.tierSpins).toEqual([3, 0, 4, 0, 0]);
+  expect(p.used).toBe(4);
+  expect(spin(g, 39, 0, 0, 1)?.cost).toBe(5000);
+  advance(g);
+  expect(p.tierSpins).toEqual([3, 0, 4, 0, 0]);
+  expect(g.players[38].tierSpins.every((n) => !n)).toBe(true);
+});
+it('turns a full Extreme set into five High spins even after the paid limit, with reserve checks', () => {
+  const g = afterGift(),
+    p = g.players[0];
+  p.tierTickets[2] = 2;
+  expect(spin(g, 0, 0, 5, 3)?.bundle).toMatchObject({
+    rewardTier: 2,
+    spins: 5,
+  });
+  expect(p.tierTickets[2]).toBe(2);
+  expect(replay(g, 0, 0)).toMatchObject({
+    risk: 2,
+    label: 'High free spin · 5 left',
+  });
+  g.reserve = 349999;
+  expect(block(g, 0, 0, 2)).toBe('Reserve too low');
+  expect(spin(g, 0, 0, 0, 2)).toBeNull();
+  g.reserve = 5000000;
+  for (let left = 5; left; left--) {
+    expect(replay(g, 0, 0).total).toBe(left);
+    expect(spin(g, 0, 0, 0, 2)).toMatchObject({
+      cost: 0,
+      bundle: { value: 1500 },
+    });
+  }
+  expect(replay(g, 0, 0).label).toBe('');
+  expect(p).toMatchObject({ used: 1, extremeUsed: true });
+  expect(g.stats.tierPlayed[2]).toBe(5);
+});
+it('preserves legacy untiered progress and keeps free-on-free stars regular', () => {
+  const g = afterGift(),
+    p = g.players[39];
+  p.bonus = [4, 2];
+  p.tickets = [2, 1];
+  migrateV491(g);
+  expect(p.bonus).toEqual([4, 2]);
+  expect(p.tickets).toEqual([2, 1]);
+  p.tierSpins[4] = 1;
+  expect(spin(g, 39, 0, 2, 4)?.bundle?.spins).toBe(5);
+  expect(p.bonus).toEqual([9, 2]);
+  expect(p.tierSpins[4]).toBe(0);
+  expect(p.tickets).toEqual([0, 1]);
+});
+it('names the next saved tier after the active bank runs out and never bills on replay', () => {
+  const g = afterGift(),
+    p = g.players[39];
+  p.tierSpins[2] = 1;
+  p.tierSpins[0] = 2;
+  spin(g, 39, 0, 0, 2);
+  const next = replay(g, 39, 0);
+  expect(next).toMatchObject({ risk: 0, label: 'Low free spin · 2 left' });
+  expect(spin(g, 39, 0, 0, next.risk)?.cost).toBe(0);
+  expect(p.tierSpins).toEqual([1, 0, 0, 0, 0]);
 });
