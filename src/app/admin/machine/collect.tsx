@@ -1,3 +1,4 @@
+import { Ribbon } from './shell';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   brackets,
@@ -19,43 +20,57 @@ export function tokens(b: Bundle): Token[] {
   for (let i = 0; i < b.tickets; i++) list.push('free');
   return list;
 }
-function Medal({ kind }: { kind: Token }) {
+export function Medal({ kind }: { kind: Token }) {
   const coin = kind === 'coin' || kind === 'jackpot';
   return (
     <span className={'ccMedal ' + kind} aria-hidden="true">
       <svg viewBox="0 0 100 100">
-        {kind === 'free' ? (
-          <path
-            d="M50 5Q55 5 66 32L94 36Q99 39 77 61L81 91Q79 96 50 80L20 93Q14 92 23 61L4 40Q1 34 34 32Q46 4 50 5Z"
-            fill="#52ffc2"
-            stroke="#113d51"
-            strokeWidth="4"
-          />
-        ) : (
-          <>
-            <circle
-              cx="50"
-              cy="50"
-              r="41"
-              stroke="currentColor"
-              strokeWidth="4"
-              strokeDasharray="3 4"
-              fill="none"
-            />
-            <circle
-              cx="50"
-              cy="50"
-              r="35"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              fill="#22053733"
-            />
-          </>
-        )}
         {coin ? (
           <image href="/claim/charm-coin.webp" width="100" height="100" />
         ) : (
           <>
+            {kind === 'free' ? (
+              <g stroke="#0a1020" strokeWidth="4" strokeLinejoin="round">
+                <path
+                  d="M50 5Q55 5 66 32L94 36Q99 39 77 61L81 91Q79 96 50 80L20 93Q14 92 23 61L4 40Q1 34 34 32Q46 4 50 5Z"
+                  fill="#4ef7af"
+                />
+                <path
+                  d="M21 88L49 70L78 85L73 63L90 43L74 56L65 61L28 61Z"
+                  fill="#03b797"
+                  stroke="none"
+                />
+                <path
+                  d="M42 29Q47 13 51 13M12 40L22 39"
+                  fill="none"
+                  stroke="white"
+                  strokeLinecap="round"
+                />
+                <path d="M24 84l6-7m-4 7 3-3m44 1-2-4" strokeWidth="2" />
+              </g>
+            ) : (
+              <g stroke="#100a1a" strokeWidth="4">
+                <circle cx="50" cy="50" r="47" fill="#ffdc0a" />
+                <circle cx="50" cy="50" r="39" fill="#408aff" />
+                <path
+                  d="M16 64Q47 91 84 62A37 37 0 0 1 16 64Z"
+                  fill="#1a58cf"
+                  stroke="none"
+                />
+                <path
+                  d="M26 29Q38 16 53 18M60 19l3 1"
+                  fill="none"
+                  stroke="white"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M30 72Q47 84 68 73"
+                  stroke="#90ddff"
+                  fill="none"
+                  strokeWidth="3"
+                />
+              </g>
+            )}
             <path d="M18 45Q50 21 82 45L75 62Q50 71 25 62Z" fill="#2a1145" />
             {[29, 50, 71].map((x, i) => (
               <g
@@ -233,6 +248,7 @@ export function Collect({
         · {levels[r.level]} · Simulated
       </small>
       <h2>
+        <Ribbon />
         {done
           ? b.jackpot
             ? r.upgrade === 3

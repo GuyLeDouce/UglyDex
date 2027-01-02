@@ -1,3 +1,4 @@
+import { Ribbon } from './shell';
 import { useState, useEffect } from 'react';
 import {
   ahead,
@@ -88,9 +89,11 @@ export function Exchange({
       </div>
       <div className="vbody">
         <div className="vdisplay">
-          <div className="sqBrand" role="img" aria-label="Squigs Reloaded" />
-          <h1>
-            Malformed <span>Exchange</span>
+          <h1
+            className="sqTitle"
+            style={{ backgroundImage: 'url("' + art['exchange-title'] + '")' }}
+          >
+            <span>Malformed Exchange</span>
           </h1>
           <div className="vportal" aria-hidden="true">
             <div className="vsun" />
@@ -173,7 +176,10 @@ export function Exchange({
           {dip ? (
             <div className="dip49">
               <small>Weekly draw · Under 100K</small>
-              <h2>Lucky Dip</h2>
+              <h2>
+                <Ribbon />
+                Lucky Dip
+              </h2>
               <p>
                 One random Squig. Only the winner pays {money(dipPrice)}. One
                 entry per demo collector. Fewest prior Dip wins first, then a

@@ -1,0 +1,411 @@
+/* Reloaded lettering and dimensional ink work */
+.mmx.reload {
+  --ink: #100f19;
+  --lemon: #ffdf0e;
+  --pool: #85caff;
+  --paper: #fffef6;
+  --shine:
+    radial-gradient(ellipse 10% 3px at 17% 9%, #fff9 85%, transparent 100%),
+    linear-gradient(
+      174deg,
+      #fff6,
+      transparent 40%,
+      transparent 79%,
+      #07175812 80%
+    );
+  --puff: inset 0 3px #fff8, inset 0 -5px #09174423, 0 3px var(--ink);
+  background:
+    radial-gradient(#255daa25 1.25px, transparent 1.4px) 0 0/10px 10px,
+    repeating-conic-gradient(
+      from 4deg at 29% 52%,
+      #fff2 0deg 9deg,
+      transparent 9deg 20deg
+    ),
+    linear-gradient(150deg, #96edff, #64a7ff 53%, #367ef1);
+}
+.reload .mxconsole {
+  align-self: center;
+}
+.sqScene {
+  display: grid;
+  justify-items: center;
+  align-self: center;
+  width: 100%;
+}
+.reload h1.sqTitle {
+  display: block;
+  position: relative;
+  aspect-ratio: 2.5;
+  width: 79%;
+  margin: 0 auto 1%;
+  background: center/contain no-repeat;
+  filter: drop-shadow(0 4px #17215470);
+  rotate: -3deg;
+  z-index: 1;
+}
+.sqTitle span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.sqMast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -4px 1% 13px;
+  gap: 10px;
+}
+.sqMast .sqBrand {
+  width: clamp(84px, 9cqw, 120px);
+  margin-top: -4px;
+}
+.reload .mxlock {
+  text-align: right;
+  line-height: 1.5;
+}
+.reload .sqBurst {
+  background: linear-gradient(140deg, white, #fffff4 45%, #c3d8f4);
+  inset: -2% 0;
+}
+.reload .mxart {
+  width: 68%;
+}
+.reload .mxeyes i {
+  background: radial-gradient(circle at 44% 33%, white 49%, #dce8ff 75%);
+  box-shadow:
+    inset 0 -3px #a1b5df,
+    0 3px #102d7da1;
+}
+.reload .mxeyes b {
+  width: 43%;
+  background:
+    radial-gradient(circle at 31% 26%, white 0 11%, transparent 12%),
+    radial-gradient(circle at 67% 72%, #96ccff 0 5%, var(--ink) 7%);
+}
+.reload .mxglow {
+  background: linear-gradient(
+    116deg,
+    transparent 11%,
+    #fff5 11% 16%,
+    transparent 16% 18%,
+    #fff3 18% 20%,
+    transparent 20% 80%,
+    #fff2 80% 83%,
+    transparent 83%
+  );
+  box-shadow:
+    inset 1px 6px 0 #08143f66,
+    inset 0 -4px #fff4;
+}
+.reload .mxhandle i:before {
+  background: linear-gradient(#fff9a0 7%, var(--lemon) 15% 63%, #f3a100 68%);
+}
+.reload .mxhandle i:after {
+  background:
+    radial-gradient(ellipse at 30% 23%, white 0 10%, transparent 12%),
+    radial-gradient(circle at 40% 39%, #ff7f94, #ff326c 60%, #b80348 62%);
+  box-shadow: 0 3px var(--ink);
+}
+.reload .mxball {
+  background:
+    radial-gradient(ellipse 14% 6% at 34% 13%, #fff 0 86%, transparent),
+    radial-gradient(circle at 52% 11%, #fffd 0 2%, transparent 3%),
+    radial-gradient(
+      circle at 45% 39%,
+      transparent 50%,
+      #13154344 51%,
+      #19236422 65%,
+      #fff7 66%
+    ),
+    linear-gradient(var(--tone) 45%, var(--ink) 45% 55%, #fff 55%);
+}
+.reload .mxorb .mxball {
+  box-shadow:
+    inset 0 6px #fff6,
+    inset 0 -10px #1c214733,
+    0 5px var(--ink);
+}
+.reload .mxorb .mxball:before {
+  background:
+    radial-gradient(circle at 40% 40%, white 5%, transparent 6%),
+    radial-gradient(var(--ink) 33%, white 35% 59%, var(--ink) 61%);
+}
+.reload .v4dots i,
+.reload .v4dots i.lit {
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.reload .v4dots i:not(.lit) {
+  opacity: 0.37;
+  filter: grayscale(1);
+}
+.reload .v4dots .ccMedal {
+  width: 100%;
+  filter: none;
+}
+.reload .ccMedal.squig,
+.reload .ccMedal.free {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 2px 0 #131731);
+}
+.reload .mxconsole,
+.reload .vdesk,
+.reload dialog.mxpanel,
+.reload .ccReceipt {
+  background: linear-gradient(155deg, #fff 10%, #f2f8ff 78%, #d8e8ff);
+  border: 3px solid var(--ink);
+  box-shadow:
+    inset 0 -6px #adc6f1,
+    0 5px var(--ink),
+    0 10px #133d8870;
+}
+.reload .mxstats {
+  box-shadow: inset 0 4px #dde8f8;
+}
+.mmx.reload
+  :is(
+    .mxmodes button,
+    .mxmute,
+    .mxoffers button,
+    .v4progress > *,
+    .m49nav button,
+    .v4action,
+    .vtabs button,
+    .vchoices button,
+    .ccActions button,
+    .ccAll,
+    .ccMeter,
+    .mxclose,
+    .vnav button,
+    .mod49,
+    .v47finish,
+    .v47badges div,
+    .v4tiles div,
+    .sqRarity,
+    .ccMilestones strong,
+    .dip49,
+    .vplate,
+    .veyes
+  ) {
+  background-image: var(--shine);
+  box-shadow: var(--puff);
+}
+.mmx.reload
+  :is(.mxmodes button:not(.mxmute), .vtabs button)[aria-pressed='true'] {
+  background: var(--shine), #155acc;
+  box-shadow: var(--puff);
+  color: white;
+  text-shadow: 0 2px #122e6d;
+}
+.mmx.reload .mxoffers button[aria-pressed='true'],
+.mmx.reload .vchoices button[aria-pressed='true'] {
+  background: var(--shine), var(--lemon);
+  box-shadow: var(--puff);
+}
+.mmx.reload .mxcta,
+.mmx.reload .vault .mxcta:enabled {
+  background:
+    radial-gradient(ellipse 7% 5% at 11% 11%, white 75%, transparent),
+    radial-gradient(ellipse 1% 5% at 20% 11%, white 75%, transparent),
+    linear-gradient(175deg, #fff48e, #ffe211 38%, #ffd600);
+  border-radius: 24px 19px 25px 20px / 42% 37% 45% 35%;
+  box-shadow:
+    inset 0 4px #fff680,
+    inset 0 -6px #e2a602,
+    inset 4px 0 #fff266,
+    inset -4px 0 #eeb30a,
+    0 5px var(--ink);
+  text-shadow: 0 1px #fffab8;
+}
+.reload .vdesk .mxcta:disabled,
+.reload .mxconsole .mxcta:disabled {
+  opacity: 0.65;
+}
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .reload .mxstage {
+    padding-block: 10px 84px;
+  }
+  .reload h1.sqTitle {
+    width: min(73%, 39svh);
+    margin: 0 auto;
+  }
+  .reload .sqStage {
+    width: min(91%, 45svh);
+    margin-top: 0;
+  }
+  .reload .mxart {
+    width: 63%;
+  }
+  .sqMast {
+    margin: 0 1% 10px;
+  }
+  .sqMast .sqBrand {
+    width: clamp(72px, 22cqw, 95px);
+  }
+  .reload .mxlock {
+    font-size: clamp(10px, 2.9cqw, 14px);
+  }
+  .reload .vdisplay .sqTitle {
+    width: min(72%, 38svh);
+  }
+}
+
+/* Pinched corners, seams and glossy white lettering */
+.sqRibbon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+  filter: drop-shadow(0 3px var(--ink));
+}
+.reload .sqBanner {
+  padding: 12px 38px 12px 26%;
+  rotate: -1deg;
+}
+.reload .sqBanner i {
+  filter: drop-shadow(2px 1px white) drop-shadow(-2px -1px white);
+}
+.reload .sqBanner h2 {
+  rotate: none;
+}
+.reload .mxreveal h2,
+.reload .dip49 h2 {
+  position: relative;
+  isolation: isolate;
+  width: fit-content;
+  padding: 0.36em 0.8em;
+  margin: 10px auto 16px;
+  line-height: 1.03;
+  font-size: clamp(22px, min(6.9vw, 5.3svh), 41px);
+  color: white;
+  letter-spacing: 0.02em;
+}
+.reload .mxreveal h2 {
+  max-width: 100%;
+}
+.reload .mxepic h2 {
+  color: var(--lemon);
+}
+.reload .dip49 h2 {
+  margin-left: 0;
+  rotate: -2deg;
+  font-size: clamp(23px, 5vw, 31px);
+}
+.reload .mxreveal:not(.mxepic) {
+  background:
+    radial-gradient(#90dcff25 1px, transparent 1.5px) 0 0/9px 9px,
+    radial-gradient(ellipse at center, #328eed, #1d337d 75%);
+  box-shadow:
+    0 6px var(--ink),
+    inset 0 0 0 3px var(--tone);
+}
+.reload .ccReceipt > div:last-child {
+  border-top: 2px dashed #79a0d4;
+}
+.reload .ccReceipt b,
+.reload .mod49:enabled b {
+  background: #ffea64;
+  border-radius: 9px;
+  padding: 4px 6px;
+}
+.reload .mod49[aria-pressed='true'] b {
+  background: white;
+}
+.reload .v4dash h3,
+.reload .mxpanel > h3 {
+  padding: 6px 10px;
+  border-radius: 7px 14px 9px 11px;
+  background: var(--shine), var(--lemon);
+  border: var(--stroke);
+  box-shadow: 0 2px var(--ink);
+  width: fit-content;
+}
+.reload .v4grid div:nth-child(even) > * {
+  background: #e9f2ff;
+}
+.reload .vmeters progress::-webkit-progress-bar {
+  background: #c8def5;
+}
+.reload .vmeters progress::-webkit-progress-value {
+  background: linear-gradient(#85c7ff, #3684ff);
+}
+.reload .vmeters div:last-child progress::-webkit-progress-value {
+  background: linear-gradient(#ffed64, #ffbc00);
+}
+.reload .vault {
+  background:
+    radial-gradient(#aa580a26 1.3px, transparent 1.5px) 0 0/10px 10px,
+    repeating-conic-gradient(
+      from 6deg at 28% 52%,
+      #fff3 0deg 9deg,
+      transparent 9deg 20deg
+    ),
+    linear-gradient(145deg, #ffef95, #ffce38 60%, #ffb537);
+}
+.reload .vsun {
+  background: white;
+}
+.reload .vbezel {
+  background: linear-gradient(
+    145deg,
+    #aceaff 4%,
+    #418dff 30%,
+    #2272e5 72%,
+    #b1ebff
+  );
+  box-shadow:
+    inset 0 5px #fff8,
+    inset 0 -5px #16419d;
+}
+.reload .vwindow {
+  box-shadow:
+    inset 0 5px #0003,
+    0 0 0 3px white;
+}
+.reload .vplate {
+  background: var(--shine), #408fff;
+  color: white;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.13em var(--ink);
+  text-shadow: 0 2px var(--ink);
+}
+.reload .vnav span {
+  color: var(--ink);
+}
+.reload .vlimit i.lit {
+  background: var(--shine), #5de89f;
+}
+.reload .v47badges [data-won='true'] span {
+  outline: 3px solid var(--lemon);
+  box-shadow: 0 2px 0 4px var(--ink);
+}
+.reload .v4progress > div {
+  box-shadow:
+    inset 0 4px #fff7,
+    inset 0 -4px #0a284526;
+}
+@media (max-width: 380px) {
+  .reload .mxpanel .mod49 {
+    grid-template-columns: 36px 1fr auto;
+    font-size: 15px;
+    gap: 5px;
+    padding: 8px 5px;
+  }
+  .reload .mxpanel .mod49 b {
+    font-size: 13px;
+  }
+  .reload .sqBanner h2 {
+    font-size: 20px;
+  }
+  .reload .mxreveal h2 {
+    font-size: 6.2vw;
+  }
+}
