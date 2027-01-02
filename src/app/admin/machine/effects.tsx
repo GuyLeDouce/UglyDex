@@ -2,6 +2,42 @@ import { useEffect, useRef, useState } from 'react';
 export function useMachineSound(art: Record<string, string>) {
   const [muted, mute] = useState(false);
   const playing = useRef<HTMLAudioElement | null>(null);
+  const context = useRef<AudioContext | null>(null);
+  function arm() {
+    if (muted || !window.AudioContext) return;
+    try {
+      context.current ??= new AudioContext();
+      if (context.current.state === 'suspended')
+        void context.current.resume().catch(() => {});
+    } catch {
+      /* Optional on mobile */
+    }
+  }
+  function pickup(
+    kind: 'coin' | 'jackpot' | 'free' | 'locked' | 'squig',
+    n: number,
+  ) {
+    const ctx = context.current;
+    if (muted || !ctx || ctx.state !== 'running') return;
+    const o = ctx.createOscillator(),
+      g = ctx.createGain(),
+      now = ctx.currentTime;
+    const freq =
+      { coin: 1050, jackpot: 1350, free: 740, locked: 360, squig: 490 }[kind] *
+      (1 + Math.min(n, 15) * 0.035);
+    o.type = kind === 'free' || kind === 'squig' ? 'triangle' : 'sine';
+    o.frequency.setValueAtTime(freq, now);
+    o.frequency.exponentialRampToValueAtTime(
+      freq * (kind === 'locked' ? 0.62 : 1.55),
+      now + 0.11,
+    );
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.exponentialRampToValueAtTime(0.105, now + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    o.connect(g).connect(ctx.destination);
+    o.start(now);
+    o.stop(now + 0.23);
+  }
   function stop() {
     playing.current?.pause();
     playing.current = null;
@@ -9,6 +45,8 @@ export function useMachineSound(art: Record<string, string>) {
   useEffect(() => {
     document.addEventListener('visibilitychange', stop);
     return () => {
+      void context.current?.close();
+      context.current = null;
       document.removeEventListener('visibilitychange', stop);
       stop();
     };
@@ -25,6 +63,8 @@ export function useMachineSound(art: Record<string, string>) {
   }
   return {
     sound,
+    arm,
+    pickup,
     stop,
     muted,
     toggle() {

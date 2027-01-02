@@ -1,4 +1,6 @@
 'use client';
+import { Collect, type Progress } from './collect';
+import { percent } from './prizes';
 import { Portal, useMachineSound } from './effects';
 import { Creature } from './creature';
 import { Exchange } from './exchange';
@@ -48,6 +50,7 @@ const panels = [
 ] as const;
 export default function Machine({ art }: { art: Record<string, string> }) {
   const [vault, setVault] = useState(false);
+  const [progress, setProgress] = useState<Progress | null>(null);
   const [game, update] = useState(fresh);
   const [ready, init] = useState(false);
   const [saved, persist] = useState(true);
@@ -111,6 +114,14 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                           ),
                   ),
             );
+            if (
+              state.progress &&
+              state.game.players[state.id].history[0]?.bundle
+            ) {
+              setProgress(state.progress);
+              set(state.progress.opened ? 'open' : 'drop');
+              reveal.current?.showModal();
+            }
             choose(state.id);
             setCharm(state.charm);
           }
@@ -128,11 +139,14 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   useEffect(() => {
     if (!ready) return;
     try {
-      sessionStorage.setItem(key, JSON.stringify({ game, id, charm }));
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({ game, id, charm, progress }),
+      );
     } catch {
       window.setTimeout(() => persist(false), 0);
     }
-  }, [game, id, charm, ready]);
+  }, [game, id, charm, ready, progress]);
   function change(fn: (draft: Game) => void) {
     const draft = structuredClone(game);
     fn(draft);
@@ -140,11 +154,41 @@ export default function Machine({ art }: { art: Record<string, string> }) {
     update(draft);
     force(-1);
   }
-  function play() {
-    if (locked) return;
+  function save(next: Progress | null, draft = game) {
+    try {
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({ game: draft, id, charm, progress: next }),
+      );
+    } catch {
+      persist(false);
+    }
+    setProgress(next);
+  }
+  const next = game.players[id];
+  const againLabel = block(game, id, mode, classic)
+    ? ''
+    : next.bonus[mode]
+      ? 'Play free spin'
+      : (mode ? 'Spin again' : 'Spin again · Classic') +
+        ' · ' +
+        money(fees[mode]);
+  function play(repeat = false) {
+    if (repeat ? !againLabel : locked) return;
     const draft = structuredClone(game);
-    const r = spin(draft, id, mode, forced, tier);
+    const r = spin(
+      draft,
+      id,
+      mode,
+      repeat ? -1 : forced,
+      repeat ? classic : tier,
+    );
     if (!r) return;
+    if (repeat) {
+      reveal.current?.close();
+      select(classic);
+    }
+    save({ opened: false, picked: [] }, draft);
     remember(g);
     update(draft);
     force(-1);
@@ -172,6 +216,10 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   }
   function open() {
     if (phase !== 'drop') return;
+    if (progress) {
+      fx.arm();
+      save({ ...progress, opened: true });
+    }
     fx.sound(
       result.level === 3 ? 'legend' : result.level === 2 ? 'rare' : 'pop',
     );
@@ -179,6 +227,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
     set('open');
   }
   function back() {
+    save(null);
     select(classic);
     fx.stop();
     reveal.current?.close();
@@ -223,7 +272,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               tabIndex={-1}
               disabled={locked}
               aria-label="Turn machine handle"
-              onClick={play}
+              onClick={() => play()}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
               }}
@@ -252,7 +301,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
           <div className="mxintro">
             <div className="mxlock">
               ◈　ADMIN PREVIEW　 /　{' '}
-              {charm ? '$CHARM ONLY' : 'V4.4 · COLLECTOR'}
+              {charm ? '$CHARM ONLY' : 'V4.5 · COLLECTOR'}
             </div>
             <h1>
               Malformed <span>Machine</span>
@@ -391,7 +440,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 )}
               </div>
             </div>
-            <button className="mxcta" disabled={locked} onClick={play}>
+            <button className="mxcta" disabled={locked} onClick={() => play()}>
               {phase === 'rolling'
                 ? 'Hold on…'
                 : reason ||
@@ -410,7 +459,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                       ? 'First single hit · +1 protected symbol'
                       : tier !== classic
                         ? 'One spin only · Resets to Classic'
-                        : 'Symbol prizes also pay $CHARM'}
+                        : 'Crack the capsule · Collect each prize'}
             </div>
             <div className="mxlinks">
               {panels.map((n) => (
@@ -532,6 +581,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                       : r.cost
                         ? money(r.cost)
                         : 'Free spin'}
+                    {r.bundle ? ' · ' + r.detail : ''}
                     {r.forced ? ' · Test' : ''}
                   </small>
                 </div>
@@ -543,8 +593,9 @@ export default function Machine({ art }: { art: Record<string, string> }) {
           <>
             <p>
               {charm ? '$CHARM only' : packages[tier]} · {money(cost)} per paid
-              spin. Three FREE symbols award five spins in that mode. Banked
-              spins play first and can earn more symbols.
+              spin. One roll awards the complete bundle. Every three FREE
+              symbols award five spins in that mode. Banked spins play first and
+              can earn more symbols.
             </p>
             <p>
               {charm
@@ -553,7 +604,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             </p>
             {!charm && (
               <div className="mxline">
-                <b>Prize</b>
+                <b>Bundle</b>
                 <b>Boost / Standard</b>
               </div>
             )}
@@ -567,10 +618,10 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 </div>
                 <b>
                   {charm
-                    ? p.weight / 10 + '%'
-                    : offers[tier].boosted[i].weight / 10 +
+                    ? percent(p.weight) + '%'
+                    : percent(offers[tier].boosted[i].weight) +
                       '% / ' +
-                      offers[tier].standard[i].weight / 10 +
+                      percent(offers[tier].standard[i].weight) +
                       '%'}
                 </b>
               </div>
@@ -586,6 +637,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
       <dialog
         className={
           'mxreveal ' +
+          (progress && phase === 'open' ? 'ccOpen ' : '') +
           (result?.level >= 2 ? 'mxepic ' : '') +
           (result?.level === 3 ? 'mxlegend' : '')
         }
@@ -599,124 +651,149 @@ export default function Machine({ art }: { art: Record<string, string> }) {
       >
         {result?.level >= 2 && <Portal key={phase} gold={result.level === 3} />}
         {toggleSound}
-        {result && (
-          <div key={g.history.length} className={'mxshow rank' + result.level}>
-            <small>ADMIN PREVIEW · {levels[result.level]} capsule</small>
-            <h2>
-              {phase === 'drop'
-                ? 'It’s ' +
-                  (result.level === 1 ? 'an ' : 'a ') +
-                  levels[result.level] +
-                  '!'
-                : result.kind === 'exchange'
-                  ? 'Exchange complete!'
-                  : result.token
-                    ? 'Holy fkn Ugly!'
-                    : (result.symbolCount ?? 0) >= 5
-                      ? 'Jackpot!'
-                      : result.symbolCount === 3
-                        ? 'Triple trouble!'
-                        : result.symbolCount === 2
-                          ? 'Double trouble!'
-                          : result.kind === 'free'
-                            ? 'Free symbol!'
-                            : result.level === 3
-                              ? 'Machine overload!'
-                              : result.level === 2
-                                ? 'Portal breach!'
-                                : result.detail.startsWith('Net -')
-                                  ? 'Ouch.'
-                                  : 'Crank complete!'}
-            </h2>
-            {phase === 'drop' ? (
-              <button
-                className="mxorb"
-                aria-label="Open capsule"
-                onClick={open}
-              >
-                <i className="mxball" />
-              </button>
-            ) : (
-              <div className="mxprize" aria-live="polite">
-                <div className="mxparticles" aria-hidden="true">
-                  {Array.from(
-                    { length: result.level === 3 ? 32 : 14 },
-                    (_, i) => (
-                      <i
-                        key={i}
-                        style={
-                          {
-                            '--dir': i * 137 + 'deg',
-                            '--reach': 85 + (i % 6) * 25 + 'px',
-                            '--delay': (i % 5) * 40 + 'ms',
-                          } as CSSProperties
-                        }
-                      />
-                    ),
-                  )}
-                </div>
-                <div aria-hidden="true" className="mxburst">
+        {result?.bundle && progress && phase === 'open' ? (
+          <Collect
+            result={{ ...result, bundle: result.bundle }}
+            progress={progress}
+            save={save}
+            back={back}
+            visit={() => {
+              back();
+              setVault(true);
+              window.scrollTo(0, 0);
+            }}
+            again={() => play(true)}
+            playLabel={againLabel}
+            sound={fx.pickup}
+          />
+        ) : (
+          result && (
+            <div
+              key={g.history.length}
+              className={'mxshow rank' + result.level}
+            >
+              <small>ADMIN PREVIEW · {levels[result.level]} capsule</small>
+              <h2>
+                {phase === 'drop'
+                  ? 'It’s ' +
+                    (result.level === 1 ? 'an ' : 'a ') +
+                    levels[result.level] +
+                    '!'
+                  : result.kind === 'exchange'
+                    ? 'Exchange complete!'
+                    : result.token
+                      ? 'Holy fkn Ugly!'
+                      : (result.symbolCount ?? 0) >= 5
+                        ? 'Jackpot!'
+                        : result.symbolCount === 3
+                          ? 'Triple trouble!'
+                          : result.symbolCount === 2
+                            ? 'Double trouble!'
+                            : result.kind === 'free'
+                              ? 'Free symbol!'
+                              : result.level === 3
+                                ? 'Machine overload!'
+                                : result.level === 2
+                                  ? 'Portal breach!'
+                                  : result.detail.startsWith('Net -')
+                                    ? 'Ouch.'
+                                    : 'Crank complete!'}
+              </h2>
+              {phase === 'drop' ? (
+                <button
+                  className="mxorb"
+                  aria-label="Open capsule"
+                  onClick={open}
+                >
                   <i className="mxball" />
-                  <i className="mxball" />
-                </div>
-                {result.token && (
-                  <div
-                    role="img"
-                    aria-label={result.title}
-                    className="mxcard"
-                    style={{
-                      backgroundImage: 'url(' + art[result.token] + ')',
-                    }}
-                  />
-                )}
-                {result.symbolCount &&
-                result.symbolCount > 1 &&
-                result.symbolCount <= 3 ? (
-                  <div className="mxtriple" aria-hidden="true">
-                    {Array.from({ length: result.symbolCount }, (_, i) => (
-                      <span key={i} className="v4medal squig">
-                        ◉◉◉
-                      </span>
-                    ))}
+                </button>
+              ) : (
+                <div className="mxprize" aria-live="polite">
+                  <div className="mxparticles" aria-hidden="true">
+                    {Array.from(
+                      { length: result.level === 3 ? 32 : 14 },
+                      (_, i) => (
+                        <i
+                          key={i}
+                          style={
+                            {
+                              '--dir': i * 137 + 'deg',
+                              '--reach': 85 + (i % 6) * 25 + 'px',
+                              '--delay': (i % 5) * 40 + 'ms',
+                            } as CSSProperties
+                          }
+                        />
+                      ),
+                    )}
                   </div>
-                ) : (
-                  result.kind !== 'redeem' && (
+                  <div aria-hidden="true" className="mxburst">
+                    <i className="mxball" />
+                    <i className="mxball" />
+                  </div>
+                  {result.token && (
                     <div
-                      aria-hidden="true"
-                      className={
-                        'v4medal ' +
-                        (result.kind === 'exchange' ? 'cash' : result.kind)
-                      }
-                    >
-                      {result.kind === 'free'
-                        ? '★'
-                        : result.kind === 'exchange' || result.kind === 'cash'
-                          ? '$'
-                          : (result.symbolCount ?? 0) >= 5
-                            ? '×' + result.symbolCount
-                            : '◉◉◉'}
+                      role="img"
+                      aria-label={result.title}
+                      className="mxcard"
+                      style={{
+                        backgroundImage: 'url(' + art[result.token] + ')',
+                      }}
+                    />
+                  )}
+                  {result.symbolCount &&
+                  result.symbolCount > 1 &&
+                  result.symbolCount <= 3 ? (
+                    <div className="mxtriple" aria-hidden="true">
+                      {Array.from({ length: result.symbolCount }, (_, i) => (
+                        <span key={i} className="v4medal squig">
+                          ◉◉◉
+                        </span>
+                      ))}
                     </div>
-                  )
-                )}
-                <strong>{result.title}</strong>
-                <p>{result.detail}</p>
+                  ) : (
+                    result.kind !== 'redeem' && (
+                      <div
+                        aria-hidden="true"
+                        className={
+                          'v4medal ' +
+                          (result.kind === 'exchange' ? 'cash' : result.kind)
+                        }
+                      >
+                        {result.kind === 'free'
+                          ? '★'
+                          : result.kind === 'exchange' || result.kind === 'cash'
+                            ? '$'
+                            : (result.symbolCount ?? 0) >= 5
+                              ? '×' + result.symbolCount
+                              : '◉◉◉'}
+                      </div>
+                    )
+                  )}
+                  <strong>{result.title}</strong>
+                  <p>{result.detail}</p>
+                </div>
+              )}
+              <div>
+                {progress && phase === 'drop'
+                  ? 'Open to reveal'
+                  : money(g.balance)}
+                {' · '}
+                {charm
+                  ? 'Unlimited spins'
+                  : g.limit - g.used + '/' + g.limit + ' plays left'}
               </div>
-            )}
-            <div>
-              {money(g.balance)}
-              {' · '}
-              {charm
-                ? 'Unlimited spins'
-                : g.limit - g.used + '/' + g.limit + ' plays left'}
+              <button
+                className="mxcta"
+                onClick={phase === 'drop' ? open : back}
+              >
+                {phase === 'drop'
+                  ? 'Tap to open'
+                  : vault
+                    ? 'Back to exchange'
+                    : 'Back to machine'}
+              </button>
             </div>
-            <button className="mxcta" onClick={phase === 'drop' ? open : back}>
-              {phase === 'drop'
-                ? 'Tap to open'
-                : vault
-                  ? 'Back to exchange'
-                  : 'Back to machine'}
-            </button>
-          </div>
+          )
         )}
       </dialog>
     </section>
