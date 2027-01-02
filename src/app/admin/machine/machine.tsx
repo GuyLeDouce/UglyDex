@@ -469,6 +469,42 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 )}
               </>
             )}
+            <div className="spinActions">
+              {!completed && (
+                <button
+                  className="mxcta spinPlay"
+                  disabled={locked}
+                  onClick={() => play()}
+                >
+                  {phase === 'rolling'
+                    ? 'Spinning…'
+                    : reason || (
+                        <>
+                          <span className="spinVerb">
+                            <i aria-hidden="true" />
+                            {free ? 'Play free spin' : 'Play now'}
+                          </span>
+                          <small>
+                            {free
+                              ? (bank === undefined
+                                  ? ''
+                                  : packages[bank] + ' · ') +
+                                free +
+                                ' left'
+                              : money(cost) + ' per spin'}
+                          </small>
+                        </>
+                      )}
+                </button>
+              )}
+              <button
+                className="weeklyButton"
+                disabled={!ready || phase !== 'ready'}
+                onClick={() => setCard(true)}
+              >
+                <span aria-hidden="true">🏆</span> View weekly winnings
+              </button>
+            </div>
             {!charm && (
               <div className="mxchance">
                 {bank !== undefined
@@ -565,29 +601,6 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 )}
               </div>
             </div>
-            {completed && phase === 'ready' ? (
-              <button className="mxcta" onClick={() => setCard(true)}>
-                View weekly winnings
-              </button>
-            ) : (
-              <button
-                className="mxcta"
-                disabled={locked}
-                onClick={() => play()}
-              >
-                {phase === 'rolling'
-                  ? 'Hold on…'
-                  : reason ||
-                    (free
-                      ? (bank === undefined
-                          ? 'Free'
-                          : packages[bank] + ' free') +
-                        ' spin · ' +
-                        free +
-                        ' left'
-                      : 'Turn crank · ' + money(cost))}
-              </button>
-            )}
             <div className="mxnote" aria-live="polite">
               {!charm && g.score?.shared && !completed && (
                 <div>Shared by UglyBot · Bonus spin credited</div>
@@ -1106,8 +1119,9 @@ export default function Machine({ art }: { art: Record<string, string> }) {
           close={() => setGallery(false)}
         />
       )}
-      {card && completed && (
+      {card && (
         <WeekCard
+          complete={collectorComplete(g)}
           title={art['machine-title']}
           score={scoreFor(g, game.week)}
           profile={id}
