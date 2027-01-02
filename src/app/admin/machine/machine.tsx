@@ -30,6 +30,7 @@ import {
   request,
   order,
   migrateV43,
+  migrateV45,
   redeem,
   names,
   advance,
@@ -40,7 +41,7 @@ import './machine.css';
 import './collection.css';
 import './exchange.css';
 const colors = ['#d5d7ed', '#45f48d', '#42baff', '#ffc73a'];
-const key = 'uglydex:machine:v4:demo:5';
+const key = 'uglydex:machine:v4:demo:6';
 const panels = [
   'Prizes & odds',
   'History',
@@ -86,11 +87,13 @@ export default function Machine({ art }: { art: Record<string, string> }) {
     const task = window.setTimeout(() => {
       try {
         const current = sessionStorage.getItem(key);
+        const v45 = sessionStorage.getItem('uglydex:machine:v4:demo:5');
         const v43 = sessionStorage.getItem('uglydex:machine:v4:demo:4');
         const v42 = sessionStorage.getItem('uglydex:machine:v4:demo:3');
         const prior = sessionStorage.getItem('uglydex:machine:v4:demo:2');
         const data =
           current ??
+          v45 ??
           v43 ??
           v42 ??
           prior ??
@@ -104,14 +107,18 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             update(
               current
                 ? state.game
-                : migrateV43(
-                    v43
+                : migrateV45(
+                    v45
                       ? state.game
-                      : v42
-                        ? migrateV42(state.game)
-                        : upgradeLedger(
-                            prior ? state.game : migrateV4(state.game),
-                          ),
+                      : migrateV43(
+                          v43
+                            ? state.game
+                            : v42
+                              ? migrateV42(state.game)
+                              : upgradeLedger(
+                                  prior ? state.game : migrateV4(state.game),
+                                ),
+                        ),
                   ),
             );
             if (
@@ -301,7 +308,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
           <div className="mxintro">
             <div className="mxlock">
               ◈　ADMIN PREVIEW　 /　{' '}
-              {charm ? '$CHARM ONLY' : 'V4.5 · COLLECTOR'}
+              {charm ? '$CHARM ONLY' : 'V4.6 · COLLECTOR'}
             </div>
             <h1>
               Malformed <span>Machine</span>
@@ -456,7 +463,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                   : tier === 3
                     ? '1–10 symbols · All cash payouts below fee'
                     : g.firstHit
-                      ? 'First single hit · +1 protected symbol'
+                      ? 'First single hit · +1 symbol'
                       : tier !== classic
                         ? 'One spin only · Resets to Classic'
                         : 'Crack the capsule · Collect each prize'}
@@ -530,8 +537,8 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               </select>
             </label>
             <p>
-              Each snapshot collector starts with three SQUIG symbols once.
-              Changing profiles keeps their progress.
+              Every collector starts at zero SQUIG symbols. Changing profiles
+              keeps their progress.
             </p>
             <button className="v4action" onClick={() => menu('Economy')}>
               Economic dashboard
@@ -600,7 +607,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             <p>
               {charm
                 ? 'No monthly cap or SQUIG awards.'
-                : 'First three paid turns boost SQUIG odds except on Extreme. Extra boost drops on Low, Classic and High are protected. Risk resets to Classic after one spin. Free spins use Classic standard odds. Win means the payout exceeds the fee.'}
+                : 'First three paid turns boost SQUIG odds except on Extreme. All SQUIG symbols can be exchanged for $CHARM or redeemed for Squigs. Risk resets to Classic after one spin. Free spins use Classic standard odds. Win means the payout exceeds the fee.'}
             </p>
             {!charm && (
               <div className="mxline">
@@ -628,7 +635,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             ))}
             <p>
               {!charm &&
-                'If your first SQUIG drop is a single outside Extreme, it includes one extra protected symbol. Extreme costs 30,000 once per month, always awards 1–10 exchangeable symbols and counts toward the monthly limit. '}
+                'If your first SQUIG drop is a single outside Extreme, it includes one extra symbol. Extreme costs 30,000 once per month, always awards 1–10 SQUIG symbols and counts toward the monthly limit. '}
               Both modes share the demo balance.
             </p>
           </>

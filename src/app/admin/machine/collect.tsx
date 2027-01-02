@@ -2,12 +2,11 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { brackets, levels, money, type Result, type Bundle } from './demo';
 import './collect.css';
 
-type Token = 'coin' | 'jackpot' | 'free' | 'squig' | 'locked';
+type Token = 'coin' | 'jackpot' | 'free' | 'squig';
 export function tokens(b: Bundle): Token[] {
   const list: Token[] = [];
   if (b.value) list.push(b.jackpot ? 'jackpot' : 'coin');
-  for (let i = 0; i < b.count; i++)
-    list.push(i < b.count - b.locked ? 'squig' : 'locked');
+  for (let i = 0; i < b.count; i++) list.push('squig');
   for (let i = 0; i < b.tickets; i++) list.push('free');
   return list;
 }
@@ -85,18 +84,6 @@ function Medal({ kind }: { kind: Token }) {
             ))}
           </>
         )}
-        {kind === 'locked' && (
-          <g fill="#ffcd47" stroke="#421e23" strokeWidth="3">
-            <path
-              d="M42 77V72a8 8 0 0 1 16 0V77"
-              fill="none"
-              stroke="#ffea87"
-              strokeWidth="5"
-            />
-            <rect x="36" y="74" rx="5" width="28" height="20" />
-            <path d="M50 81v7" strokeWidth="5" />
-          </g>
-        )}
       </svg>
     </span>
   );
@@ -150,8 +137,7 @@ export function Collect({
   const names = {
     coin: money(b.value),
     jackpot: 'Jackpot · ' + money(b.value),
-    locked: 'Protected SQUIG',
-    squig: 'Exchangeable SQUIG',
+    squig: 'SQUIG',
     free: 'FREE symbol',
   };
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -271,8 +257,7 @@ export function Collect({
           {(
             [
               ['$CHARM', b.value],
-              ['Exchangeable SQUIG', b.count - b.locked],
-              ['Protected SQUIG', b.locked],
+              ['SQUIG', b.count],
               ['FREE symbols', b.tickets],
               ['Free spins unlocked', b.spins],
             ] as const
@@ -327,11 +312,9 @@ export function Collect({
                   <b>
                     {dest(k) === 0
                       ? b.value.toLocaleString('en-US')
-                      : k === 'locked'
-                        ? 'Locked'
-                        : k === 'free'
-                          ? 'FREE'
-                          : 'SQUIG'}
+                      : k === 'free'
+                        ? 'FREE'
+                        : 'SQUIG'}
                   </b>
                 </span>
               </button>
@@ -350,7 +333,7 @@ export function Collect({
         {unlocked > 0 && (
           <strong key={unlocked}>+{unlocked} free spins!</strong>
         )}
-        {reached && <strong>◉ {reached} · Exchange unlocked</strong>}
+        {reached && <strong>◉ {reached} · Squig milestone</strong>}
       </div>
       {done ? (
         <>

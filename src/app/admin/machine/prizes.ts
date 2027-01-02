@@ -18,23 +18,23 @@ type Row = [
   free?: number,
 ];
 const common: Row[] = [
-  [450, 1],
-  [250, 2],
-  [120, 0, 0, 1],
-  [100, 1, 0, 1],
-  [50, 2, 0, 1],
-  [30, 0, 0, 2],
+  [700, 1],
+  [240, 2],
+  [20, 0, 0, 1],
+  [20, 1, 0, 1],
+  [15, 2, 0, 1],
+  [5, 0, 0, 2],
 ];
 const uncommon: Row[] = [
-  [250, 2],
-  [200, 3],
-  [150, 0, 0, 1],
-  [200, 2, 0, 1],
-  [80, 0, 0, 2],
-  [80, 3, 0, 2],
-  [20, 0, 1],
-  [15, 0, 1, 1],
-  [5, 2, 1],
+  [320, 2],
+  [370, 3],
+  [50, 0, 0, 1],
+  [130, 2, 0, 1],
+  [25, 0, 0, 2],
+  [35, 3, 0, 2],
+  [35, 0, 1],
+  [25, 0, 1, 1],
+  [10, 2, 1],
 ];
 const rare: Row[] = [
   [150, 3],
@@ -61,11 +61,11 @@ const legend: Row[] = [
 const pools = [common, uncommon, rare, legend];
 // Low, Classic, High, Extreme, Starter. Keep V4.4 jackpot ceilings.
 const values = [
-  [0, 500, 1500, 3000, 10000, 25000],
-  [0, 1000, 2500, 6000, 25000, 100000],
+  [0, 200, 850, 2800, 10000, 25000],
+  [0, 500, 2000, 5500, 25000, 100000],
   [0, 1500, 6000, 13000, 50000, 200000],
   [0, 2500, 5000, 10000, 15000, 15000],
-  [0, 100, 250, 550, 2500, 5000],
+  [0, 50, 125, 550, 2500, 5000],
 ];
 const rarity = [
   [505, 460, 32, 3],
@@ -94,14 +94,14 @@ function prize(
     kind: count ? 'squig' : tickets ? 'free' : 'cash',
   };
 }
-// Preserve Extreme's 85/15 split and 1/2/3/5/10 symbol distribution.
+// Keep Extreme at 85/15 and raise five-symbol drops to 7%.
 const extreme = [
   prize(2, 450000, 2500, 1, 0, false, true),
   prize(2, 250000, 5000, 1, 0, false, true),
   prize(2, 150000, 0, 1, 1, false, true),
-  prize(3, 80000, 10000, 2, 0, false, true),
-  prize(3, 50000, 15000, 3, 2, false, true),
-  prize(3, 15000, 0, 5, 3, false, true),
+  prize(3, 30000, 10000, 2, 0, false, true),
+  prize(3, 45000, 15000, 3, 2, false, true),
+  prize(3, 70000, 0, 5, 3, false, true),
   prize(3, 5000, 15000, 10, 5, true, true),
 ];
 export function collector(boost: boolean, t: number) {
@@ -114,24 +114,38 @@ export function collector(boost: boolean, t: number) {
     weights[2] += extra - (t === 4 ? 1 : 8);
     weights[3] += t === 4 ? 1 : 8;
   }
-  return pools.flatMap((rows, level) =>
-    rows.map(([weight, denom, count, tickets]) =>
+  // FREE always pays five Classic spins per three stars. Limit star
+  // frequency at the lower fees without removing any capsule combination.
+  const ticketDivisor = t === 4 ? 16 : t === 0 ? 4 : 1;
+  return pools.flatMap((rows, level) => {
+    const adjusted = rows.map(([weight]) => weight);
+    rows.forEach(([weight, , count, stars], index) => {
+      if (!stars || ticketDivisor === 1) return;
+      const target = rows.findIndex(
+        ([, , symbols, free]) => !free && (symbols ?? 0) === (count ?? 0),
+      );
+      if (target < 0) return; // Keep unique jackpots intact.
+      const shift = weight - Math.ceil(weight / ticketDivisor);
+      adjusted[index] -= shift;
+      adjusted[target] += shift;
+    });
+    return rows.map(([, denom, count, tickets], index) =>
       prize(
         level,
-        weights[level] * weight,
+        weights[level] * adjusted[index],
         values[t][denom],
         count,
         tickets,
         denom === 5,
       ),
-    ),
-  );
+    );
+  });
 }
 // Unlimited never issues SQUIGs. Keep its free-spin ladder independent.
 export const unlimited = [
-  prize(0, 458000, 100),
-  prize(0, 290000, 500),
-  prize(1, 120000, 750),
+  prize(0, 478000, 100),
+  prize(0, 250000, 500),
+  prize(1, 140000, 750),
   prize(2, 40000, 2000),
   prize(3, 5000, 8000, 0, 2, true),
   prize(1, 60000, 0, 0, 1),
@@ -158,6 +172,7 @@ export function summary(table: Prize[], cost: number) {
     free: pct((p) => p.tickets > 0),
     max: Math.max(...table.map((p) => p.value)),
     multi: pct((p) => p.count + p.tickets + Number(p.value > 0) > 1),
+    expectedSymbols: table.reduce((n, p) => n + p.weight * p.count, 0) / scale,
     expectedTickets:
       table.reduce((n, p) => n + p.weight * p.tickets, 0) / scale,
     expectedCash: table.reduce((n, p) => n + p.weight * p.value, 0) / scale,

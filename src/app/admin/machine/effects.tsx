@@ -13,24 +13,18 @@ export function useMachineSound(art: Record<string, string>) {
       /* Optional on mobile */
     }
   }
-  function pickup(
-    kind: 'coin' | 'jackpot' | 'free' | 'locked' | 'squig',
-    n: number,
-  ) {
+  function pickup(kind: 'coin' | 'jackpot' | 'free' | 'squig', n: number) {
     const ctx = context.current;
     if (muted || !ctx || ctx.state !== 'running') return;
     const o = ctx.createOscillator(),
       g = ctx.createGain(),
       now = ctx.currentTime;
     const freq =
-      { coin: 1050, jackpot: 1350, free: 740, locked: 360, squig: 490 }[kind] *
+      { coin: 1050, jackpot: 1350, free: 740, squig: 490 }[kind] *
       (1 + Math.min(n, 15) * 0.035);
     o.type = kind === 'free' || kind === 'squig' ? 'triangle' : 'sine';
     o.frequency.setValueAtTime(freq, now);
-    o.frequency.exponentialRampToValueAtTime(
-      freq * (kind === 'locked' ? 0.62 : 1.55),
-      now + 0.11,
-    );
+    o.frequency.exponentialRampToValueAtTime(freq * 1.55, now + 0.11);
     g.gain.setValueAtTime(0.001, now);
     g.gain.exponentialRampToValueAtTime(0.105, now + 0.012);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
