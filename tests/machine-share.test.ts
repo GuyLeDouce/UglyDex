@@ -2,7 +2,13 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { POST } from '@/app/api/admin/machine/share/route';
 import { machineChannel, postLink } from '@/domain/machine-share';
 import { adminActor } from '@/server/admin';
-import { collectorComplete, creditShare } from '@/app/admin/machine/weekly';
+import {
+  collectorComplete,
+  creditShare,
+  tweetOutcome,
+  tweetText,
+  shareText,
+} from '@/app/admin/machine/weekly';
 import { fresh, spin } from '@/app/admin/machine/demo';
 
 vi.mock('@/server/admin', () => ({
@@ -138,4 +144,56 @@ it('awards one regular simulated spin and disallows repeat awards after replay',
   expect(collectorComplete(p)).toBe(true);
   expect(creditShare(p, g.week)).toBe(false);
   expect(p.score?.free).toBe(4);
+});
+
+it('matches the joke to the net CHARM result and rotates without changing the receipt', () => {
+  const score = {
+    week: 1,
+    spent: 5000,
+    won: 5000,
+    paid: 1,
+    free: 8,
+    stars: 0,
+    symbols: 3,
+    unlocked: 0,
+    partial: false,
+  };
+  for (const [won, expected] of [
+    [0, 'wrecked'],
+    [2500, 'wrecked'],
+    [2501, 'down'],
+    [4999, 'down'],
+    [5000, 'even'],
+    [5001, 'ahead'],
+    [9999, 'ahead'],
+    [10000, 'big'],
+  ] as const) {
+    expect(tweetOutcome({ ...score, won })).toBe(expected);
+  }
+  expect(tweetOutcome({ ...score, spent: 0 })).toBe('free');
+  expect(tweetOutcome({ ...score, partial: true })).toBe('partial');
+  for (const result of [
+    score,
+    { ...score, won: 10000 },
+    { ...score, won: 5100 },
+    { ...score, won: 2500 },
+    { ...score, won: 4500 },
+    { ...score, spent: 0 },
+    { ...score, partial: true },
+  ]) {
+    const receipt = shareText(result);
+    const variants = [0, 1, 2].map((i) => tweetText(result, 0, i));
+    expect(new Set(variants).size).toBe(3);
+    expect(tweetText({ ...result, week: 2 }, 0)).toBe(variants[1]);
+    expect(tweetText(result, 1)).toBe(variants[1]);
+    expect(tweetText(result, 0, 3)).toBe(variants[0]);
+    for (const draft of variants) {
+      expect(draft).toContain('Malformed Machine');
+      expect(draft).toContain('@SquigsNFT');
+      expect(draft).toContain('Simulated');
+      expect(draft).not.toMatch(/UGLY-|CHARM won|SQUIG symbols/);
+      expect(draft.length).toBeLessThan(260);
+    }
+    expect(shareText(result)).toBe(receipt);
+  }
 });

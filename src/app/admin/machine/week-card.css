@@ -18,7 +18,7 @@
   background: #fff;
 }
 .weekCard canvas {
-  width: min(100%, max(220px, calc(93dvh - 205px)));
+  width: min(100%, max(220px, calc(93dvh - 255px)));
   height: auto;
   border: 3px solid var(--ink);
   border-radius: 18px;
@@ -104,10 +104,6 @@
 }
 .mmx .weekCard p[role='alert'] {
   color: #922137;
-}
-.weekActions span {
-  flex: 1;
-  align-self: center;
 }
 .mmx .weekCard:has(details[open]) canvas {
   width: min(100%, max(140px, calc(90dvh - 548px)));
