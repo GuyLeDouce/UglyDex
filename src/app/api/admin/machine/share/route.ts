@@ -1,62 +1,22 @@
 import { z } from 'zod';
 import { adminActor } from '@/server/admin';
-import { authHash, rateLimit, requireOrigin } from '@/server/auth';
+import { createHash } from 'node:crypto';
+import { rateLimit, requireOrigin } from '@/server/auth';
 import { jsonBody } from '@/server/http';
 import { db } from '@/server/db';
 import { machineChannel, postLink } from '@/domain/machine-share';
 
-const round = {
+const schema = z.strictObject({
   week: z.number().int().positive().max(1000000),
   profile: z.number().int().min(0).max(39),
-};
-const schema = z.discriminatedUnion('action', [
-  z.strictObject({ ...round, action: z.literal('prepare') }),
-  z.strictObject({
-    ...round,
-    action: z.literal('publish'),
-    url: z.string().max(512),
-    channel: z.literal(machineChannel),
-  }),
-]);
+  action: z.literal('publish'),
+  url: z.string().max(512),
+  channel: z.literal(machineChannel),
+});
 const pending = 'MACHINE_SHARE_PENDING',
   sent = 'MACHINE_SHARE_SENT';
 const failure = (message: string, status = 400) =>
   Response.json({ error: message }, { status });
-
-async function verify(
-  post: NonNullable<ReturnType<typeof postLink>>,
-  tag: string,
-) {
-  const params = new URLSearchParams({
-    url: post.url,
-    omit_script: 'true',
-    hide_thread: 'true',
-    hide_media: 'true',
-  });
-  const r = await fetch('https://publish.x.com/oembed?' + params, {
-    cache: 'no-store',
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!r.ok) return false;
-  const data = await r.json();
-  const link = typeof data.url === 'string' && postLink(data.url);
-  if (
-    !link ||
-    link.url.toLowerCase() !== post.url.toLowerCase() ||
-    typeof data.html !== 'string'
-  )
-    return false;
-  // Never render remote HTML. Check only text in the public post.
-  const text =
-    data.html
-      .match(/<p\b[^>]*>([\s\S]*?)<\/p>/i)?.[1]
-      .replace(/<[^>]*>/g, '') ?? '';
-  return (
-    text.includes(tag) &&
-    /Malformed Machine/i.test(text) &&
-    /\bsimulated\b/i.test(text)
-  );
-}
 
 export async function POST(request: Request) {
   try {
@@ -72,28 +32,16 @@ export async function POST(request: Request) {
   if (!input.success) return failure('Check your post link.');
   const data = input.data;
   try {
-    await rateLimit(
-      'machine-share-' + data.action,
-      actor,
-      data.action === 'prepare' ? 30 : 5,
-    );
+    await rateLimit('machine-share-publish', actor, 5);
   } catch {
     return failure('Please wait a minute and try again.', 429);
   }
   const scope = actor + ':' + data.profile + ':' + data.week;
-  const tag =
-    'UGLY-' +
-    authHash('machine-share:' + scope)
-      .slice(0, 12)
-      .toUpperCase();
-  if (data.action === 'prepare')
-    return Response.json({ tag }, { headers: { 'Cache-Control': 'no-store' } });
   const post = postLink(data.url);
-  if (!post) return failure('Paste a public X post link.');
-  if (!(await verify(post, tag).catch(() => false)))
-    return failure(
-      'Could not verify your public post. Keep the code, Malformed Machine and Simulated in the post. New posts may take a minute.',
-    );
+  if (!post) return failure('Paste an X link.');
+  // Preserve existing post reservations. Other X links have no status ID.
+  const key =
+    post.id ?? createHash('sha256').update(post.url).digest('hex').slice(0, 22);
   const token = process.env.AGENT_DISCORD_BOT_TOKEN?.trim();
   const guild = process.env.AGENT_DISCORD_GUILD_ID?.trim();
   if (!token || !guild) return failure('UglyBot is not configured.', 503);
@@ -122,7 +70,7 @@ export async function POST(request: Request) {
     const existing = await tx.operationalAudit.findFirst({
       where: {
         action: { in: [pending, sent] },
-        OR: [{ actor: scope }, { subject: post.id }],
+        OR: [{ actor: scope }, { subject: key }],
       },
     });
     if (existing) return null;
@@ -130,14 +78,14 @@ export async function POST(request: Request) {
       data: {
         actor: scope,
         action: pending,
-        subject: post.id,
+        subject: key,
         detail: { channel: machineChannel },
       },
     });
   });
   if (!audit)
     return failure(
-      'This post or weekly bonus has already been submitted.',
+      'This link or weekly bonus has already been submitted.',
       409,
     );
   const response = await fetch(endpoint + '/messages', {
@@ -148,7 +96,7 @@ export async function POST(request: Request) {
     body: JSON.stringify({
       content: '🎰 Malformed Machine • Simulated weekly winnings\n' + post.url,
       allowed_mentions: { parse: [] },
-      nonce: 'mm' + post.id,
+      nonce: 'mm' + key,
       enforce_nonce: true,
     }),
   }).catch(() => null);
