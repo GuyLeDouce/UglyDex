@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   advance,
   brackets,
@@ -5,6 +6,9 @@ import {
   inventory,
   money,
   names,
+  packages,
+  costs,
+  type Upgrade,
   ranges,
   restock,
   simulate,
@@ -19,6 +23,7 @@ export function Dashboard({
   game: Game;
   change: (fn: (draft: Game) => void) => void;
 }) {
+  const [batch, setBatch] = useState<Upgrade>(0);
   const m = g.stats,
     [c, u] = m.modes;
   const net = c.inflow + u.inflow - c.outflow - u.outflow;
@@ -125,11 +130,32 @@ export function Dashboard({
       </p>
       <h3>Run a community test</h3>
       <p>
+        V4.2 paid Collector turns ·{' '}
+        {packages.map((name, i) => name + ' ' + c.packages[i]).join(' · ')}. Net
+        currency wins {c.wins}.
+      </p>
+      <label>
+        Batch price per paid spin
+        <select
+          value={batch}
+          onChange={(e) => setBatch(+e.target.value as Upgrade)}
+        >
+          {packages.map((name, i) => (
+            <option key={name} value={i}>
+              {name} · {money(costs[i])}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p>
         Use remaining affordable Collector spins and bonuses across all 40
         profiles, then try redemptions in random order. 28 profiles target five
         symbols and 12 target ten. No income or refill is assumed.
       </p>
-      <button className="v4action" onClick={() => change(simulate)}>
+      <button
+        className="v4action"
+        onClick={() => change((d) => simulate(d, batch))}
+      >
         Run remaining Collector spins
       </button>
       <button className="v4action" onClick={() => change(advance)}>

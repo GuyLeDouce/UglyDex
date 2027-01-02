@@ -1,6 +1,10 @@
 import { expect, it, vi } from 'vitest';
 import {
   fresh,
+  offers,
+  costs,
+  summary,
+  upgradeLedger,
   fees,
   migrateV4,
   spin,
@@ -35,8 +39,8 @@ it('starts 40 isolated demo profiles with 345 paid spins and 120 starter symbols
 });
 it('maps all 1000 outcomes and expected currency per turn exactly', () => {
   for (const [table, expected] of [
-    [boosted, 4024],
-    [standard, 4064],
+    [boosted, 4195],
+    [standard, 4107],
     [unlimited, 427.5],
   ] as const) {
     const rolls = Array.from({ length: 1000 }, (_, i) => draw(table, i / 1000));
@@ -54,15 +58,15 @@ it('keeps the boost on the first three paid turns, never on free spins', () => {
   expect(p.bonus[0]).toBe(5);
   expect(odds(p, 0)).toBe(standard);
   for (let i = 0; i < 5; i++) spin(g, 12, 0, 8);
-  expect(p.symbols).toBe(8);
+  expect(p.symbols).toBe(9);
   expect(p.used).toBe(2);
-  expect(p.balance).toBe(110000);
+  expect(p.balance).toBe(126500);
   expect(odds(p, 0)).toBe(boosted);
   spin(g, 12, 0, 2);
   expect(odds(p, 0)).toBe(standard);
   advance(g);
   expect(p.used).toBe(0);
-  expect(p.symbols).toBe(8);
+  expect(p.symbols).toBe(9);
   expect(odds(p, 0)).toBe(boosted);
 });
 it('allows recursive free spins after exhaustion, separates modes and carries progress', () => {
@@ -125,7 +129,7 @@ it('reconciles the community ledger across months', () => {
   }
 });
 
-it('halves paid limits at the original monthly spend and doubles expected symbols per spin', () => {
+it('keeps Classic monthly limits and uses the revised symbol table', () => {
   const g = fresh();
   expect([...new Set(g.players.map((p) => p.limit))]).toEqual([
     3, 6, 9, 12, 15, 18,
@@ -137,13 +141,13 @@ it('halves paid limits at the original monthly spend and doubles expected symbol
         (n, p) => n + (p.kind === 'squig' ? p.weight * p.count : 0),
         0,
       ),
-    ).toBe(table === boosted ? 100 : 20);
+    ).toBe(table === boosted ? 105 : 21);
     expect(
       table
         .filter((p) => p.kind === 'squig')
         .map((p) => [p.level, p.count, p.weight]),
     ).toEqual([
-      [2, 1, table === boosted ? 70 : 14],
+      [2, 1, table === boosted ? 75 : 15],
       [3, 3, table === boosted ? 10 : 2],
     ]);
   }
@@ -181,4 +185,74 @@ it('keeps earned progress and rounds odd V4 usage up on upgrade', () => {
     symbols: 9,
     bonus: [2, 1],
   });
+});
+it('shows exact net win rates after the full fee on all offers', () => {
+  for (const t of [0, 1, 2] as const) {
+    for (const table of [offers[t].boosted, offers[t].standard]) {
+      const outcomes = Array.from(
+        { length: 1000 },
+        (_, i) => table[draw(table, i / 1000)],
+      );
+      expect(outcomes.every(Boolean)).toBe(true);
+      expect(table.reduce((s, r) => s + r.weight, 0)).toBe(1000);
+      expect(outcomes.filter((o) => o.value > costs[t])).toHaveLength(
+        350 + t * 50,
+      );
+      expect(summary(table, costs[t])).toMatchObject({
+        win: 35 + t * 5,
+        max: 100000 + t * 50000,
+        free: 6 + t * 2,
+      });
+      expect(outcomes.filter((o) => o.kind === 'squig').length).toBe(
+        (17 + t) * (table === offers[t].boosted ? 5 : 1),
+      );
+    }
+  }
+});
+it('pays the cash kicker and starter pair once, including across months', () => {
+  const g = fresh(),
+    p = g.players[0];
+  expect(spin(g, 0, 0, 8, 2)).toMatchObject({
+    symbolCount: 2,
+    balance: 120000,
+    cost: 10000,
+  });
+  expect(p.symbols).toBe(5);
+  redeem(g, 0, 0);
+  advance(g);
+  expect(spin(g, 0, 0, 8, 1)).toMatchObject({
+    symbolCount: 1,
+    balance: 117500,
+    cost: 7500,
+  });
+  expect(g.stats.modes[0].packages).toEqual([0, 1, 0]);
+  expect(p.symbols).toBe(1);
+});
+it('protects the reserve and never upgrades bonus or unlimited spins', () => {
+  const g = fresh(),
+    p = g.players[0];
+  g.reserve = 189999;
+  expect(spin(g, 0, 0, 6, 2)).toBeNull();
+  g.reserve = 190000;
+  expect(spin(g, 0, 0, 6, 2)?.balance).toBe(310000);
+  expect(g.reserve).toBe(0);
+  g.reserve = 1000000;
+  p.bonus[0] = 1;
+  expect(spin(g, 0, 0, 6, 2)).toMatchObject({
+    cost: 0,
+    title: '100,000 $CHARM',
+  });
+  expect(spin(g, 0, 1, 4, 2)).toMatchObject({
+    cost: 500,
+    title: '8,000 $CHARM',
+  });
+  p.balance = 9999;
+  expect(spin(g, 0, 0, 1, 2)).toBeNull();
+});
+it('upgrades existing demo balances without repeating the welcome award', () => {
+  const g = fresh();
+  spin(g, 0, 0, 9);
+  upgradeLedger(g);
+  expect(g.players[0].firstHit).toBe(false);
+  expect(g.players[1].firstHit).toBe(true);
 });
