@@ -5,6 +5,7 @@ import { adminActor } from '@/server/admin';
 import {
   collectorComplete,
   creditShare,
+  tweetGallery,
   tweetOutcome,
   tweetText,
   shareText,
@@ -196,4 +197,23 @@ it('matches the joke to the net CHARM result and rotates without changing the re
     }
     expect(shareText(result)).toBe(receipt);
   }
+});
+
+it('pairs every rotating draft with its matching simulated card', () => {
+  expect(tweetGallery).toHaveLength(21);
+  expect(new Set(tweetGallery.map((item) => item.draft)).size).toBe(21);
+  const outcomes = [
+    'big',
+    'ahead',
+    'even',
+    'down',
+    'wrecked',
+    'free',
+    'partial',
+  ];
+  tweetGallery.forEach(({ score, draft }, i) => {
+    expect(tweetOutcome(score)).toBe(outcomes[Math.floor(i / 3)]);
+    expect(draft).toBe(tweetText(score, 0, i % 3));
+    expect(shareText(score)).toContain('Simulated');
+  });
 });

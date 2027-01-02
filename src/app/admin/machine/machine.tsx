@@ -61,7 +61,7 @@ import './upgrades.css';
 import './reloaded.css';
 import './inflated.css';
 import './week-card.css';
-import { WeekCard } from './week-card';
+import { WeekCard, TweetGallery } from './week-card';
 import { collectorComplete, creditShare, scoreFor } from './weekly';
 import { Shell, Ribbon } from './shell';
 const schema = 10;
@@ -86,6 +86,7 @@ const panels = [
   'Economy',
 ] as const;
 export default function Machine({ art }: { art: Record<string, string> }) {
+  const [gallery, setGallery] = useState(false);
   const [card, setCard] = useState(false);
   const [dip, setDip] = useState(false);
   const [vault, setVault] = useState(false);
@@ -693,6 +694,9 @@ export default function Machine({ art }: { art: Record<string, string> }) {
           <Cabinet game={game} id={id} change={change} art={art} />
         ) : panel === 'Admin controls' ? (
           <>
+            <button className="v4action" onClick={() => setGallery(true)}>
+              Preview all 21 tweets &amp; cards
+            </button>
             <label>
               Force next result
               <select value={forced} onChange={(e) => force(+e.target.value)}>
@@ -1096,6 +1100,12 @@ export default function Machine({ art }: { art: Record<string, string> }) {
           )
         )}
       </dialog>
+      {gallery && (
+        <TweetGallery
+          title={art['machine-title']}
+          close={() => setGallery(false)}
+        />
+      )}
       {card && completed && (
         <WeekCard
           title={art['machine-title']}
