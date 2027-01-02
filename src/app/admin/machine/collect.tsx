@@ -1,0 +1,380 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { brackets, levels, money, type Result, type Bundle } from './demo';
+import './collect.css';
+
+type Token = 'coin' | 'jackpot' | 'free' | 'squig' | 'locked';
+export function tokens(b: Bundle): Token[] {
+  const list: Token[] = [];
+  if (b.value) list.push(b.jackpot ? 'jackpot' : 'coin');
+  for (let i = 0; i < b.count; i++)
+    list.push(i < b.count - b.locked ? 'squig' : 'locked');
+  for (let i = 0; i < b.tickets; i++) list.push('free');
+  return list;
+}
+function Medal({ kind }: { kind: Token }) {
+  const coin = kind === 'coin' || kind === 'jackpot';
+  return (
+    <span className={'ccMedal ' + kind} aria-hidden="true">
+      <svg viewBox="0 0 100 100">
+        {kind === 'free' ? (
+          <path
+            d="M50 5Q55 5 66 32L94 36Q99 39 77 61L81 91Q79 96 50 80L20 93Q14 92 23 61L4 40Q1 34 34 32Q46 4 50 5Z"
+            fill="#52ffc2"
+            stroke="#113d51"
+            strokeWidth="4"
+          />
+        ) : (
+          <>
+            <circle
+              cx="50"
+              cy="50"
+              r="41"
+              stroke="currentColor"
+              strokeWidth="4"
+              strokeDasharray="3 4"
+              fill="none"
+            />
+            <circle
+              cx="50"
+              cy="50"
+              r="35"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              fill="#22053733"
+            />
+          </>
+        )}
+        {coin ? (
+          <text
+            x="50"
+            y="72"
+            textAnchor="middle"
+            fill="#fff8b8"
+            stroke="#8c440e"
+            strokeWidth="2.5"
+            fontSize="66"
+          >
+            $
+          </text>
+        ) : (
+          <>
+            <path d="M18 45Q50 21 82 45L75 62Q50 71 25 62Z" fill="#2a1145" />
+            {[29, 50, 71].map((x, i) => (
+              <g
+                key={x}
+                transform={
+                  'translate(' +
+                  x +
+                  ' ' +
+                  (i === 1 ? 47 : 52) +
+                  ') rotate(' +
+                  (i - 1) * 14 +
+                  ')'
+                }
+              >
+                <ellipse
+                  rx="11"
+                  ry="14"
+                  fill="white"
+                  stroke="#18092f"
+                  strokeWidth="3"
+                />
+                <ellipse rx="6" ry="9" fill="#18092f" />
+                <circle cx="2" cy="-4" r="3" fill="white" />
+              </g>
+            ))}
+          </>
+        )}
+        {kind === 'locked' && (
+          <g fill="#ffcd47" stroke="#421e23" strokeWidth="3">
+            <path
+              d="M42 77V72a8 8 0 0 1 16 0V77"
+              fill="none"
+              stroke="#ffea87"
+              strokeWidth="5"
+            />
+            <rect x="36" y="74" rx="5" width="28" height="20" />
+            <path d="M50 81v7" strokeWidth="5" />
+          </g>
+        )}
+      </svg>
+    </span>
+  );
+}
+const dest = (k: Token) =>
+  k === 'free' ? 2 : k === 'coin' || k === 'jackpot' ? 0 : 1;
+export type Progress = { opened: boolean; picked: number[] };
+export function Collect({
+  result: r,
+  progress,
+  save,
+  back,
+  visit,
+  again,
+  playLabel,
+  sound,
+}: {
+  result: Result & { bundle: Bundle };
+  progress: Progress;
+  save: (x: Progress) => void;
+  back: () => void;
+  visit: () => void;
+  again: () => void;
+  playLabel: string;
+  sound: (kind: Token, n: number) => void;
+}) {
+  const b = r.bundle,
+    list = tokens(b);
+  const board = useRef<HTMLDivElement>(null);
+  const taken = useRef(new Set(progress.picked));
+  const [arrived, arrive] = useState(progress.picked);
+  const [notice, notify] = useState('');
+  const [done, finish] = useState(arrived.length === list.length);
+  const timers = useRef<number[]>([]);
+  useEffect(
+    () => () => {
+      for (const id of timers.current) clearTimeout(id);
+    },
+    [],
+  );
+  const later = (fn: () => void, ms: number) =>
+    timers.current.push(window.setTimeout(fn, ms));
+  const picked = arrived.map((i) => list[i]);
+  const gold = picked.some((k) => dest(k) === 0) ? b.value : 0;
+  const symbols = picked.filter((k) => dest(k) === 1).length;
+  const stars = picked.filter((k) => k === 'free').length;
+  const unlocked = Math.floor((b.startTickets + stars) / 3) * 5;
+  const reached = brackets
+    .filter((n) => b.startSymbols < n && b.startSymbols + symbols >= n)
+    .at(-1);
+  const names = {
+    coin: money(b.value),
+    jackpot: 'Jackpot · ' + money(b.value),
+    locked: 'Protected SQUIG',
+    squig: 'Exchangeable SQUIG',
+    free: 'FREE symbol',
+  };
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function take(all: boolean, index = 0) {
+    const todo = list
+      .map((_, i) => i)
+      .filter((i) => (all || i === index) && !taken.current.has(i));
+    if (!todo.length) return;
+    const still = reduced();
+    for (const i of todo) taken.current.add(i);
+    save({ opened: true, picked: [...taken.current] });
+    try {
+      if (!still) navigator.vibrate?.(all ? 32 : 16);
+    } catch {
+      // Optional haptics may be blocked by browser policy.
+    }
+    todo.forEach((i, n) => {
+      const k = list[i],
+        delay = still ? 0 : n * 58;
+      const item =
+        board.current?.querySelectorAll<HTMLButtonElement>('.ccItem')[i];
+      const target =
+        board.current?.querySelectorAll<HTMLDivElement>('.ccMeter')[dest(k)];
+      if (!still && item && target) {
+        const a = item.getBoundingClientRect(),
+          z = target.getBoundingClientRect();
+        const x = z.left + z.width / 2 - a.left - a.width / 2,
+          y = z.top + z.height / 2 - a.top - a.height / 2;
+        item.style.zIndex = '5';
+        item.animate(
+          [
+            { transform: 'scale(1)' },
+            {
+              transform: 'translateY(-15px) scale(1.35) rotateY(360deg)',
+              offset: 0.38,
+            },
+            {
+              transform:
+                'translate(' +
+                x * 0.5 +
+                'px,' +
+                (y * 0.65 - 25) +
+                'px) scale(.8)',
+              offset: 0.7,
+            },
+            {
+              transform: 'translate(' + x + 'px,' + y + 'px) scale(.12)',
+              opacity: 0,
+            },
+          ],
+          { duration: 540, delay, fill: 'forwards', easing: 'ease-in-out' },
+        );
+      }
+      later(() => {
+        notify('+' + (dest(k) === 0 ? '' : '1 ') + names[k]);
+        sound(k, taken.current.size - todo.length + n);
+      }, delay);
+      later(
+        () => {
+          arrive((prev) => [...prev, i]);
+          if (!still)
+            target?.animate(
+              [
+                { transform: 'scale(1.13)', filter: 'brightness(2)' },
+                { transform: 'none' },
+              ],
+              { duration: 330 },
+            );
+        },
+        delay + (still ? 0 : 540),
+      );
+    });
+  }
+  useEffect(() => {
+    if (arrived.length !== list.length || done) return;
+    const t = window.setTimeout(() => finish(true), reduced() ? 80 : 770);
+    return () => clearTimeout(t);
+  }, [arrived.length, list.length, done]);
+  const columns = list.length <= 3 ? list.length : list.length <= 9 ? 3 : 4;
+  return (
+    <div ref={board} className={'ccBoard ' + (list.length > 9 ? 'dense' : '')}>
+      <small>Admin preview · {levels[r.level]} · Simulated</small>
+      <h2>
+        {done
+          ? b.jackpot
+            ? 'Holy fkn Ugly!'
+            : 'Collected!'
+          : 'Crack & Collect'}
+      </h2>
+      <div className="ccMeters">
+        <div className="ccMeter">
+          <small>$CHARM</small>
+          {(r.balance - b.value + gold).toLocaleString('en-US')}
+        </div>
+        {!r.mode ? (
+          <div className={'ccMeter ' + (reached ? 'ccReady' : '')}>
+            <small>SQUIG</small>
+            {b.startSymbols + symbols}
+          </div>
+        ) : (
+          <div className="ccMeter">
+            <small>Mode</small>Unlimited
+          </div>
+        )}
+        <div className="ccMeter">
+          <small>FREE</small>
+          {(b.startTickets + stars) % 3} / 3
+        </div>
+      </div>
+      {done ? (
+        <div className="ccReceipt">
+          <div className="ccIcons">
+            {Array.from(new Set(list)).map((k) => (
+              <Medal key={k} kind={k} />
+            ))}
+          </div>
+          {(
+            [
+              ['$CHARM', b.value],
+              ['Exchangeable SQUIG', b.count - b.locked],
+              ['Protected SQUIG', b.locked],
+              ['FREE symbols', b.tickets],
+              ['Free spins unlocked', b.spins],
+            ] as const
+          ).map(
+            ([name, value]) =>
+              value > 0 && (
+                <div key={name}>
+                  <span>{name}</span>
+                  <b>+{value.toLocaleString('en-US')}</b>
+                </div>
+              ),
+          )}
+          <div>
+            <span>
+              {r.cost ? 'Fee ' + r.cost.toLocaleString('en-US') : 'Free spin'}
+            </span>
+            <b>Net {money(b.value - r.cost)}</b>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div
+            className="ccField"
+            style={{ '--cols': columns } as CSSProperties}
+          >
+            <div aria-hidden="true" className="mxburst">
+              <i className="mxball" />
+              <i className="mxball" />
+            </div>
+            {list.map((k, i) => (
+              <button
+                className="ccItem"
+                key={i}
+                aria-label={'Collect ' + names[k] + ' · ' + (i + 1)}
+                disabled={progress.picked.includes(i)}
+                onClick={() => take(false, i)}
+                style={
+                  {
+                    visibility: arrived.includes(i) ? 'hidden' : 'visible',
+                    '--i': i,
+                    '--dx': ((columns - 1) / 2 - (i % columns)) * 95 + '%',
+                    '--dy':
+                      ((Math.ceil(list.length / columns) - 1) / 2 -
+                        Math.floor(i / columns)) *
+                        94 +
+                      '%',
+                  } as CSSProperties
+                }
+              >
+                <span className="ccDrop">
+                  <Medal kind={k} />
+                  <b>
+                    {dest(k) === 0
+                      ? b.value.toLocaleString('en-US')
+                      : k === 'locked'
+                        ? 'Locked'
+                        : k === 'free'
+                          ? 'FREE'
+                          : 'SQUIG'}
+                  </b>
+                </span>
+              </button>
+            ))}
+          </div>
+          <div
+            className="ccNotice"
+            aria-live="polite"
+            key={notice + arrived.length}
+          >
+            {notice || 'Tap each prize to collect'}
+          </div>
+        </>
+      )}
+      <div className="ccMilestones" role="status">
+        {unlocked > 0 && (
+          <strong key={unlocked}>+{unlocked} free spins!</strong>
+        )}
+        {reached && <strong>◉ {reached} · Exchange unlocked</strong>}
+      </div>
+      {done ? (
+        <>
+          <button className="mxcta" onClick={again} disabled={!playLabel}>
+            {playLabel || 'No spins available'}
+          </button>
+          <div className="ccActions">
+            <button onClick={back}>Back to machine</button>
+            {!r.mode && (
+              <button className={reached ? 'ccReady' : ''} onClick={visit}>
+                Visit Exchange →
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <button
+          className="ccAll"
+          disabled={progress.picked.length === list.length}
+          onClick={() => take(true)}
+        >
+          Collect all · {arrived.length}/{list.length}
+        </button>
+      )}
+    </div>
+  );
+}

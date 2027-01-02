@@ -1,4 +1,4 @@
-// V4.4 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
+// V4.5 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
 // Nothing here is a wallet, a reservation, or a claim against live inventory.
 export const tiers = ['1–5', '6–15', '16–30', '31–50', '51–100', '101+'];
 export const levels = ['Common', 'Uncommon', 'Rare', 'Legendary'];
@@ -20,13 +20,8 @@ export type Mode = 0 | 1;
 export const names = ['Collector', '$CHARM only'];
 export const cap = 4;
 export const startingReserve = 1000000;
-const cash = (value: number, weight: number, level: number) => ({
-  value,
-  weight,
-  level,
-  kind: 'cash' as const,
-});
-const ticket = { value: 0, weight: 60, level: 1, kind: 'free' as const };
+import { collector, draw, unlimited, type Prize } from './prizes';
+export { draw, summary, unlimited } from './prizes';
 export const packages = [
   'Low',
   'Classic',
@@ -38,154 +33,32 @@ export type Upgrade = 0 | 1 | 2 | 3 | 4;
 export const order: Upgrade[] = [4, 0, 1, 2, 3];
 export const classic = 1;
 export const costs = [2600, fees[0], 10000, 30000, 500];
-// Cash prizes ordered by payout. The floor absorbs the difference when
-// First Three Boost multiplies the two SQUIG weights by five.
-const profiles = [
-  {
-    cash: [1250, 1800, 2750, 3500, 5000, 10000, 25000],
-    weights: [150, 430, 50, 15, 4, 1],
-    free: [1500, 20],
-    single: [1500, 15],
-    triple: 2500,
-  },
-  {
-    cash: [1500, 2500, 6000, 10000, 20000, 50000, 100000],
-    weights: [220, 260, 70, 15, 4, 1],
-    free: [2000, 60],
-    single: [2500, 15],
-    triple: 5000,
-  },
-  {
-    cash: [3500, 6000, 13000, 20000, 40000, 100000, 200000],
-    weights: [220, 140, 65, 25, 8, 2],
-    free: [4000, 80],
-    single: [6000, 16],
-    triple: 10000,
-  },
-] as const;
-type Prize = { value: number; weight: number; level: number } & (
-  | { kind: 'cash' | 'free' }
-  | { kind: 'squig'; count: number; ticket?: boolean; guaranteed?: boolean }
-);
-const extreme: Prize[] = [
-  [450, 2500, 1],
-  [250, 5000, 1],
-  [150, 0, 1],
-  [80, 10000, 2],
-  [50, 15000, 3],
-  [15, 0, 5],
-  [5, 0, 10],
-].map(([weight, value, count]) => ({
-  kind: 'squig',
-  guaranteed: true,
-  weight,
-  value,
-  count,
-  level: count === 1 ? 2 : 3,
-  ticket: value === 0 && count === 1,
-}));
-const collector = (boost: boolean, t: Upgrade): Prize[] => {
-  if (t === 3) return extreme;
-  if (t === 4) {
-    const w = boost ? 20 : 4;
-    return [
-      cash(100, 479 - w, 0),
-      cash(250, 180, 0),
-      cash(550, 300, 1),
-      cash(1000, 30, 1),
-      cash(2500, 5, 2),
-      cash(5000, 1, 3),
-      { ...ticket, level: 2, weight: 5, value: 100 },
-      { kind: 'squig', value: 100, weight: w, count: 1, level: 2 },
-    ];
-  }
-  const profile = profiles[t],
-    multiplier = boost ? 5 : 1;
-  const levels = [0, 0, 1, 1, 2, 2, 3];
-  const other = [
-    ...profile.weights.map((weight, i) =>
-      cash(profile.cash[i + 1], weight, levels[i + 1]),
-    ),
-    {
-      ...ticket,
-      value: profile.free[0],
-      weight: profile.free[1],
-      level: 1,
-    },
-    {
-      value: profile.single[0],
-      weight: profile.single[1] * multiplier,
-      level: 2,
-      kind: 'squig' as const,
-      count: 1,
-    },
-    {
-      value: profile.triple,
-      weight: 2 * multiplier,
-      level: 3,
-      kind: 'squig' as const,
-      count: 3,
-    },
-  ];
-  return [
-    cash(
-      profile.cash[0],
-      1000 - other.reduce((n, p) => n + p.weight, 0),
-      levels[0],
-    ),
-    ...other,
-  ];
-};
 export const offers = packages.map((_, idx) => ({
   boosted: collector(true, idx as Upgrade),
   standard: collector(false, idx as Upgrade),
 }));
 export const { boosted, standard } = offers[classic];
-export const unlimited = [
-  cash(100, 450, 0),
-  cash(500, 310, 0),
-  cash(750, 130, 1),
-  cash(2000, 45, 2),
-  cash(8000, 5, 3),
-  ticket,
-];
-const hasTicket = (p: Prize) =>
-  p.kind === 'free' || (p.kind === 'squig' && !!p.ticket);
 export function label(p: Prize, first = false) {
-  if (p.kind === 'cash') return money(p.value);
-  const count =
-    p.kind === 'squig'
-      ? p.count === 1 && first && !p.guaranteed
-        ? 2
-        : p.count
-      : 0;
-  const icon = count
-    ? count + ' SQUIG symbol' + (count === 1 ? '' : 's')
-    : 'FREE symbol';
-  return (
-    icon +
-    (count && hasTicket(p) ? ' + FREE symbol' : '') +
-    (p.value ? ' + ' + money(p.value) : '')
-  );
+  const n = p.count + (first && p.count === 1 && !p.guaranteed ? 1 : 0);
+  return [
+    p.value && money(p.value),
+    n && n + ' SQUIG',
+    p.tickets && p.tickets + ' FREE',
+  ]
+    .filter(Boolean)
+    .join(' + ');
 }
-export function summary(table: Prize[], cost: number) {
-  const pct = (match: (p: Prize) => boolean) =>
-    table.reduce((n, p) => n + (match(p) ? p.weight : 0), 0) / 10;
-  return {
-    loss: pct((p) => p.value < cost),
-    maxLoss: cost - Math.min(...table.map((p) => p.value)),
-    legendary: pct((p) => p.level === 3),
-    rare: pct((p) => p.level === 2),
-    win: pct((p) => p.value > cost),
-    symbol: pct((p) => p.kind === 'squig'),
-    free: pct(hasTicket),
-    max: Math.max(...table.map((p) => p.value)),
-  };
-}
-export function draw(table: Prize[], random = Math.random()) {
-  let roll = Math.floor(random * 1000);
-  return table.findIndex((p) => (roll -= p.weight) < 0);
-}
+export type Bundle = {
+  value: number;
+  count: number;
+  locked: number;
+  tickets: number;
+  spins: number;
+  jackpot: boolean;
+  startTickets: number;
+  startSymbols: number;
+  startFree: number;
+};
 const stats = () => ({
   paid: 0,
   free: 0,
@@ -216,6 +89,7 @@ export type Result = {
   level: number;
   token?: number;
   symbolCount?: number;
+  bundle?: Bundle;
   upgrade?: Upgrade;
   legacyName?: string;
   kind: Prize['kind'] | 'redeem' | 'exchange';
@@ -311,21 +185,17 @@ export function spin(
   const prize = table[forced < 0 ? draw(table) : forced];
   if (!prize) return null;
   const cost = price(p, mode, t);
-  const first = p.firstHit && !(prize.kind === 'squig' && prize.guaranteed);
-  // One fifth of boosted hits are the ordinary transferable odds. The
-  // other four fifths are bonus odds and only redeemable for a Squig.
+  const first = p.firstHit && !prize.guaranteed;
+  const count = prize.count + Number(first && prize.count === 1);
+  // Only the excess probability above standard is protected.
+  const index = table.indexOf(prize);
   const boostedOnly =
-    prize.kind === 'squig' &&
+    prize.count > 0 &&
     cost > 0 &&
     t < 3 &&
     p.used < boostLength &&
-    Math.random() < 0.8;
-  const count =
-    prize.kind === 'squig'
-      ? first && prize.count === 1
-        ? 2
-        : prize.count
-      : undefined;
+    Math.random() < 1 - offers[t].standard[index].weight / prize.weight;
+  const locked = boostedOnly ? count : count - prize.count;
   if (cost) {
     s.paid++;
     if (!mode) {
@@ -343,37 +213,43 @@ export function spin(
   s.outflow += prize.value;
   p.balance += prize.value - cost;
   g.reserve += cost - prize.value;
-  let detail =
-    'Net ' + (prize.value > cost ? '+' : '') + money(prize.value - cost);
-  if (hasTicket(prize)) {
-    s.tickets++;
-    p.tickets[mode]++;
-    if (p.tickets[mode] === 3) {
-      p.tickets[mode] = 0;
-      p.bonus[mode] += 5;
-      detail = '+5 free spins · ' + names[mode];
-    } else detail = p.tickets[mode] + ' / 3 collected · ' + names[mode];
-  }
-  if (count && prize.kind === 'squig') {
-    const locked = boostedOnly ? count : count - prize.count;
+  const startTickets = p.tickets[mode],
+    startSymbols = p.symbols,
+    startFree = p.bonus[mode];
+  const total = startTickets + prize.tickets,
+    spins = Math.floor(total / 3) * 5;
+  p.tickets[mode] = total % 3;
+  p.bonus[mode] += spins;
+  s.tickets += prize.tickets;
+  if (count) {
+    p.firstHit = false;
     p.protected += locked;
     g.stats.protectedIssued += locked;
-    p.firstHit = false;
     p.symbols += count;
     s.squigs += count;
-    detail =
-      (prize.ticket ? detail + ' · ' : '') +
-      p.symbols +
-      ' total · ' +
-      p.protected +
-      ' protected';
   }
-  if (!mode && cost && prize.kind !== 'cash')
-    detail += ' · Net ' + money(prize.value - cost);
+  const detail = [
+    locked && locked + ' protected',
+    spins && '+' + spins + ' free spins',
+    'Net ' + money(prize.value - cost),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return record(g, id, {
     title: label(prize, first),
+    bundle: {
+      value: prize.value,
+      count,
+      locked,
+      tickets: prize.tickets,
+      spins,
+      jackpot: prize.jackpot,
+      startTickets,
+      startSymbols,
+      startFree,
+    },
     upgrade: !mode && cost ? t : undefined,
-    symbolCount: count,
+    symbolCount: count || undefined,
     detail,
     level: prize.level,
     cost,

@@ -1,3 +1,4 @@
+import { unlimited } from './prizes';
 import { useState } from 'react';
 import {
   advance,
@@ -39,6 +40,9 @@ export function Dashboard({
     due = g.players.reduce((n, p) => n + liability(p), 0);
   const queued = g.players.filter((p) => p.request >= 0);
   const selected = batch === 'mixed' ? null : offers[batch];
+  const free = summary(offers[classic].standard, 0);
+  const cashOnly = summary(unlimited, 500);
+  const chain = (free.expectedTickets * 5) / 3;
   const waiting = g.players.filter((p) => p.symbols >= 5);
   const total = g.players.reduce((n, p) => n + p.symbols, 0);
   const fmt = (n: number) => n.toLocaleString('en-US');
@@ -209,9 +213,47 @@ export function Dashboard({
         across brackets. Stock starts with nine sample listings. Added stock
         uses demo IDs and sample art. No automatic restocking.
       </p>
+      <h3>Crack &amp; Collect</h3>
+      <p>
+        Every FREE symbol is worth 5/3 future turns over time. A free Collector
+        spin generates {chain.toFixed(2)} further turns on average. Forecast
+        includes repeat wins with sufficient reserve, excludes symbol exchanges
+        and Squigs. Standard Classic averages{' '}
+        {money(Math.round(free.expectedCash / (1 - chain)))} per paid spin.
+        $CHARM Only averages{' '}
+        {money(
+          Math.round(
+            cashOnly.expectedCash / (1 - (cashOnly.expectedTickets * 5) / 3),
+          ),
+        )}{' '}
+        per paid spin.
+      </p>
+      {order.map((i) => {
+        const profile = summary(offers[i].boosted, costs[i]);
+        const gross =
+          profile.expectedCash +
+          (((profile.expectedTickets * 5) / 3) * free.expectedCash) /
+            (1 - chain);
+        return (
+          <div className="mxline" key={i}>
+            <div>
+              {packages[i]} · {profile.multi}% multi-prize
+              <small>
+                Boosted · {gross > costs[i] ? 'Above fee' : 'Within fee'}
+              </small>
+            </div>
+            <b>{money(Math.round(gross))}</b>
+          </div>
+        );
+      })}
+      <p role="alert">
+        Simulation only. Repeat free spins can pay more than the entry fee and
+        drain the reserve. Batches stop at the reserve check or 500 turns per
+        profile.
+      </p>
       <h3>Run a community test</h3>
       <p>
-        V4.4 paid Collector turns ·{' '}
+        All paid Collector turns ·{' '}
         {order.map((i) => packages[i] + ' ' + c.packages[i]).join(' · ')}. Net
         currency wins {c.wins}.
       </p>
