@@ -46,15 +46,14 @@
 .reload .mxstage {
   max-width: 1320px;
   grid-template-columns: 53% 47%;
-  grid-template-rows: auto auto;
+  grid-template-rows: auto;
   align-content: center;
-  padding: 28px 3% 46px;
+  padding: 22px 3% 44px;
   gap: 16px 0;
 }
 .sqStage {
   position: relative;
   isolation: isolate;
-  grid-row: 1/3;
   width: 100%;
   display: grid;
   place-items: center;
@@ -191,17 +190,9 @@
       transparent 20%
     );
 }
-.reload .mxintro,
 .reload .mxconsole {
   margin-inline: 4% 0;
   width: 96%;
-}
-.reload .mxintro {
-  position: relative;
-  display: grid;
-  grid-template-columns: 30% 1fr;
-  align-items: center;
-  padding: 0;
 }
 .sqBrand {
   width: 100%;
@@ -210,14 +201,10 @@
   rotate: -6deg;
   filter: drop-shadow(0 3px #201534);
 }
-.reload .sqBrand {
-  grid-row: 1/3;
-}
 .reload .mxlock {
   font-size: clamp(10px, 1cqw, 12px);
   letter-spacing: 0.1em;
 }
-.reload h1,
 .reload dialog h2,
 .reload .dip49 h2 {
   color: var(--lemon);
@@ -228,15 +215,6 @@
     0.035em 0.105em var(--ink);
   letter-spacing: 0.005em;
   line-height: 0.95;
-}
-.reload .mxintro h1 {
-  font-size: min(4.85cqw, 62px);
-  margin: 4px 0 6px;
-  rotate: -2deg;
-}
-.reload h1 span {
-  color: white;
-  font-size: 1.06em;
 }
 .reload .mxconsole,
 .reload .vdesk,
@@ -515,21 +493,9 @@
     padding: 14px 0 88px;
     gap: 0;
   }
-  .reload .mxintro,
   .reload .mxconsole {
     width: 94%;
     margin: 0;
-  }
-  .reload .mxintro {
-    grid-template-columns: 25% 75%;
-  }
-  .reload .mxintro h1 {
-    font-size: 6.45cqw;
-    white-space: nowrap;
-  }
-  .reload .mxintro h1 span {
-    display: inline;
-    font-size: 1em;
   }
   .sqStage {
     width: min(94%, 49svh);
@@ -607,48 +573,31 @@
   position: relative;
   isolation: isolate;
   min-height: 80px;
-  overflow: hidden;
-  background: var(--pool);
-  border: var(--stroke);
-  border-radius: 15px;
   margin: 0 0 18px;
   padding: 9px 44px 9px 25%;
 }
-.sqBanner:before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 -5%;
-  width: 46%;
-  clip-path: var(--burst);
-  background: #ffffff70;
-  z-index: -1;
-}
 .sqBanner i {
-  position: absolute;
-  bottom: -5%;
-  left: 0;
-  width: 25%;
-  height: 100%;
   background: var(--face) center bottom/contain no-repeat;
+  position: absolute;
+  bottom: 4%;
+  left: 2%;
+  width: 22%;
+  height: 100%;
 }
 .sqBanner[data-page='Modification Shop'] {
   --face: url('/arcade/2748.webp');
 }
 .sqBanner[data-page='Cabinet'] {
   --face: url('/arcade/328.webp');
-  background: var(--pink);
 }
 .sqBanner[data-page='History'] {
   --face: url('/arcade/1497.webp');
-  background: var(--lemon);
 }
 .sqBanner[data-page='Prizes & odds'] {
   --face: url('/arcade/212.webp');
-  background: var(--lime);
 }
 .sqBanner[data-page='Economy'] {
   --face: url('/claim/charm-coin.webp');
-  background: var(--lilac);
 }
 .reload .sqBanner h2 {
   margin: 0;
@@ -770,18 +719,6 @@
   color: var(--ink);
   text-shadow: none;
 }
-.reload .vdisplay .sqBrand {
-  width: 24%;
-  margin: 0 auto 8px;
-}
-.reload .vdisplay h1 {
-  font-size: 9cqw;
-  rotate: -2deg;
-}
-.reload .vdisplay h1 span {
-  font-size: 1em;
-  color: white;
-}
 .reload .vportal {
   width: min(57%, 38svh);
   margin: 10% auto 6%;
@@ -860,12 +797,6 @@
   .reload .vportal {
     width: min(53%, 24svh);
     margin: 7% auto 5%;
-  }
-  .reload .vdisplay .sqBrand {
-    width: 19%;
-  }
-  .reload .vdisplay h1 {
-    font-size: 8cqw;
   }
   .reload .vbalances {
     font-size: clamp(19px, 6vw, 26px);

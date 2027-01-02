@@ -1,5 +1,5 @@
 'use client';
-import { Collect, type Progress } from './collect';
+import { Medal, Collect, type Progress } from './collect';
 import { percent } from './prizes';
 import { Portal, useMachineSound } from './effects';
 import { Creature } from './creature';
@@ -59,7 +59,8 @@ import './exchange.css';
 const colors = ['#d5d7ed', '#45f48d', '#42baff', '#ffc73a'];
 import './upgrades.css';
 import './reloaded.css';
-import { Shell } from './shell';
+import './inflated.css';
+import { Shell, Ribbon } from './shell';
 const schema = 10;
 function start(id: number, incomeOnly = false) {
   const d = fresh();
@@ -305,69 +306,79 @@ export default function Machine({ art }: { art: Record<string, string> }) {
         />
       ) : (
         <div className="mxstage">
-          <div className="sqStage">
-            <div className="sqBurst" aria-hidden="true" />
-            <div className="sqCrew" aria-hidden="true">
-              <i />
-              <i />
-            </div>
-            <div className="mxart">
-              <Shell />
-              {g.equipped.includes(5) && (
-                <span
-                  className="customFace"
-                  role="img"
-                  aria-label={'Squig #' + g.portrait}
-                  style={{ backgroundImage: 'url(' + art[g.portrait] + ')' }}
-                />
-              )}
-              <Creature rolling={phase === 'rolling'} />
-              <div className="mxglow" />
-              <button
-                type="button"
-                ref={crank}
-                className="mxhandle"
-                tabIndex={-1}
-                disabled={locked}
-                aria-label="Turn machine handle"
-                onClick={() => play()}
-                onPointerDown={(e) => {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                }}
-                onPointerMove={(e) => {
-                  if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-                  const b = e.currentTarget.getBoundingClientRect();
-                  const angle = Math.atan2(
-                    e.clientY - b.y - b.height / 2,
-                    e.clientX - b.x - b.width / 2,
-                  );
-                  e.currentTarget.style.setProperty(
-                    '--angle',
-                    angle + 0.45 + 'rad',
-                  );
-                }}
-                onLostPointerCapture={() =>
-                  crank.current?.style.removeProperty('--angle')
-                }
-              >
+          <div className="sqScene">
+            <h1
+              className="sqTitle"
+              style={{ backgroundImage: 'url("' + art['machine-title'] + '")' }}
+            >
+              <span>Malformed Machine</span>
+            </h1>
+            <div className="sqStage">
+              <div className="sqBurst" aria-hidden="true" />
+              <div className="sqCrew" aria-hidden="true">
                 <i />
-              </button>
-              <div className="mxhatch">
-                <i className="mxball" />
+                <i />
+              </div>
+              <div className="mxart">
+                <Shell />
+                {g.equipped.includes(5) && (
+                  <span
+                    className="customFace"
+                    role="img"
+                    aria-label={'Squig #' + g.portrait}
+                    style={{ backgroundImage: 'url(' + art[g.portrait] + ')' }}
+                  />
+                )}
+                <Creature rolling={phase === 'rolling'} />
+                <div className="mxglow" />
+                <button
+                  type="button"
+                  ref={crank}
+                  className="mxhandle"
+                  tabIndex={-1}
+                  disabled={locked}
+                  aria-label="Turn machine handle"
+                  onClick={() => play()}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  }}
+                  onPointerMove={(e) => {
+                    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                    const b = e.currentTarget.getBoundingClientRect();
+                    const angle = Math.atan2(
+                      e.clientY - b.y - b.height / 2,
+                      e.clientX - b.x - b.width / 2,
+                    );
+                    e.currentTarget.style.setProperty(
+                      '--angle',
+                      angle + 0.45 + 'rad',
+                    );
+                  }}
+                  onLostPointerCapture={() =>
+                    crank.current?.style.removeProperty('--angle')
+                  }
+                >
+                  <i />
+                </button>
+                <div className="mxhatch">
+                  <i className="mxball" />
+                </div>
               </div>
             </div>
           </div>
-          <div className="mxintro">
-            <div className="sqBrand" role="img" aria-label="Squigs Reloaded" />
-            <div className="mxlock">
-              ◈　ADMIN PREVIEW　 /　{' '}
-              {charm ? '$CHARM ONLY' : 'V4.10 · COLLECTOR'}
-            </div>
-            <h1>
-              Malformed <span>Machine</span>
-            </h1>
-          </div>
           <div className="mxconsole">
+            <div className="sqMast">
+              <div
+                className="sqBrand"
+                role="img"
+                aria-label="Squigs Reloaded"
+              />
+              <div className="mxlock">
+                Admin preview · V4.11
+                <br />
+                {charm ? '$CHARM ONLY' : 'Collector'}
+              </div>
+            </div>
             <div className="mxmodes">
               {['Collector', '$CHARM ONLY'].map((name, i) => (
                 <button
@@ -513,7 +524,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                   <div className="v4dots">
                     {[0, 1, 2].map((i) => (
                       <i key={i} className={i < stars ? 'lit' : ''}>
-                        ★
+                        <Medal kind="free" />
                       </i>
                     ))}
                   </div>
@@ -539,7 +550,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                     <div className="v4dots">
                       {[0, 1, 2, 3, 4].map((i) => (
                         <i key={i} className={i < g.symbols ? 'lit' : ''}>
-                          ◉
+                          <Medal kind="squig" />
                         </i>
                       ))}
                     </div>
@@ -648,6 +659,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
           ×
         </button>
         <div className="sqBanner" data-page={panel}>
+          <Ribbon />
           <i aria-hidden="true" />
           <h2>{panel === 'Economy' ? 'Admin economy' : panel}</h2>
         </div>
@@ -938,6 +950,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             >
               <small>ADMIN PREVIEW · {levels[result.level]} capsule</small>
               <h2>
+                <Ribbon />
                 {phase === 'drop'
                   ? 'It’s ' +
                     (result.level === 1 ? 'an ' : 'a ') +
