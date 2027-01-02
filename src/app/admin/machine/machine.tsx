@@ -10,6 +10,8 @@ import { Dashboard } from './dashboard';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   fresh,
+  freeTurns,
+  replay,
   creditIncome,
   spin,
   tiers,
@@ -98,15 +100,14 @@ export default function Machine({ art }: { art: Record<string, string> }) {
   const g = before ?? game.players[id],
     mode: Mode = charm ? 1 : 0;
   const fx = useMachineSound(art, g.equipped.includes(1));
-  const weekly = !charm && (g.weeklyFree || g.weeklyExtra > 0);
-  const weekLeft = Number(g.weeklyFree) + g.weeklyExtra;
+  const { weekly: weekLeft, total: free } = freeTurns(g, mode);
+  const weekly = weekLeft > 0;
   const target = threshold(g);
   const nextTier = [6, 16, 31, 51, 101][g.limit - 1];
   const tier = charm || weekly || g.bonus[mode] ? classic : upgrade;
   const table = odds(g, mode, tier),
     cost = charm ? fees[1] : costs[tier],
     info = summary(table, cost),
-    free = g.bonus[mode] + (charm ? 0 : weekLeft),
     result = game.players[id].history[0];
   const reason = before ? '' : block(game, id, mode, tier);
   const locked = !ready || phase !== 'ready' || !!reason;
@@ -190,16 +191,9 @@ export default function Machine({ art }: { art: Record<string, string> }) {
     }
     setProgress(next);
   }
-  const next = game.players[id];
-  const againLabel = block(game, id, mode, classic)
-    ? ''
-    : next.bonus[mode] || (!mode && (next.weeklyFree || next.weeklyExtra))
-      ? 'Play free spin'
-      : (mode ? 'Spin again' : 'Spin again · Classic') +
-        ' · ' +
-        money(fees[mode]);
+  const next = replay(game, id, mode);
   function play(repeat = false) {
-    if (repeat ? !againLabel : locked) return;
+    if (repeat ? !next.label : locked) return;
     const draft = structuredClone(game);
     const r = spin(
       draft,
@@ -510,9 +504,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 ? 'Hold on…'
                 : reason ||
                   (free
-                    ? weekly
-                      ? 'Weekly spin · FREE × ' + weekLeft
-                      : 'Free spin · ' + free + ' left'
+                    ? 'Free spin · ' + free + ' left'
                     : 'Turn crank · ' + money(cost))}
             </button>
             <div className="mxnote" aria-live="polite">
@@ -523,7 +515,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                   : g.turns === 0 && g.welcomed
                     ? 'Welcome · +500 $CHARM & 5 banked spins'
                     : weekly
-                      ? g.bonus[0] + ' banked · Weekly spins expire at reset'
+                      ? weekLeft + ' weekly · ' + g.bonus[0] + ' banked'
                       : tier === 3
                         ? 'Extreme Jackpot · ' + money(info.max)
                         : g.firstHit
@@ -863,7 +855,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
               window.scrollTo(0, 0);
             }}
             again={() => play(true)}
-            playLabel={againLabel}
+            next={next}
             sound={fx.pickup}
           />
         ) : (

@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { brackets, levels, money, type Result, type Bundle } from './demo';
+import {
+  brackets,
+  levels,
+  money,
+  type Result,
+  type Bundle,
+  type replay,
+} from './demo';
 import './collect.css';
 
 type Token = 'coin' | 'jackpot' | 'free' | 'squig';
@@ -98,7 +105,7 @@ export function Collect({
   back,
   visit,
   again,
-  playLabel,
+  next,
   sound,
 }: {
   result: Result & { bundle: Bundle };
@@ -107,7 +114,7 @@ export function Collect({
   back: () => void;
   visit: () => void;
   again: () => void;
-  playLabel: string;
+  next: ReturnType<typeof replay>;
   sound: (kind: Token, n: number) => void;
 }) {
   const b = r.bundle,
@@ -245,7 +252,7 @@ export function Collect({
           </div>
         )}
         <div className="ccMeter">
-          <small>FREE</small>
+          <small>FREE symbols</small>
           {(b.startTickets + stars) % 3} / 3
         </div>
       </div>
@@ -271,6 +278,15 @@ export function Collect({
                   <b>+{value.toLocaleString('en-US')}</b>
                 </div>
               ),
+          )}
+          {next.total > 0 && (
+            <div>
+              <span>Spins left</span>
+              <b>
+                {r.mode ? '' : next.weekly + ' weekly · '}
+                {next.banked} banked
+              </b>
+            </div>
           )}
           <div>
             <span>
@@ -339,8 +355,8 @@ export function Collect({
       </div>
       {done ? (
         <>
-          <button className="mxcta" onClick={again} disabled={!playLabel}>
-            {playLabel || 'No spins available'}
+          <button className="mxcta" onClick={again} disabled={!next.label}>
+            {next.label || next.reason}
           </button>
           <div className="ccActions">
             <button onClick={back}>Back to machine</button>
