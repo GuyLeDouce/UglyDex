@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import {
   fresh,
-  available,
+  migrateV45,
   convert,
   rates,
   liability,
@@ -39,11 +39,11 @@ it('denies non-admin visitors before reading assets', async () => {
   const { default: Preview } = await import('@/app/admin/machine/page');
   await expect(Preview()).rejects.toThrow('not found');
 });
-it('starts 40 isolated demo profiles with 345 paid spins and 120 starter symbols', () => {
+it('starts 40 isolated demo profiles with 345 paid spins and zero symbols', () => {
   const g = fresh();
   expect(g.players).toHaveLength(40);
   expect(g.players.reduce((a, p) => a + p.limit, 0)).toBe(345);
-  expect(g.players.every((p) => p.symbols === 3)).toBe(true);
+  expect(g.players.every((p) => p.symbols === 0)).toBe(true);
   expect(g.reserve).toBe(startingReserve);
 });
 it('maps each exact bundle interval without rounding rare drops away', () => {
@@ -72,15 +72,15 @@ it('keeps the boost on the first three paid turns, never on free spins', () => {
   expect(p.bonus[0]).toBe(5);
   expect(odds(p, 0)).toBe(standard);
   for (let i = 0; i < 5; i++) spin(g, 12, 0, 19);
-  expect(p.symbols).toBe(9);
+  expect(p.symbols).toBe(6);
   expect(p.used).toBe(2);
-  expect(p.balance).toBe(127500);
+  expect(p.balance).toBe(124000);
   expect(odds(p, 0)).toBe(boosted);
   spin(g, 12, 0, 2);
   expect(odds(p, 0)).toBe(standard);
   advance(g);
   expect(p.used).toBe(0);
-  expect(p.symbols).toBe(9);
+  expect(p.symbols).toBe(6);
   expect(odds(p, 0)).toBe(boosted);
 });
 it('allows recursive free spins after exhaustion, separates modes and carries progress', () => {
@@ -94,7 +94,7 @@ it('allows recursive free spins after exhaustion, separates modes and carries pr
   advance(g);
   spin(g, 0, 1, 5);
   expect(p.bonus).toEqual([7, 5]);
-  expect(p.symbols).toBe(3);
+  expect(p.symbols).toBe(0);
   expect(g.previous[0].modes[0].free).toBe(3);
 });
 it('rejects turns beyond limits and protects balance and reserve', () => {
@@ -151,8 +151,8 @@ it('keeps Classic monthly limits and uses the revised symbol table', () => {
   expect(g.players.reduce((n, p) => n + fees[0] * p.limit, 0)).toBe(1725000);
   for (const table of [boosted, standard]) {
     for (const [level, weights] of [
-      [450, 250, 120, 100, 50, 30],
-      [250, 200, 150, 200, 80, 80, 20, 15, 5],
+      [700, 240, 20, 20, 15, 5],
+      [320, 370, 50, 130, 25, 35, 35, 25, 10],
       [150, 200, 100, 150, 200, 100, 50, 30, 20],
       [200, 250, 200, 150, 100, 50, 30, 15, 5],
     ].entries()) {
@@ -164,6 +164,7 @@ it('keeps Classic monthly limits and uses the revised symbol table', () => {
 });
 it('credits all three Legendary icons to player and dashboard and preserves leftovers', () => {
   const g = fresh();
+  g.players[0].symbols = 3;
   expect(spin(g, 0, 0, 27)).toMatchObject({
     level: 3,
     symbolCount: 3,
@@ -196,7 +197,7 @@ it('keeps earned progress and rounds odd V4 usage up on upgrade', () => {
     bonus: [2, 1],
   });
 });
-it('commits one jackpot with multiple FREE crossings and every protected icon', () => {
+it('commits one jackpot with multiple FREE crossings and ten exchangeable symbols', () => {
   const g = fresh(),
     p = g.players[0];
   p.tickets[0] = 2;
@@ -208,14 +209,13 @@ it('commits one jackpot with multiple FREE crossings and every protected icon', 
       tickets: 5,
       value: 100000,
       count: 10,
-      locked: 10,
+
       jackpot: true,
       startTickets: 2,
     });
     expect(p).toMatchObject({
       balance: 215000,
-      symbols: 13,
-      protected: 13,
+      symbols: 10,
       bonus: [10, 0],
       tickets: [1, 0],
       used: 1,
@@ -246,7 +246,7 @@ it('settles every bundle in every mode with no separate bonus draw', () => {
           value: p.value,
           tickets: p.tickets,
         });
-        expect(player.symbols).toBe(3 + p.count);
+        expect(player.symbols).toBe(p.count);
         expect(player.tickets[0]).toBe(p.tickets % 3);
         expect(player.balance).toBe(120000 - costs[t] + p.value);
         expect(g.reserve + player.balance).toBe(1120000);
@@ -263,53 +263,73 @@ it('limits Extreme to once a month, pays exact counts, and combines a ticket and
     expect(spin(g, 39, 0, i, 3)).toMatchObject({ cost: 30000, symbolCount: n });
     while (p.bonus[0]) expect(spin(g, 39, 0, 0, 3)?.cost).toBe(0);
     expect(spin(g, 39, 0, i, 3)).toBeNull();
-    expect(p.protected).toBe(3);
+    expect(p.symbols).toBe([1, 2, 3, 5, 8, 13, 23][i]);
   }
   expect(p.tickets[0]).toBe(2);
   p.bonus[0] = 1;
   expect(spin(g, 39, 0, 0, 3)).toMatchObject({ cost: 0, level: 0 });
   expect(g.stats.modes[0].packages).toEqual([0, 0, 0, 1, 0]);
 });
-it('protects the starter grant and first-hit extra, carries both, spends protected first', () => {
+it('lets boosted, first-hit and free symbols fund a single exchange', () => {
   const g = fresh(),
     p = g.players[0];
   expect(convert(g, 0, 0)).toBeNull();
-  expect(spin(g, 0, 0, 19, 4)).toMatchObject({ cost: 500, symbolCount: 2 });
-  expect(p.protected).toBe(4);
-  expect(available(p)).toBe(1);
+  expect(spin(g, 0, 0, 19, 4)?.symbolCount).toBe(2);
+  p.bonus[0] = 1;
+  expect(spin(g, 0, 0, 19)?.symbolCount).toBe(1);
   advance(g);
-  p.symbols += 3;
-  redeem(g, 0, 0);
-  expect(p.protected).toBe(0);
-  expect(available(p)).toBe(3);
   expect(convert(g, 0, 1)?.title).toBe('+17,500 $CHARM');
+  expect(p.symbols).toBe(0);
   expect(convert(g, 0, 0)).toBeNull();
 });
-it('separates boost-only drops from ordinary hits and free spins', () => {
-  const g = fresh(),
-    p = g.players[0];
-  const rng = vi
-    .spyOn(Math, 'random')
-    .mockReturnValueOnce(0.1)
-    .mockReturnValueOnce(0.8);
-  try {
-    spin(g, 0, 0, 27);
-    expect(p.protected).toBe(6);
-    spin(g, 0, 0, 27);
-    expect(available(p)).toBe(3);
-    p.bonus[0] = 1;
-    spin(g, 0, 0, 19);
-    expect(available(p)).toBe(4);
-  } finally {
-    rng.mockRestore();
-  }
+it('removes only unspent grants, fixes pending counters and keeps earned balances', () => {
+  const g = fresh();
+  for (const p of g.players) Object.assign(p, { symbols: 3, protected: 3 });
+  spin(g, 0, 0, 19);
+  Object.assign(g.players[0], { protected: 5, request: 0 });
+  Object.assign(g.players[1], { protected: 4, symbols: 4, redemptions: 1 });
+  migrateV45(g);
+  expect(g.players[0]).toMatchObject({ symbols: 2, request: -1 });
+  expect(g.players[0].history[0].bundle?.startSymbols).toBe(0);
+  expect(g.players[1].symbols).toBe(4);
+  expect(g.players[2].symbols).toBe(0);
+  expect(convert(g, 1, 1)?.title).toBe('+17,500 $CHARM');
+});
+it('improves cash and symbol hit rates over V4.5 while budgeting for recursive spins and exchanges', () => {
+  const oldWin = [14.289, 12.374, 9.301, 0, 3.834],
+    oldSymbol = [3.84, 3.815, 4.2, 100, 0.965];
+  const value = (table: typeof standard) =>
+    table.reduce(
+      (v, p) => v + (p.weight * (p.value + 7500 * p.count)) / 1e6,
+      0,
+    );
+  const free =
+    value(standard) / (1 - (summary(standard, 0).expectedTickets * 5) / 3);
+  offers.forEach((offer, i) => {
+    for (const table of [offer.standard, offer.boosted]) {
+      const s = summary(table, costs[i]);
+      if (i !== 3) {
+        expect(s.win).toBeGreaterThan(oldWin[i]);
+        expect(s.symbol).toBeGreaterThan(oldSymbol[i]);
+      } else expect(s.symbol).toBe(100);
+      expect(value(table) + ((s.expectedTickets * 5) / 3) * free).toBeLessThan(
+        costs[i],
+      );
+    }
+  });
+  expect(summary(unlimited, 500).win).toBeGreaterThan(16.7);
+  expect(
+    offers[3].standard
+      .filter((p) => p.count >= 5)
+      .reduce((a, p) => a + p.weight, 0),
+  ).toBe(75000);
 });
 it('conserves reserve and enforces each conversion bundle even after the NFT cap', () => {
   const g = fresh(),
     p = g.players[0];
   g.stats.redeemed = 4;
   for (const [i, [n, value]] of rates.entries()) {
-    p.symbols = 3 + n;
+    p.symbols = n;
     expect(liability(p)).toBe(value);
     g.reserve = value - 1;
     const old = structuredClone(g);
@@ -318,7 +338,7 @@ it('conserves reserve and enforces each conversion bundle even after the NFT cap
     g.reserve = value;
     expect(convert(g, 0, i)?.balance).toBe(old.players[0].balance + value);
     expect(g.reserve).toBe(0);
-    expect(available(p)).toBe(0);
+    expect(p.symbols).toBe(0);
   }
   expect(g.stats.payouts).toBe(130000);
   expect(g.stats.converted).toBe(19);
@@ -343,12 +363,12 @@ it('prioritizes fewer wins across brackets and retains blocked requests without 
   expect(g.stats.redeemed).toBe(2);
   expect(g.players[2].symbols).toBe(0);
 });
-it('cancels an underfunded request and never converts legacy symbols', () => {
+it('cancels an underfunded request and allows legacy earned symbols', () => {
   const g = fresh();
   spin(g, 0, 0, 6, 3);
   migrateV43(g);
   expect(g.players[0].extremeUsed).toBe(true);
-  expect(available(g.players[0])).toBe(0);
+  expect(g.players[0].symbols).toBe(10);
   g.players[0].symbols += 10;
   request(g, 0, 3);
   convert(g, 0, 3);
@@ -364,11 +384,9 @@ it('reconciles mixed simulated months including external demo income and convers
     simulate(g, 'mixed');
     expect(g.stats.modes[0].packages[3]).toBeLessThanOrEqual(40);
     expect(g.stats.redeemed).toBeLessThanOrEqual(4);
-    expect(
-      g.players.every(
-        (p) => available(p) >= 0 && p.protected >= 0 && p.used <= p.limit,
-      ),
-    ).toBe(true);
+    expect(g.players.every((p) => p.symbols >= 0 && p.used <= p.limit)).toBe(
+      true,
+    );
     expect(g.players.reduce((n, p) => n + p.balance, g.reserve)).toBe(baseline);
     advance(g);
   }
@@ -379,7 +397,7 @@ it('keeps V4.2 history and progress separate from risk counts', () => {
   const p = migrateV42(g).players[0];
   expect(p.history[0].legacyName).toBe('Max');
   expect(p.firstHit).toBe(false);
-  expect(p.symbols).toBe(5);
+  expect(p.symbols).toBe(2);
   expect(g.stats.modes[0].packages).toEqual([0, 0, 0, 0, 0]);
 });
 it('pays the cash kicker and starter pair once, including across months', () => {
@@ -390,16 +408,16 @@ it('pays the cash kicker and starter pair once, including across months', () => 
     balance: 116000,
     cost: 10000,
   });
-  expect(p.symbols).toBe(5);
-  redeem(g, 0, 0);
+  expect(p.symbols).toBe(2);
+  expect(convert(g, 0, 0)).toBeTruthy();
   advance(g);
   expect(spin(g, 0, 0, 19, 1)).toMatchObject({
     symbolCount: 1,
-    balance: 113500,
+    balance: 118000,
     cost: 5000,
   });
   expect(g.stats.modes[0].packages).toEqual([0, 1, 0, 0, 0]);
-  expect(p.symbols).toBe(1);
+  expect(p.symbols).toBe(2);
 });
 it('protects the reserve and never upgrades bonus or unlimited spins', () => {
   const g = fresh(),
@@ -426,6 +444,7 @@ it('protects the reserve and never upgrades bonus or unlimited spins', () => {
 it('upgrades existing demo balances without repeating the welcome award', () => {
   const g = fresh();
   spin(g, 0, 0, 27);
+  g.players[1].symbols = 3;
   upgradeLedger(g);
   expect(g.players[0].firstHit).toBe(false);
   expect(g.players[1].firstHit).toBe(true);

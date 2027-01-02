@@ -114,19 +114,13 @@
   box-shadow: none;
   filter: drop-shadow(0 4px 0 #04846d) drop-shadow(0 0 9px #33ffc788);
 }
-.ccMedal.squig,
-.ccMedal.locked {
+.ccMedal.squig {
   color: #ffe0ff;
   background: conic-gradient(#b65fff, #ff9adb, #7435ef, #55e5ff, #b65fff);
   box-shadow:
     0 4px 0 #522387,
     0 0 19px #c56cff99,
     inset 0 0 0 2px #ecbdff;
-}
-.ccMedal.locked {
-  outline: 3px solid #ffe25d;
-  color: #ffe25d;
-  outline-offset: -2px;
 }
 .ccMedal.jackpot {
   background: conic-gradient(

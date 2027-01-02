@@ -36,8 +36,7 @@ export function Dashboard({
   const m = g.stats,
     [c, u] = m.modes;
   const net = c.inflow + u.inflow - c.outflow - u.outflow - m.payouts;
-  const locked = g.players.reduce((n, p) => n + p.protected, 0),
-    due = g.players.reduce((n, p) => n + liability(p), 0);
+  const due = g.players.reduce((n, p) => n + liability(p), 0);
   const queued = g.players.filter((p) => p.request >= 0);
   const selected = batch === 'mixed' ? null : offers[batch];
   const free = summary(offers[classic].standard, 0);
@@ -89,10 +88,6 @@ export function Dashboard({
             'Unique winners · all months',
             g.players.filter((p) => p.redemptions > 0).length,
           ],
-          ['Protected held', locked],
-          ['Exchangeable held', total - locked],
-          ['Protected issued', m.protectedIssued],
-          ['Protected spent', m.protectedSpent],
           ['Converted to $CHARM', m.converted],
           ['Demo income', fmt(m.income)],
           ['Participation', m.active.length + ' / ' + g.players.length],
@@ -111,15 +106,15 @@ export function Dashboard({
         ))}
       </div>
       <p>
-        Initial reserve {money(startingReserve)} · 120 starter symbols excluded
-        from monthly issuance. Positive net means currency removed from player
-        balances. NFT value is shown separately.
+        Initial reserve {money(startingReserve)} · Collectors start with zero
+        symbols. Positive net means currency removed from player balances. NFT
+        value is shown separately.
       </p>
       <h3>Malformed Exchange</h3>
       <p>
-        Outstanding value uses each profile’s best available bundles. Protected
-        symbols, including all pre-V4.4 balances, are for Squigs only. Net
-        retained includes conversions and excludes demo income.
+        Outstanding value uses each profile’s best available bundles. All
+        symbols are exchangeable. Net retained includes conversions and excludes
+        demo income.
       </p>
       {due > g.reserve && (
         <p role="alert">
@@ -228,18 +223,26 @@ export function Dashboard({
         )}{' '}
         per paid spin.
       </p>
+      <p>
+        Below, boosted payouts include repeat free spins and value every symbol
+        at the best ten-symbol rate. Excludes the one-time first-hit extra and
+        NFT values.
+      </p>
       {order.map((i) => {
         const profile = summary(offers[i].boosted, costs[i]);
+        const turns = (profile.expectedTickets * 5) / 3 / (1 - chain);
+        const perSymbol = rates[3][1] / rates[3][0];
         const gross =
           profile.expectedCash +
-          (((profile.expectedTickets * 5) / 3) * free.expectedCash) /
-            (1 - chain);
+          turns * free.expectedCash +
+          perSymbol * (profile.expectedSymbols + turns * free.expectedSymbols);
         return (
           <div className="mxline" key={i}>
             <div>
               {packages[i]} · {profile.multi}% multi-prize
               <small>
-                Boosted · {gross > costs[i] ? 'Above fee' : 'Within fee'}
+                {i === 3 ? 'Extreme' : 'Boosted'} ·{' '}
+                {gross > costs[i] ? 'Above fee' : 'Within fee'}
               </small>
             </div>
             <b>{money(Math.round(gross))}</b>
@@ -247,9 +250,8 @@ export function Dashboard({
         );
       })}
       <p role="alert">
-        Simulation only. Repeat free spins can pay more than the entry fee and
-        drain the reserve. Batches stop at the reserve check or 500 turns per
-        profile.
+        Simulation only. Track the reserve after exchanges and free spins.
+        Batches stop at the reserve check or 500 turns per profile.
       </p>
       <h3>Run a community test</h3>
       <p>

@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import {
   ahead,
-  available,
   brackets,
   cap,
   inventory,
@@ -34,10 +33,10 @@ export function Exchange({
   const stock = inventory(game, slot),
     item = stock[frame % stock.length],
     cost = cash ? rates[slot][0] : brackets[slot],
-    balance = cash ? available(p) : p.symbols;
+    balance = p.symbols;
   const short = balance < cost;
   const reason = short
-    ? 'Need ' + (cost - balance) + ' more' + (cash ? ' exchangeable' : '')
+    ? 'Need ' + (cost - balance) + ' more SQUIG'
     : cash
       ? game.reserve < rates[slot][1]
         ? 'Reserve too low'
@@ -111,16 +110,10 @@ export function Exchange({
         </div>
         <div className="vdesk">
           <div className="vbalances">
-            {[
-              ['SQUIG', p.symbols],
-              ['Protected', p.protected],
-              ['Exchangeable', available(p)],
-            ].map(([name, n]) => (
-              <div key={name}>
-                <small>{name}</small>
-                {n}
-              </div>
-            ))}
+            <div>
+              <small>SQUIG symbols</small>
+              {p.symbols}
+            </div>
           </div>
           <div className="vlimit">
             <span>
@@ -163,9 +156,9 @@ export function Exchange({
                   <span>{cash ? money(rates[i][1]) : ranges[i]}</span>
                   <small>
                     {cash
-                      ? available(p) >= rates[i][0]
+                      ? p.symbols >= rates[i][0]
                         ? 'Ready'
-                        : 'Locked'
+                        : 'Need ' + (rates[i][0] - p.symbols) + ' more'
                       : count + ' left'}
                   </small>
                 </button>
@@ -188,8 +181,8 @@ export function Exchange({
           </button>
           <p>
             {cash
-              ? 'Only exchangeable symbols can buy simulated $CHARM. No monthly slot is used.'
-              : 'Random draw within the selected $CHARM range. Protected symbols are used first. Fewer previous wins get priority.'}
+              ? 'Exchange any SQUIG symbols for simulated $CHARM. No monthly slot is used.'
+              : 'Random draw within the selected $CHARM range. Fewer previous wins get priority.'}
           </p>
           {p.request >= 0 && (
             <p className="vqueued">
@@ -201,11 +194,9 @@ export function Exchange({
           <details>
             <summary>How symbols work</summary>
             <p>
-              Three welcome symbols, the extra first-hit symbol, previous
-              versions’ balances and extra boost drops on Low, Classic and High
-              are for Squigs only. Other earned symbols work in both tabs.
-              Unspent symbols carry over. One queue request per profile. Queued
-              draws run from Economy and appear in History.
+              Every SQUIG symbol works in both tabs. Choose a Squig or simulated
+              $CHARM. Unspent symbols carry over. One queue request per profile.
+              Queued draws run from Economy and appear in History.
             </p>
           </details>
         </div>

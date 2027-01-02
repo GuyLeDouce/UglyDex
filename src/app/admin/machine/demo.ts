@@ -1,4 +1,4 @@
-// V4.5 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
+// V4.6 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
 // Nothing here is a wallet, a reservation, or a claim against live inventory.
 export const tiers = ['1–5', '6–15', '16–30', '31–50', '51–100', '101+'];
 export const levels = ['Common', 'Uncommon', 'Rare', 'Legendary'];
@@ -51,7 +51,6 @@ export function label(p: Prize, first = false) {
 export type Bundle = {
   value: number;
   count: number;
-  locked: number;
   tickets: number;
   spins: number;
   jackpot: boolean;
@@ -76,8 +75,6 @@ const month = () => ({
   redeemed: 0,
   spent: 0,
   listingValue: 0,
-  protectedIssued: 0,
-  protectedSpent: 0,
   income: 0,
   payouts: 0,
   converted: 0,
@@ -105,8 +102,7 @@ export function fresh() {
       limit: boostLength * (i + 1),
       used: 0,
       balance: 120000,
-      symbols: 3,
-      protected: 3,
+      symbols: 0,
       extremeUsed: false,
       redemptions: 0,
       request: -1,
@@ -187,15 +183,6 @@ export function spin(
   const cost = price(p, mode, t);
   const first = p.firstHit && !prize.guaranteed;
   const count = prize.count + Number(first && prize.count === 1);
-  // Only the excess probability above standard is protected.
-  const index = table.indexOf(prize);
-  const boostedOnly =
-    prize.count > 0 &&
-    cost > 0 &&
-    t < 3 &&
-    p.used < boostLength &&
-    Math.random() < 1 - offers[t].standard[index].weight / prize.weight;
-  const locked = boostedOnly ? count : count - prize.count;
   if (cost) {
     s.paid++;
     if (!mode) {
@@ -223,13 +210,10 @@ export function spin(
   s.tickets += prize.tickets;
   if (count) {
     p.firstHit = false;
-    p.protected += locked;
-    g.stats.protectedIssued += locked;
     p.symbols += count;
     s.squigs += count;
   }
   const detail = [
-    locked && locked + ' protected',
     spins && '+' + spins + ' free spins',
     'Net ' + money(prize.value - cost),
   ]
@@ -240,7 +224,6 @@ export function spin(
     bundle: {
       value: prize.value,
       count,
-      locked,
       tickets: prize.tickets,
       spins,
       jackpot: prize.jackpot,
@@ -275,9 +258,6 @@ export function redeem(g: Game, id: number, b: number) {
     ahead(g, id)
   )
     return null;
-  const used = Math.min(cost, p.protected);
-  p.protected -= used;
-  g.stats.protectedSpent += used;
   p.redemptions++;
   p.request = -1;
   const item = items[Math.floor(Math.random() * items.length)];
@@ -321,9 +301,8 @@ export const rates = [
   [5, 32500],
   [10, 75000],
 ] as const;
-export const available = (p: Player) => p.symbols - p.protected;
 export function liability(p: Player) {
-  let n = available(p),
+  let n = p.symbols,
     value = 0;
   for (const [cost, payout] of [...rates].reverse()) {
     value += Math.floor(n / cost) * payout;
@@ -334,7 +313,7 @@ export function liability(p: Player) {
 export function convert(g: Game, id: number, b: number) {
   const rate = rates[b],
     p = g.players[id];
-  if (!rate || !p || available(p) < rate[0] || g.reserve < rate[1]) return null;
+  if (!rate || !p || p.symbols < rate[0] || g.reserve < rate[1]) return null;
   const [cost, value] = rate;
   p.symbols -= cost;
   p.balance += value;
@@ -349,7 +328,7 @@ export function convert(g: Game, id: number, b: number) {
     mode: 0,
     cost: 0,
     level: b >= 2 ? 3 : 2,
-    detail: cost + ' exchangeable spent · ' + p.symbols + ' left',
+    detail: cost + ' SQUIG spent · ' + p.symbols + ' left',
     forced: false,
   });
 }
@@ -439,14 +418,13 @@ export function simulate(g: Game, t: Upgrade | 'mixed' = classic) {
     for (const id of ids) {
       const p = g.players[id];
       if (p.request < 0 || Math.random() >= 0.5) continue;
-      while (available(p) >= 5 && convert(g, id, available(p) >= 10 ? 3 : 2)) {
+      while (p.symbols >= 5 && convert(g, id, p.symbols >= 10 ? 3 : 2)) {
         /* optional currency fallback */
       }
     }
 }
 export function migrateV43(g: Game) {
   for (const p of g.players) {
-    p.protected = p.symbols;
     p.request = -1;
     p.redemptions = p.history.filter((r) => r.kind === 'redeem').length;
     p.extremeUsed = p.history.some(
@@ -455,8 +433,6 @@ export function migrateV43(g: Game) {
   }
   for (const m of [g.stats, ...g.previous]) {
     Object.assign(m, {
-      protectedIssued: 0,
-      protectedSpent: 0,
       income: 0,
       payouts: 0,
       converted: 0,
@@ -515,4 +491,36 @@ export function creditIncome(g: Game) {
     p.balance += amount;
     g.stats.income += amount;
   }
+}
+
+// Older ledgers spent protected symbols first. A redemption cost at least
+// five, so the three welcome symbols are gone after the first redemption.
+export function migrateV45(g: Game) {
+  for (const p of g.players) {
+    const legacy = p as Player & { protected?: number };
+    const grant = p.redemptions
+      ? 0
+      : Math.min(3, legacy.protected ?? p.symbols, p.symbols);
+    p.symbols -= grant;
+    delete legacy.protected;
+    if (p.symbols < brackets[p.request]) p.request = -1;
+    for (const row of p.history) {
+      row.detail = row.detail
+        .replace(/^\d+ protected · /, '')
+        .replace('exchangeable spent', 'SQUIG spent');
+      if (row.bundle) {
+        row.bundle.startSymbols = Math.max(0, row.bundle.startSymbols - grant);
+        delete (row.bundle as Bundle & { locked?: number }).locked;
+      }
+    }
+  }
+  for (const m of [g.stats, ...g.previous]) {
+    const legacy = m as typeof m & {
+      protectedIssued?: number;
+      protectedSpent?: number;
+    };
+    delete legacy.protectedIssued;
+    delete legacy.protectedSpent;
+  }
+  return g;
 }
