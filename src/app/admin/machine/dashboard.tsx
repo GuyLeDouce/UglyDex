@@ -2,9 +2,13 @@ import { unlimited } from './prizes';
 import { useState } from 'react';
 import {
   advance,
+  threshold,
+  slots,
+  closeDip,
+  eligibleDip,
+  available,
   brackets,
   freeCollector,
-  inventory,
   money,
   names,
   classic,
@@ -36,7 +40,15 @@ export function Dashboard({
   const cap = g.cap;
   const m = g.stats,
     [c, u] = m.modes;
-  const net = c.inflow + u.inflow - c.outflow - u.outflow - m.payouts;
+  const net =
+    m.shopRevenue +
+    m.dipRevenue -
+    m.welcomePaid +
+    c.inflow +
+    u.inflow -
+    c.outflow -
+    u.outflow -
+    m.payouts;
   const due = g.players.reduce((n, p) => n + liability(p), 0);
   const queued = g.players.filter((p) => p.request >= 0);
   const selected = batch === 'mixed' ? null : offers[batch];
@@ -55,7 +67,8 @@ export function Dashboard({
       </p>
       <p>
         Up to {cap * 52} Squigs over 52 weeks at this cap, subject to stock and
-        demand. Each profile gets one free turn plus 1–6 paid turns by tier.
+        demand. Each profile gets 3–8 weekly free turns plus 1–6 paid turns by
+        tier.
       </p>
       <div className="vmeters">
         {(
@@ -92,10 +105,19 @@ export function Dashboard({
           ],
           [
             'Unique winners · all weeks',
-            g.players.filter((p) => p.redemptions > 0).length,
+            g.players.filter((p) => p.redemptions + p.dipWins > 0).length,
           ],
           ['Converted to $CHARM', m.converted],
           ['Demo income', fmt(m.income)],
+          ['Admin funding', fmt(m.funding)],
+          ['Welcome paid', fmt(m.welcomePaid)],
+          ['Holder boosts in payouts', fmt(m.boosts)],
+          ['Shop sales', fmt(m.shopRevenue)],
+          ['Lucky Dip sales', fmt(m.dipRevenue)],
+          [
+            'First Two completed',
+            g.players.filter((p) => p.earned >= 2).length,
+          ],
           ['Participation', m.active.length + ' / ' + g.players.length],
           ['Redemptions', m.redeemed + ' / ' + cap],
           ['SQUIG symbols issued', c.squigs],
@@ -105,8 +127,9 @@ export function Dashboard({
           ['Streak awards last week', g.previous[0]?.guarantees ?? 0],
           [
             'Streak awards pending',
-            g.players.filter((p) => p.dry === 2 && !p.weeklyFree && !p.hit)
-              .length,
+            g.players.filter(
+              (p) => p.dry + 1 >= threshold(p) && !p.weeklyFree && !p.hit,
+            ).length,
           ],
           ['Cabinet symbols spent', m.cosmetics],
           ['Collectors holding 5+', waiting.length],
@@ -124,6 +147,27 @@ export function Dashboard({
         symbols. Positive net means currency removed from player balances. NFT
         value is shown separately.
       </p>
+      <h3>Lucky Dip</h3>
+      <p>
+        {m.entries.length} entered ·{' '}
+        {m.closed
+          ? m.outcome
+          : eligibleDip(g).length +
+            ' funded · ' +
+            slots(g) +
+            ' vault slots free'}
+      </p>
+      <p>
+        One shared weekly slot. Closing the draw runs the vault queue even
+        without a sale. Advancing closes any open draw automatically.
+      </p>
+      <button
+        className="v4action"
+        disabled={m.closed}
+        onClick={() => change(closeDip)}
+      >
+        {m.closed ? 'Draw closed' : 'Close Lucky Dip & process queue'}
+      </button>
       <h3>Malformed Exchange</h3>
       <p>
         Outstanding value uses each profile’s best available bundles. All
@@ -150,10 +194,7 @@ export function Dashboard({
       </p>
       <button
         className="v4action"
-        disabled={
-          !queued.some((p) => inventory(g, p.request).length) ||
-          m.redeemed >= cap
-        }
+        disabled={!queued.some((p) => available(g, p.request)) || !slots(g)}
         onClick={() => change(settle)}
       >
         Process queue · {queued.length}
@@ -191,10 +232,10 @@ export function Dashboard({
       </div>
       <h3>Inventory & eligibility</h3>
       {brackets.map((cost, b) => {
-        const count = inventory(g, b).length;
+        const count = available(g, b);
         const capacity = Math.min(
           count,
-          cap - m.redeemed,
+          slots(g),
           g.players.reduce((a, p) => a + Math.floor(p.symbols / cost), 0),
         );
         return (
@@ -244,9 +285,9 @@ export function Dashboard({
         per paid spin.
       </p>
       <p>
-        Below, boosted payouts include repeat free spins and value every symbol
-        at the best ten-symbol rate. Excludes the one-time first-hit extra and
-        NFT values.
+        Base examples exclude holder cash bonuses. Below, boosted payouts
+        include repeat free spins and value every symbol at the best ten-symbol
+        rate. Excludes the one-time first-hit extra and NFT values.
       </p>
       {order.map((i) => {
         const profile = summary(offers[i].boosted, costs[i]);
@@ -301,10 +342,11 @@ export function Dashboard({
       </label>
       {batch === 'mixed' || !selected ? (
         <p>
-          Extreme first when affordable. Then 25% Low, 60% Classic, 15% High,
-          stepping down to Starter as needed. Ten collectors pursue $CHARM. The
-          rest target the four vault brackets. Half of blocked requests try a
-          cash fallback with earned symbols.
+          Mixed mode enters 80% of funded profiles if the draw is open, closes
+          it, then plays Extreme first when affordable. Then 25% Low, 60%
+          Classic, 15% High, stepping down to Starter as needed. Ten collectors
+          pursue $CHARM. The rest target the four vault brackets. Half of
+          blocked requests try a cash fallback with earned symbols.
         </p>
       ) : (
         <p>
@@ -319,10 +361,10 @@ export function Dashboard({
       )}
       <p>
         Uses remaining affordable Collector turns and free spins, then processes
-        requests. Reset with weekly income only in Admin controls to test
-        without the 120K opening balance. Weekly income is 7/30 of the estimated
-        30-day tier average, rounded to the nearest $CHARM. Credit it once per
-        simulated week.
+        requests. Reset with weekly income only in Admin controls to test with
+        the welcome bonus and no 120K opening balance. Weekly income is 7/30 of
+        the estimated 30-day tier average, rounded to the nearest $CHARM. Credit
+        it once per simulated week.
       </p>
       <button
         className="v4action"
@@ -342,7 +384,7 @@ export function Dashboard({
       </button>
       <p>
         Advancing forfeits unused paid plays. It renews the First Three Boost
-        and weekly free turn. The selected cap, symbols, earned free spins,
+        and 3–8 weekly free turns. The selected cap, symbols, earned free spins,
         inventory and balances carry over.
       </p>
       {g.previous.length > 0 && (
@@ -352,13 +394,14 @@ export function Dashboard({
             <div key={i} className="mxline">
               <span>
                 Week {g.week - 1 - i} · {s.redeemed} Squigs · {fmt(s.payouts)}{' '}
-                exchanged
+                exchanged · {s.outcome} · Shop {fmt(s.shopRevenue)} · Awards{' '}
+                {s.guarantees}
               </span>
               <b>
                 {fmt(
                   s.modes.reduce(
                     (n, t) => n + t.inflow - t.outflow,
-                    -s.payouts,
+                    s.shopRevenue + s.dipRevenue - s.welcomePaid - s.payouts,
                   ),
                 )}
               </b>

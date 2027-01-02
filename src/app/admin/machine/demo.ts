@@ -1,4 +1,4 @@
-// V4.8 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
+// V4.9 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
 // Nothing here is a wallet, a reservation, or a claim against live inventory.
 export const tiers = ['1–5', '6–15', '16–30', '31–50', '51–100', '101+'];
 export const levels = ['Common', 'Uncommon', 'Rare', 'Legendary'];
@@ -82,7 +82,19 @@ const stats = () => ({
   packages: packages.map(() => 0),
   wins: 0,
 });
+const economy = () => ({
+  entries: [] as number[],
+  closed: false,
+  outcome: '',
+  dipRevenue: 0,
+  dipItem: null as null | { id: string; token: number; price: number },
+  shopRevenue: 0,
+  funding: 0,
+  welcomePaid: 0,
+  boosts: 0,
+});
 const week = () => ({
+  ...economy(),
   modes: [stats(), stats()],
   active: [] as number[],
   redeemed: 0,
@@ -105,7 +117,7 @@ export type Result = {
   bundle?: Bundle;
   upgrade?: Upgrade;
   legacyName?: string;
-  kind: Prize['kind'] | 'redeem' | 'exchange' | 'award' | 'style';
+  kind: Prize['kind'] | 'redeem' | 'exchange' | 'award' | 'style' | 'dip';
   mode: Mode;
   cost: number;
   week?: number;
@@ -146,9 +158,25 @@ export function styleMachine(g: Game, id: number, style: number) {
   }
   p.style = style;
 }
+// One new and one founding example per tier. Use synthetic holdings only.
+function profile(limit: number, id: number) {
+  const min = [1, 6, 16, 31, 51, 101][limit - 1];
+  return {
+    holding: min + (id % [5, 10, 15, 20, 50, 100][limit - 1]),
+    founder: id !== 0,
+    welcomed: false,
+    weeklyExtra: limit + 1,
+    earned: 0,
+    dipWins: 0,
+    owned: [] as number[],
+    equipped: [] as number[],
+    portrait: pool[0],
+  };
+}
 export function fresh() {
   const players = [12, 8, 7, 3, 6, 4].flatMap((n, i) =>
-    Array.from({ length: n }, () => ({
+    Array.from({ length: n }, (_, index) => ({
+      ...profile(i + 1, index),
       limit: i + 1,
       used: 0,
       ...perks(),
@@ -180,19 +208,42 @@ export function fresh() {
 }
 export type Game = ReturnType<typeof fresh>;
 export type Player = Game['players'][number];
+export function welcome(g: Game, id: number) {
+  const p = g.players[id];
+  if (!p || p.welcomed || g.reserve < 500) return false;
+  p.welcomed = true;
+  p.balance += 500;
+  g.reserve -= 500;
+  g.stats.welcomePaid += 500;
+  p.bonus[0] += 5;
+  return true;
+}
+export const threshold = (p: Player) =>
+  p.earned < 2 ? 1 : p.earned < 5 ? 2 : 3;
+export const boost = (p: Player) => Math.min(25, p.holding - 1);
 export function odds(p: Player, mode: Mode, t: Upgrade = classic) {
   return mode
     ? unlimited
     : p.weeklyFree
       ? weeklyGift
-      : p.bonus[0]
+      : p.weeklyExtra || p.bonus[0]
         ? freeCollector
         : p.used >= boostLength
-          ? offers[t].standard
-          : offers[t].boosted;
+          ? boostedCash(p, offers[t].standard)
+          : boostedCash(p, offers[t].boosted);
+}
+function boostedCash(p: Player, table: Prize[]) {
+  const pct = boost(p);
+  return pct
+    ? table.map((r) =>
+        r.jackpot
+          ? r
+          : { ...r, value: r.value + Math.floor((r.value * pct) / 100) },
+      )
+    : table;
 }
 export function price(p: Player, mode: Mode, t: Upgrade) {
-  return (mode === 0 && p.weeklyFree) || p.bonus[mode]
+  return (mode === 0 && (p.weeklyFree || p.weeklyExtra)) || p.bonus[mode]
     ? 0
     : mode
       ? fees[1]
@@ -232,10 +283,18 @@ export function spin(
   const p = g.players[id],
     table = odds(p, mode, t),
     s = g.stats.modes[mode];
-  const prize = table[forced < 0 ? draw(table) : forced];
+  const index = forced < 0 ? draw(table) : forced;
+  const prize = table[index];
   if (!prize) return null;
   const cost = price(p, mode, t);
-  const weekly = mode === 0 && p.weeklyFree;
+  const weekly = mode === 0 && (p.weeklyFree || p.weeklyExtra > 0);
+  const extra =
+    cost && !mode
+      ? prize.value -
+        (p.used >= boostLength ? offers[t].standard : offers[t].boosted)[index]
+          .value
+      : 0;
+  g.stats.boosts += extra;
   const first = p.firstHit && !prize.guaranteed;
   const count = prize.count + Number(first && prize.count === 1);
   if (cost) {
@@ -248,7 +307,8 @@ export function spin(
     }
   } else {
     if (weekly) {
-      p.weeklyFree = false;
+      if (p.weeklyFree) p.weeklyFree = false;
+      else p.weeklyExtra--;
       g.stats.weekly++;
     } else p.bonus[mode]--;
     s.free++;
@@ -274,10 +334,12 @@ export function spin(
     p.hit = true;
     p.dry = 0;
     p.symbols += count;
+    p.earned += count;
     s.squigs += count;
   }
   const detail = [
     weekly && 'Weekly free spin',
+    extra && 'Includes ' + money(extra) + ' holder boost',
     spins && '+' + spins + ' free spins',
     'Net ' + money(prize.value - cost),
   ]
@@ -311,13 +373,91 @@ export function inventory(g: Game, b: number) {
     (t) => t.price >= thresholds[b] && t.price < thresholds[b + 1],
   );
 }
+export const dipPrice = 30000;
+export function reserved(g: Game) {
+  return (
+    !g.stats.closed && g.stats.redeemed < g.cap && inventory(g, 0).length > 0
+  );
+}
+export function slots(g: Game) {
+  return g.cap - g.stats.redeemed - Number(reserved(g));
+}
+export function available(g: Game, b: number) {
+  return inventory(g, b).length - Number(b === 0 && reserved(g));
+}
+export function enterDip(g: Game, id: number) {
+  const p = g.players[id];
+  if (
+    !p ||
+    !reserved(g) ||
+    p.balance < dipPrice ||
+    g.stats.entries.includes(id)
+  )
+    return false;
+  g.stats.entries.push(id);
+  if (!g.stats.active.includes(id)) g.stats.active.push(id);
+  return true;
+}
+export function eligibleDip(g: Game) {
+  return g.stats.entries.filter((i) => g.players[i].balance >= dipPrice);
+}
+// One close per week. Remove the hold BEFORE settling the queue, even on no sale.
+export function closeDip(g: Game) {
+  const s = g.stats;
+  if (s.closed) return;
+  const canSell = reserved(g);
+  s.closed = true;
+  const ids = eligibleDip(g);
+  if (canSell && ids.length) {
+    const fewest = Math.min(...ids.map((i) => g.players[i].dipWins));
+    const pool = ids.filter((i) => g.players[i].dipWins === fewest);
+    const id = pool[Math.floor(Math.random() * pool.length)];
+    const p = g.players[id],
+      stock = inventory(g, 0);
+    const item = stock[Math.floor(Math.random() * stock.length)];
+    p.dipWins++;
+    p.balance -= dipPrice;
+    g.reserve += dipPrice;
+    s.dipRevenue = dipPrice;
+    s.dipItem = item;
+    s.redeemed++;
+    s.listingValue += item.price;
+    g.stock.splice(g.stock.indexOf(item), 1);
+    s.outcome = 'Demo ' + (id + 1) + ' won Squig ' + item.id;
+    record(g, id, {
+      title: 'Lucky Dip · Squig ' + item.id,
+      kind: 'dip',
+      token: item.token,
+      level: 3,
+      mode: 0,
+      cost: dipPrice,
+      detail: money(dipPrice) + ' · Simulated',
+      forced: false,
+    });
+  } else {
+    const reason =
+      s.redeemed >= g.cap
+        ? 'No capacity'
+        : !inventory(g, 0).length
+          ? 'No eligible stock'
+          : !s.entries.length
+            ? 'No entries'
+            : 'No funded entries';
+    s.outcome =
+      reason +
+      ' · No charge' +
+      (s.redeemed < g.cap ? ' · Vault gets all remaining slots' : '');
+  }
+  settle(g);
+}
 export function redeem(g: Game, id: number, b: number) {
   const p = g.players[id],
     cost = brackets[b],
     items = inventory(g, b);
   if (
     !items.length ||
-    g.stats.redeemed >= g.cap ||
+    !slots(g) ||
+    !available(g, b) ||
     p.symbols < cost ||
     ahead(g, id)
   )
@@ -350,11 +490,15 @@ export function restock(g: Game, b: number) {
   });
 }
 export function advance(g: Game) {
+  if (g.stats.closed) settle(g);
+  else closeDip(g);
   // Close the old week before rolling over. Participation means at least
   // one Collector turn. The weekly free turn is always used first.
   g.players.forEach((p, id) => {
-    p.dry = p.weeklyFree || p.hit ? 0 : p.dry + 1;
-    if (p.dry === 3) {
+    const target = threshold(p);
+    if (!p.weeklyFree && !p.hit) p.dry++;
+    if (!p.weeklyFree && !p.hit && p.dry >= target) {
+      p.earned++;
       p.symbols++;
       p.dry = 0;
       g.stats.guarantees++;
@@ -366,10 +510,14 @@ export function advance(g: Game) {
         cost: 0,
         forced: false,
         title: '+1 SQUIG',
-        detail: 'Three active weeks without a SQUIG drop',
+        detail:
+          target === 1
+            ? 'First Two · Active week without a drop'
+            : target + ' active weeks without a drop',
       });
     }
     p.weeklyFree = true;
+    p.weeklyExtra = p.limit + 1;
     p.hit = false;
   });
   g.previous = [g.stats, ...g.previous.slice(0, 51)];
@@ -428,16 +576,16 @@ export function ahead(g: Game, id: number) {
     (q) =>
       q.redemptions < p.redemptions &&
       q.symbols >= brackets[q.request] &&
-      inventory(g, q.request).length > 0,
+      available(g, q.request) > 0,
   );
 }
 export function settle(g: Game) {
-  while (g.stats.redeemed < g.cap) {
+  while (slots(g) > 0) {
     const eligible = g.players
       .map((p, id) => ({ p, id }))
       .filter(
         ({ p }) =>
-          p.symbols >= brackets[p.request] && inventory(g, p.request).length,
+          p.symbols >= brackets[p.request] && available(g, p.request) > 0,
       );
     if (!eligible.length) break;
     const min = Math.min(...eligible.map(({ p }) => p.redemptions));
@@ -452,6 +600,11 @@ export function simulate(g: Game, t: Upgrade | 'mixed' = classic) {
     const j = Math.floor(Math.random() * (i + 1));
     [ids[i], ids[j]] = [ids[j], ids[i]];
   }
+  for (const id of ids) {
+    welcome(g, id);
+    if (t === 'mixed' && Math.random() < 0.8) enterDip(g, id);
+  }
+  if (t === 'mixed') closeDip(g);
   for (const id of ids) {
     const p = g.players[id];
     for (let n = 0; n < 500; n++) {
@@ -646,9 +799,71 @@ export function migrateV47(g: Game) {
     p.used = 0;
     p.extremeUsed = false;
     p.weeklyFree = true;
+    p.weeklyExtra = p.limit + 1;
     p.hit = false;
     p.dry = 0;
     delete (p as Player & { monthlyFree?: boolean }).monthlyFree;
   });
   return g;
+}
+
+export function migrateV48(g: Game) {
+  for (const s of [g.stats, ...g.previous]) Object.assign(s, economy());
+  g.players.forEach((p, i) => {
+    // Older histories are bounded. Use the strongest surviving evidence of progress.
+    const earned = Math.max(
+      p.symbols + p.styles.length + p.redemptions * 5,
+      p.history.reduce(
+        (n, r) => n + (r.symbolCount ?? (r.kind === 'award' ? 1 : 0)),
+        0,
+      ),
+      p.firstHit ? 0 : 1,
+    );
+    Object.assign(p, profile(p.limit, i % 5), { earned, founder: true });
+  });
+  return g;
+}
+
+export const mods = [
+  ['Venom capsule', 10000, 'Lime shells with violet cores', 'capsule'],
+  ['Deep space', 15000, 'Low-pitched crank and pickup sounds', 'audio'],
+  ['Aurora', 25000, 'Drifting neon backdrop', 'sky'],
+  ['Holo capsule', 50000, 'Prismatic chrome shells', 'capsule'],
+  ['Frostbite', 75000, 'Glacial cabinet glow', 'skin'],
+  ['My Squig', 150000, 'Pick a portrait for your machine', 'portrait'],
+  ['Legendary form', 250000, 'Golden aura and radiant opening', 'skin'],
+  [
+    'Founding Malfunctions',
+    0,
+    'Founders only · Violet skin and opening burst',
+    'skin',
+  ],
+] as const;
+export function modify(g: Game, id: number, n: number) {
+  const p = g.players[id],
+    mod = mods[n];
+  if (!p || !mod || (!mod[1] && !p.founder)) return;
+  const [title, fee, , slot] = mod;
+  if (p.equipped.includes(n)) {
+    p.equipped = p.equipped.filter((i) => i !== n);
+    return;
+  }
+  if (!p.owned.includes(n)) {
+    if (p.balance < fee) return;
+    p.balance -= fee;
+    g.reserve += fee;
+    g.stats.shopRevenue += fee;
+    p.owned.push(n);
+    record(g, id, {
+      title,
+      detail: fee ? money(fee) + ' · Modification' : 'Founding skin',
+      cost: fee,
+      mode: 0,
+      level: 1,
+      kind: 'style',
+      forced: false,
+    });
+  }
+  p.equipped = p.equipped.filter((i) => mods[i][3] !== slot);
+  p.equipped.push(n);
 }

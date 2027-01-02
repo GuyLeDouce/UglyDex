@@ -13,6 +13,7 @@ export function Cabinet({
 }) {
   const p = game.players[id];
   const badges = [
+    ['Founding Malfunctions', 'Pre-launch holder', p.founder],
     ['First crack', 'Open a capsule', p.turns > 0],
     ['Ten deep', 'Play ten turns', p.turns >= 10],
     ['Royal mess', 'Open a Legendary', p.legend],
