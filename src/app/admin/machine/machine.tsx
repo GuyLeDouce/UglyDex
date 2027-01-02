@@ -60,6 +60,9 @@ const colors = ['#d5d7ed', '#45f48d', '#42baff', '#ffc73a'];
 import './upgrades.css';
 import './reloaded.css';
 import './inflated.css';
+import './week-card.css';
+import { WeekCard } from './week-card';
+import { collectorComplete, creditShare, scoreFor } from './weekly';
 import { Shell, Ribbon } from './shell';
 const schema = 10;
 function start(id: number, incomeOnly = false) {
@@ -83,6 +86,7 @@ const panels = [
   'Economy',
 ] as const;
 export default function Machine({ art }: { art: Record<string, string> }) {
+  const [card, setCard] = useState(false);
   const [dip, setDip] = useState(false);
   const [vault, setVault] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -122,6 +126,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
     info = summary(table, cost),
     result = game.players[id].history[0];
   const reason = before ? '' : block(game, id, mode, tier);
+  const completed = !charm && collectorComplete(g);
   const locked = !ready || phase !== 'ready' || !!reason;
   const toggleSound = (
     <button className="mxmute" aria-pressed={!fx.muted} onClick={fx.toggle}>
@@ -374,7 +379,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 aria-label="Squigs Reloaded"
               />
               <div className="mxlock">
-                Admin preview · V4.11
+                Admin preview · V4.12
                 <br />
                 {charm ? '$CHARM ONLY' : 'Collector'}
               </div>
@@ -559,37 +564,54 @@ export default function Machine({ art }: { art: Record<string, string> }) {
                 )}
               </div>
             </div>
-            <button className="mxcta" disabled={locked} onClick={() => play()}>
-              {phase === 'rolling'
-                ? 'Hold on…'
-                : reason ||
-                  (free
-                    ? (bank === undefined ? 'Free' : packages[bank] + ' free') +
-                      ' spin · ' +
-                      free +
-                      ' left'
-                    : 'Turn crank · ' + money(cost))}
-            </button>
+            {completed && phase === 'ready' ? (
+              <button className="mxcta" onClick={() => setCard(true)}>
+                View weekly winnings
+              </button>
+            ) : (
+              <button
+                className="mxcta"
+                disabled={locked}
+                onClick={() => play()}
+              >
+                {phase === 'rolling'
+                  ? 'Hold on…'
+                  : reason ||
+                    (free
+                      ? (bank === undefined
+                          ? 'Free'
+                          : packages[bank] + ' free') +
+                        ' spin · ' +
+                        free +
+                        ' left'
+                      : 'Turn crank · ' + money(cost))}
+              </button>
+            )}
             <div className="mxnote" aria-live="polite">
-              {forced >= 0
-                ? 'Next test · ' + label(table[forced], g.firstHit)
-                : charm
-                  ? 'No weekly cap · No SQUIG symbols'
-                  : g.turns === 0 && g.welcomed
-                    ? 'Welcome · +500 $CHARM & 5 banked spins'
-                    : weekly
-                      ? weekLeft + ' weekly · ' + g.bonus[0] + ' banked'
-                      : bank !== undefined
-                        ? 'Standard ' +
-                          packages[bank] +
-                          ' prizes · Stars earn regular spins'
-                        : tier === 3 && !free
-                          ? 'Extreme Jackpot · ' + money(info.max)
-                          : g.firstHit
-                            ? 'First single hit · +1 symbol'
-                            : tier !== classic
-                              ? 'Replay keeps this tier · Switch after collecting'
-                              : 'Crack the capsule · Collect each prize'}
+              {!charm && g.score?.shared && !completed && (
+                <div>Shared by UglyBot · Bonus spin credited</div>
+              )}
+              {completed && phase === 'ready'
+                ? 'Week ' + game.week + ' complete · All Collector spins played'
+                : forced >= 0
+                  ? 'Next test · ' + label(table[forced], g.firstHit)
+                  : charm
+                    ? 'No weekly cap · No SQUIG symbols'
+                    : g.turns === 0 && g.welcomed
+                      ? 'Welcome · +500 $CHARM & 5 banked spins'
+                      : weekly
+                        ? weekLeft + ' weekly · ' + g.bonus[0] + ' banked'
+                        : bank !== undefined
+                          ? 'Standard ' +
+                            packages[bank] +
+                            ' prizes · Stars earn regular spins'
+                          : tier === 3 && !free
+                            ? 'Extreme Jackpot · ' + money(info.max)
+                            : g.firstHit
+                              ? 'First single hit · +1 symbol'
+                              : tier !== classic
+                                ? 'Replay keeps this tier · Switch after collecting'
+                                : 'Crack the capsule · Collect each prize'}
             </div>
             <div className="m49nav">
               <button
@@ -940,6 +962,7 @@ export default function Machine({ art }: { art: Record<string, string> }) {
             next={next}
             choices={choices}
             onSwitch={setSwitchTo}
+            showRecap={completed ? setCard : undefined}
             sound={fx.pickup}
           />
         ) : (
@@ -1073,6 +1096,27 @@ export default function Machine({ art }: { art: Record<string, string> }) {
           )
         )}
       </dialog>
+      {card && completed && (
+        <WeekCard
+          title={art['machine-title']}
+          score={scoreFor(g, game.week)}
+          profile={id}
+          credit={() => {
+            const draft = structuredClone(game);
+            if (!creditShare(draft.players[id], draft.week)) return;
+            fx.stop();
+            reveal.current?.close();
+            setSwitchTo(undefined);
+            setCard(false);
+            save(null, draft);
+            update(draft);
+            select(classic);
+            force(-1);
+            set('ready');
+          }}
+          close={() => setCard(false)}
+        />
+      )}
     </section>
   );
 }

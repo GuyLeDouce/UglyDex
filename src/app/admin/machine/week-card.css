@@ -1,0 +1,114 @@
+.mmx.reload dialog.weekCard {
+  width: min(95vw, 576px);
+  padding: 12px 14px 8px;
+  max-height: 95dvh;
+  text-align: center;
+}
+.weekCard header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: clamp(22px, 5vw, 30px) var(--type);
+  text-transform: uppercase;
+  margin: 0 0 10px;
+}
+.mmx .weekCard .mxclose {
+  position: static;
+  line-height: 1;
+  background: #fff;
+}
+.weekCard canvas {
+  width: min(100%, max(220px, calc(93dvh - 205px)));
+  height: auto;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+}
+.weekCard canvas:not([hidden]) {
+  display: block;
+  margin: auto;
+}
+.mmx.reload .weekCard p {
+  font-size: 12px;
+  white-space: pre-line;
+  margin: 12px auto 4px;
+  max-width: 38ch;
+}
+.weekActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.weekActions a {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  text-decoration: none;
+  font: clamp(15px, 4vw, 20px) var(--type);
+  color: var(--ink);
+  background: var(--shine), var(--lemon);
+  border: var(--stroke);
+  box-shadow: var(--puff);
+  border-radius: 14px;
+}
+.weekActions a:last-child {
+  color: white;
+  background: var(--ink);
+}
+.weekActions a:focus-visible {
+  outline: 3px solid #075ee9;
+  outline-offset: 3px;
+}
+.weekActions a:active {
+  translate: 0 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .weekCard[open] {
+    animation: weekPop 0.35s ease-out;
+  }
+  @keyframes weekPop {
+    from {
+      opacity: 0;
+      transform: translateY(25px) rotate(-4deg) scale(0.9);
+    }
+    70% {
+      transform: rotate(1deg) scale(1.01);
+    }
+  }
+}
+.weekClaim {
+  margin-top: 10px;
+  border-top: 2px dashed #9cabc9;
+  padding-top: 8px;
+}
+.weekClaim summary {
+  cursor: pointer;
+  min-height: 38px;
+  padding: 8px 0;
+  color: #163c92;
+  font-size: 17px;
+}
+.weekClaim input {
+  display: block;
+  width: 100%;
+  border: var(--stroke);
+  border-radius: 10px;
+  background: white;
+  color: var(--ink);
+  font-size: 16px;
+  padding: 10px;
+}
+.mmx .weekCard .weekClaim .mxcta {
+  margin: 12px auto;
+  font-size: 17px;
+}
+.mmx .weekCard p[role='alert'] {
+  color: #922137;
+}
+.weekActions span {
+  flex: 1;
+  align-self: center;
+}
+.mmx .weekCard:has(details[open]) canvas {
+  width: min(100%, max(140px, calc(90dvh - 548px)));
+}

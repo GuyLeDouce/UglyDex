@@ -1,3 +1,4 @@
+import { trackReceipt, type WeekScore } from './weekly';
 // V4.9 sandbox. Fixtures use the Jan 1 public tier distribution and listing prices.
 // Nothing here is a wallet, a reservation, or a claim against live inventory.
 export const tiers = ['1–5', '6–15', '16–30', '31–50', '51–100', '101+'];
@@ -195,6 +196,7 @@ export function fresh() {
       tickets: [0, 0],
       bonus: [0, 0],
       history: [] as Result[],
+      score: undefined as WeekScore | undefined,
     })),
   );
   return {
@@ -321,6 +323,7 @@ function record(g: Game, id: number, result: Omit<Result, 'balance' | 'week'>) {
   const p = g.players[id];
   if (!g.stats.active.includes(id)) g.stats.active.push(id);
   const row = { ...result, week: g.week, balance: p.balance };
+  trackReceipt(p, row, g.week);
   p.history.unshift(row);
   p.history.length = Math.min(100, p.history.length);
   return row;
@@ -596,6 +599,7 @@ export function advance(g: Game) {
   g.stats = week();
   for (const p of g.players) {
     p.used = 0;
+    p.score = undefined;
     p.extremeUsed = false;
   }
 }
@@ -869,6 +873,7 @@ export function migrateV47(g: Game) {
   g.players.forEach((p) => {
     p.limit = p.limit / 3;
     p.used = 0;
+    p.score = undefined;
     p.extremeUsed = false;
     p.weeklyFree = true;
     p.weeklyExtra = p.limit + 1;

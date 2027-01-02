@@ -115,6 +115,7 @@ export function Collect({
   next,
   choices,
   onSwitch,
+  showRecap,
   sound,
 }: {
   result: Result & { bundle: Bundle };
@@ -126,6 +127,7 @@ export function Collect({
   next: ReturnType<typeof replay>;
   choices: ReturnType<typeof replay>[];
   onSwitch: (tier: Upgrade) => void;
+  showRecap?: (visible: boolean) => void;
   sound: (kind: Token, n: number) => void;
 }) {
   const awardName =
@@ -238,6 +240,9 @@ export function Collect({
     const t = window.setTimeout(() => finish(true), reduced() ? 80 : 770);
     return () => clearTimeout(t);
   }, [arrived.length, list.length, done]);
+  useEffect(() => {
+    if (done && showRecap) showRecap(true);
+  }, [done, showRecap]);
   const columns = list.length <= 3 ? list.length : list.length <= 9 ? 3 : 4;
   return (
     <div ref={board} className={'ccBoard ' + (list.length > 9 ? 'dense' : '')}>
@@ -401,9 +406,15 @@ export function Collect({
               </select>
             </label>
           )}
-          <button className="mxcta" onClick={again} disabled={!next.label}>
-            {next.label || next.reason}
-          </button>
+          {showRecap ? (
+            <button className="mxcta" onClick={() => showRecap(true)}>
+              View weekly winnings
+            </button>
+          ) : (
+            <button className="mxcta" onClick={again} disabled={!next.label}>
+              {next.label || next.reason}
+            </button>
+          )}
           <div className="ccActions">
             <button onClick={back}>Back to machine</button>
             {!r.mode && (
