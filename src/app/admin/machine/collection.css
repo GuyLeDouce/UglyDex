@@ -236,3 +236,53 @@ button .v4dots .lit {
     }
   }
 }
+.mxoffers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.mmx .mxoffers button {
+  display: grid;
+  gap: 2px;
+  padding: 7px 2px;
+  background: #201534;
+  border: 1px solid #684f87;
+  border-radius: 14px;
+  font-size: clamp(13px, 1.35cqw, 20px);
+}
+.mmx .mxoffers button b {
+  font-weight: 400;
+  color: #ffe389;
+  font-size: 1.25em;
+}
+.mmx .mxoffers button small {
+  font:
+    700 clamp(10px, 0.94cqw, 14px) var(--font-montserrat),
+    sans-serif;
+  letter-spacing: 0;
+  color: inherit;
+}
+.mmx .mxoffers button[aria-pressed='true'] {
+  border-color: #ffe389;
+  background: linear-gradient(150deg, #66236e, #351a52);
+  box-shadow: inset 0 0 0 1px #ffe389;
+}
+.mxchance {
+  font-size: clamp(12px, 1.2cqw, 18px);
+  padding: 8px 0;
+  color: #8affdf;
+}
+.mmx .mxprize strong {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .mxart {
+    width: min(90%, 32svh);
+  }
+  .mmx .mxoffers button {
+    padding: 4px 1px;
+  }
+  .mxchance {
+    padding: 6px 0;
+  }
+}
